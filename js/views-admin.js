@@ -197,6 +197,8 @@
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
               <button type="submit" class="btn btn-primary">Guardar Conexión Cloud</button>
+              <button type="button" id="cloud-push-now-btn" class="btn">Subir a la nube</button>
+              <button type="button" id="cloud-pull-now-btn" class="btn">Traer de la nube</button>
               <button type="button" id="reset-zero-btn" class="btn btn-danger">Reiniciar Tenant a 0</button>
             </div>
           </form>
@@ -324,8 +326,48 @@
         geminiApiKey: container.querySelector('#cfg-gemini-key').value.trim(),
         geminiModel: container.querySelector('#cfg-gemini-model').value
       });
-      ctx.toast('Configuración Cloud guardada.');
+      ctx.toast('Conexión guardada.');
     });
+
+    const pushBtn = container.querySelector('#cloud-push-now-btn');
+    if (pushBtn) {
+      pushBtn.addEventListener('click', async () => {
+        pushBtn.disabled = true;
+        try {
+          db.updateCloudConfig({
+            supabaseUrl: container.querySelector('#cfg-supabase-url').value.trim(),
+            supabaseAnonKey: container.querySelector('#cfg-supabase-key').value.trim()
+          });
+          await db.pushCloudNow();
+          ctx.toast('Datos subidos a la nube.');
+        } catch (err) {
+          ctx.toast(err.message || 'No se pudo subir a la nube.');
+        } finally {
+          pushBtn.disabled = false;
+        }
+      });
+    }
+
+    const pullBtn = container.querySelector('#cloud-pull-now-btn');
+    if (pullBtn) {
+      pullBtn.addEventListener('click', async () => {
+        pullBtn.disabled = true;
+        try {
+          db.updateCloudConfig({
+            supabaseUrl: container.querySelector('#cfg-supabase-url').value.trim(),
+            supabaseAnonKey: container.querySelector('#cfg-supabase-key').value.trim()
+          });
+          const found = await db.pullCloudNow();
+          ctx.applyBranding();
+          ctx.render();
+          ctx.toast(found ? 'Datos descargados de la nube.' : 'Aún no hay datos guardados en la nube.');
+        } catch (err) {
+          ctx.toast(err.message || 'No se pudo descargar de la nube.');
+        } finally {
+          pullBtn.disabled = false;
+        }
+      });
+    }
 
     container.querySelector('#reset-zero-btn').addEventListener('click', () => {
       ctx.confirmHold({

@@ -488,7 +488,7 @@
   document.getElementById('google-oauth-btn').addEventListener('click', () => {
     const domain = (db.state.settings.oauthDomain || '').trim();
     if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
-      const redirectTo = encodeURIComponent(window.location.href);
+      const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname);
       window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
       return;
     }
@@ -671,12 +671,86 @@
     }
   });
 
+  // Procesar regreso de Google Sign-In vía Supabase Auth (#access_token=...)
+  async function handleSupabaseOAuthCallback() {
+    const rawHash = (window.location.hash || '').replace(/^#/, '');
+    if (!rawHash || (!rawHash.includes('access_token=') && !rawHash.includes('error='))) return false;
+    const params = new URLSearchParams(rawHash);
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch (_) {}
+
+    const errDesc = params.get('error_description') || params.get('error');
+    if (errDesc) {
+      toast(`No se pudo iniciar con Google: ${errDesc}`);
+      return false;
+    }
+    const accessToken = params.get('access_token');
+    if (!accessToken || !db.meta.supabaseUrl || !db.meta.supabaseAnonKey) return false;
+
+    try {
+      await db.pullCloudNow().catch(() => {});
+      const res = await fetch(`${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/user`, {
+        headers: {
+          apikey: db.meta.supabaseAnonKey,
+          Authorization: `Bearer ${accessToken}`
+        }
+      });
+      if (!res.ok) throw new Error('No se pudo verificar tu cuenta de Google.');
+      const user = await res.json();
+      const email = String(user.email || '').trim().toLowerCase();
+      const fullName = String(user.user_metadata?.full_name || user.user_metadata?.name || email).trim();
+
+      const matchedTeacher = db.state.teachers.find((t) => (t.email || '').toLowerCase() === email);
+      if (matchedTeacher) {
+        enterRole('teacher', { email, userId: matchedTeacher.id });
+        toast(`Bienvenido, ${matchedTeacher.fullName}.`);
+        return true;
+      }
+      const matchedStudent = db.state.students.find((s) => (s.email || '').toLowerCase() === email);
+      if (matchedStudent) {
+        enterRole('student', { email, userId: matchedStudent.id });
+        toast(`Bienvenido, ${matchedStudent.fullName}.`);
+        return true;
+      }
+
+      const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      authView.classList.remove('hidden');
+      openModal(`
+        <h3 style="margin-top:0;">Bienvenido, ${escHtml(fullName)}</h3>
+        <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0.2rem;">
+          Cuenta verificada: <strong>${escHtml(email)}</strong>. Elige cómo deseas ingresar:
+        </p>
+        <div style="display:grid;gap:0.5rem;margin-top:0.85rem;">
+          <button type="button" class="btn btn-primary" data-pick-oauth-role="director">Entrar como Dirección</button>
+          <button type="button" class="btn" data-pick-oauth-role="teacher">Entrar como Docente</button>
+          <button type="button" class="btn" data-pick-oauth-role="student">Entrar como Estudiante</button>
+        </div>
+      `, (modal) => {
+        modal.querySelectorAll('[data-pick-oauth-role]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const role = btn.dataset.pickOauthRole;
+            closeModal();
+            enterRole(role, { email });
+            toast(`Sesión iniciada con ${email}.`);
+          });
+        });
+      });
+      return true;
+    } catch (err) {
+      toast(err.message || 'Error al iniciar sesión con Google.');
+      return false;
+    }
+  }
+
   // Splash transition (si ya tiene sesión guardada, entra directo sin volver a iniciar sesión)
   let splashHidden = false;
-  function hideSplash() {
+  async function hideSplash() {
     if (splashHidden) return;
     splashHidden = true;
     splashEl.classList.add('fade-out');
+    const handledOAuth = await handleSupabaseOAuthCallback();
+    if (handledOAuth) return;
     const saved = loadSavedSession();
     if (saved && saved.role) {
       enterRole(saved.role, { userId: saved.userId, email: saved.email });

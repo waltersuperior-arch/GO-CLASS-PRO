@@ -2,14 +2,16 @@
   'use strict';
 
   const META_KEY = 'goclass_meta_v05';
+  const DEFAULT_SUPABASE_URL = 'https://czyiwjgdsrarmokmopuz.supabase.co';
+  const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN6eWl3amdkc3Jhcm1va21vcHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTY3MzIsImV4cCI6MjExMjA3MjczMn0.dRLV4rZR5pKP5rWMpFHNrAxzV-8BNJvwwhMaPMEqUYI';
 
   function defaultMeta() {
     return {
       activeTenantId: 'colegio-principal',
       tenants: ['colegio-principal'],
       masterKeyHash: null,
-      supabaseUrl: '',
-      supabaseAnonKey: '',
+      supabaseUrl: DEFAULT_SUPABASE_URL,
+      supabaseAnonKey: DEFAULT_SUPABASE_ANON_KEY,
       geminiApiKey: '',
       geminiModel: 'gemini-2.5-flash'
     };
@@ -82,7 +84,12 @@
   function loadMeta() {
     try {
       const raw = localStorage.getItem(META_KEY);
-      if (raw) return { ...defaultMeta(), ...JSON.parse(raw) };
+      if (raw) {
+        const merged = { ...defaultMeta(), ...JSON.parse(raw) };
+        if (!merged.supabaseUrl) merged.supabaseUrl = DEFAULT_SUPABASE_URL;
+        if (!merged.supabaseAnonKey) merged.supabaseAnonKey = DEFAULT_SUPABASE_ANON_KEY;
+        return merged;
+      }
     } catch (_) {}
     return defaultMeta();
   }
@@ -192,6 +199,9 @@
       this.syncMode = 'local';
 
       this._setupCrossTabChannel();
+      if (this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
+        this._pullSupabaseSnapshotIfConfigured().catch(() => {});
+      }
     }
 
     _setupCrossTabChannel() {
@@ -301,42 +311,69 @@
       } catch (_) {}
     }
 
+    _supabaseHeaders(extra = {}) {
+      const key = String(this.meta.supabaseAnonKey || '').trim();
+      const headers = { apikey: key, ...extra };
+      if (key && !key.startsWith('sb_publishable_')) {
+        headers.Authorization = `Bearer ${key}`;
+      }
+      return headers;
+    }
+
     async _pushSupabaseSnapshotIfConfigured() {
-      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return;
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
-      await fetch(endpoint, {
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: {
+        headers: this._supabaseHeaders({
           'Content-Type': 'application/json',
-          apikey: this.meta.supabaseAnonKey,
-          Authorization: `Bearer ${this.meta.supabaseAnonKey}`,
           Prefer: 'resolution=merge-duplicates'
-        },
+        }),
         body: JSON.stringify({
           tenant_id: this.state.tenantId,
           payload: this.state,
           updated_at: new Date().toISOString()
         })
       });
+      if (!res.ok) {
+        throw new Error(`Error al guardar en la nube (${res.status}).`);
+      }
+      this.lastSyncAt = new Date().toISOString();
+      return true;
     }
 
     async _pullSupabaseSnapshotIfConfigured() {
-      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return;
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`;
       const res = await fetch(endpoint, {
-        headers: {
-          apikey: this.meta.supabaseAnonKey,
-          Authorization: `Bearer ${this.meta.supabaseAnonKey}`
-        }
+        headers: this._supabaseHeaders()
       });
-      if (res.ok) {
-        const rows = await res.json();
-        if (rows && rows[0] && rows[0].payload) {
-          this.state = { ...emptyTenantState(this.state.tenantId), ...rows[0].payload };
-          localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
-          this._emit('realtime', 'supabase-pull');
-        }
+      if (!res.ok) {
+        throw new Error(`Error al leer de la nube (${res.status}).`);
       }
+      const rows = await res.json();
+      if (rows && rows[0] && rows[0].payload) {
+        this.state = { ...emptyTenantState(this.state.tenantId), ...rows[0].payload };
+        localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
+        this.lastSyncAt = new Date().toISOString();
+        this._emit('realtime', 'supabase-pull');
+        return true;
+      }
+      return false;
+    }
+
+    async pushCloudNow() {
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) {
+        throw new Error('Primero guarda tu Supabase URL y Supabase Anon Key.');
+      }
+      return this._pushSupabaseSnapshotIfConfigured();
+    }
+
+    async pullCloudNow() {
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) {
+        throw new Error('Primero guarda tu Supabase URL y Supabase Anon Key.');
+      }
+      return this._pullSupabaseSnapshotIfConfigured();
     }
 
     // Master Key & Admin Master
@@ -380,6 +417,9 @@
       saveMeta(this.meta);
       this.state = loadTenantState(clean);
       this._setupCrossTabChannel();
+      if (this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
+        this._pullSupabaseSnapshotIfConfigured().catch(() => {});
+      }
       this._emit('tenant', clean);
     }
 
