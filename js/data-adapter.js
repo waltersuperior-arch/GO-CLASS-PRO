@@ -1,0 +1,2044 @@
+(function (global) {
+  'use strict';
+
+  const META_KEY = 'goclass_meta_v05';
+
+  function defaultMeta() {
+    return {
+      activeTenantId: 'colegio-principal',
+      tenants: ['colegio-principal'],
+      masterKeyHash: null,
+      supabaseUrl: '',
+      supabaseAnonKey: '',
+      geminiApiKey: '',
+      geminiModel: 'gemini-2.5-flash'
+    };
+  }
+
+  // Estado Inicial Limpio (0 estudiantes, 0 docentes, 0 asignaciones)
+  function emptyTenantState(tenantId) {
+    return {
+      tenantId,
+      branding: {
+        schoolName: 'GO CLASS',
+        tagline: 'Plataforma Escolar Marca Blanca',
+        primaryColor: '#1d4ed8',
+        accentColor: '#0ea5e9',
+        logoDataUrl: './assets/icon.svg',
+        facebookPageUrl: ''
+      },
+      settings: {
+        reducedPeriodMinutes: null, // null | 15 | 20
+        reducedPeriodDay: '',
+        reducedActivityName: '',
+        reducedRecessStart: '',
+        reducedRecessEnd: '',
+        oauthDomain: '',
+        schoolStartTime: '13:00',
+        schoolEndTime: '18:00',
+        recessStartTime: '15:00',
+        recessEndTime: '15:30',
+        defaultPeriodMinutes: 30,
+        educationLevel: 'medio', // 'primaria' | 'medio' | 'otro'
+        schoolDays: ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'],
+        activeUnit: 1, // 1..4 (Guatemala 4 unidades)
+        unitDates: {
+          1: { start: '', end: '' },
+          2: { start: '', end: '' },
+          3: { start: '', end: '' },
+          4: { start: '', end: '' }
+        },
+        wizardDismissed: false,
+        teacherWizardDismissed: false
+      },
+      subjects: [],
+      gradeColors: {},
+      classSections: [],
+      rooms: [],
+      specialSpaces: [],
+      sectionRooms: {},
+      curriculum: [],
+      coverages: [],
+      students: [],
+      teachers: [],
+      schedules: [],
+      attendance: [],
+      logs: [],
+      teacherReminders: [],
+      lessonPlans: [],
+      sectionProgress: {},
+      gradebookActivities: [],
+      studentPoints: {},
+      behaviorLogs: [],
+      resourceFolders: [],
+      resources: []
+    };
+  }
+
+  function tenantStorageKey(tenantId) {
+    return `goclass_tenant_${tenantId}_v05`;
+  }
+
+  function loadMeta() {
+    try {
+      const raw = localStorage.getItem(META_KEY);
+      if (raw) return { ...defaultMeta(), ...JSON.parse(raw) };
+    } catch (_) {}
+    return defaultMeta();
+  }
+
+  function saveMeta(meta) {
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+  }
+
+  function loadTenantState(tenantId) {
+    try {
+      const raw = localStorage.getItem(tenantStorageKey(tenantId));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const base = emptyTenantState(tenantId);
+        return {
+          ...base,
+          ...parsed,
+          branding: { ...base.branding, ...(parsed.branding || {}) },
+          settings: { ...base.settings, ...(parsed.settings || {}) }
+        };
+      }
+    } catch (_) {}
+    return emptyTenantState(tenantId);
+  }
+
+  function generateId(prefix) {
+    const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+    return `${prefix}-${Date.now().toString(36).slice(-4).toUpperCase()}-${rand}`;
+  }
+
+  async function sha256(text) {
+    const data = new TextEncoder().encode(text);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  function todayDateStr() {
+    const d = global.GoClassTime.getCurrentDate();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const GRADE_THEMES = [
+    { color: '#2563eb', dark: '#1e40af', soft: 'rgba(37, 99, 235, 0.14)', border: 'rgba(37, 99, 235, 0.35)' },
+    { color: '#059669', dark: '#047857', soft: 'rgba(5, 150, 105, 0.14)', border: 'rgba(5, 150, 105, 0.35)' },
+    { color: '#7c3aed', dark: '#5b21b6', soft: 'rgba(124, 58, 237, 0.14)', border: 'rgba(124, 58, 237, 0.35)' },
+    { color: '#e11d48', dark: '#be123c', soft: 'rgba(225, 29, 72, 0.13)', border: 'rgba(225, 29, 72, 0.35)' },
+    { color: '#d97706', dark: '#b45309', soft: 'rgba(217, 119, 6, 0.15)', border: 'rgba(217, 119, 6, 0.35)' },
+    { color: '#0891b2', dark: '#0e7490', soft: 'rgba(8, 145, 178, 0.14)', border: 'rgba(8, 145, 178, 0.35)' },
+    { color: '#c026d3', dark: '#86198f', soft: 'rgba(192, 38, 211, 0.13)', border: 'rgba(192, 38, 211, 0.35)' },
+    { color: '#4f46e5', dark: '#3730a3', soft: 'rgba(79, 70, 229, 0.14)', border: 'rgba(79, 70, 229, 0.35)' }
+  ];
+
+  // Paleta de 32 colores distintos y legibles para hasta 30+ materias sin repetirse
+  const SUBJECT_PALETTE_32 = [
+    '#1d4ed8', '#047857', '#b91c1c', '#7c3aed', '#c2410c', '#0e7490', '#be185d', '#4338ca',
+    '#15803d', '#b45309', '#6d28d9', '#0369a1', '#9f1239', '#0f766e', '#a16207', '#3730a3',
+    '#059669', '#dc2626', '#9333ea', '#ea580c', '#0284c7', '#db2777', '#4f46e5', '#65a30d',
+    '#d97706', '#a21caf', '#0891b2', '#e11d48', '#16a34a', '#92400e', '#5b21b6', '#334155'
+  ];
+
+  function hexToGradeTheme(hex) {
+    const clean = String(hex || '#2563eb').replace('#', '');
+    if (clean.length !== 6) return GRADE_THEMES[0];
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return {
+      color: `#${clean}`,
+      dark: `#${clean}`,
+      soft: `rgba(${r}, ${g}, ${b}, 0.14)`,
+      border: `rgba(${r}, ${g}, ${b}, 0.36)`
+    };
+  }
+
+  function getGradeTheme(grade, customMap = null) {
+    const raw = String(grade || '').trim();
+    if (customMap && raw && customMap[raw]) {
+      return hexToGradeTheme(customMap[raw]);
+    }
+    const clean = raw.toLowerCase();
+    if (!clean) return GRADE_THEMES[0];
+    let hash = 0;
+    for (let i = 0; i < clean.length; i++) {
+      hash = (hash * 33 + clean.charCodeAt(i)) >>> 0;
+    }
+    return GRADE_THEMES[hash % GRADE_THEMES.length];
+  }
+
+  function unitRoman(unit) {
+    return ({ 1: 'I', 2: 'II', 3: 'III', 4: 'IV' }[Number(unit)] || 'I');
+  }
+
+  class GoClassDataAdapter {
+    constructor() {
+      this.meta = loadMeta();
+      this.state = loadTenantState(this.meta.activeTenantId);
+      this.listeners = new Set();
+      this.channel = null;
+      this.supabaseWs = null;
+      this.studentPollingTimer = null;
+      this.lastSyncAt = null;
+      this.syncMode = 'local';
+
+      this._setupCrossTabChannel();
+    }
+
+    _setupCrossTabChannel() {
+      if (this.channel) {
+        try { this.channel.close(); } catch (_) {}
+      }
+      if ('BroadcastChannel' in window) {
+        this.channel = new BroadcastChannel(`goclass_rt_${this.state.tenantId}`);
+        this.channel.onmessage = (ev) => {
+          if (ev.data && ev.data.type === 'STATE_UPDATED') {
+            this.state = loadTenantState(this.state.tenantId);
+            this._emit('realtime', ev.data.reason || 'sync');
+          }
+        };
+      }
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === tenantStorageKey(this.state.tenantId)) {
+          this.state = loadTenantState(this.state.tenantId);
+          this._emit('realtime', 'storage-sync');
+        }
+      });
+    }
+
+    subscribe(fn) {
+      this.listeners.add(fn);
+      return () => this.listeners.delete(fn);
+    }
+
+    _emit(kind, detail) {
+      for (const fn of this.listeners) {
+        try { fn({ kind, detail, state: this.state, meta: this.meta }); } catch (_) {}
+      }
+    }
+
+    _persist(reason = 'update') {
+      localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
+      this.lastSyncAt = new Date().toISOString();
+      if (this.channel) {
+        this.channel.postMessage({ type: 'STATE_UPDATED', reason, at: this.lastSyncAt });
+      }
+      this._pushSupabaseSnapshotIfConfigured().catch(() => {});
+      this._emit('local', reason);
+    }
+
+    // Estrategia de Optimización de Conexiones ($0/mes):
+    // - Dirección y Docentes: WebSockets filtrados (Realtime)
+    // - Estudiantes: Polling cada 5 minutos (300,000 ms)
+    configureRoleSync(role) {
+      if (this.studentPollingTimer) {
+        clearInterval(this.studentPollingTimer);
+        this.studentPollingTimer = null;
+      }
+      if (this.supabaseWs) {
+        try { this.supabaseWs.close(); } catch (_) {}
+        this.supabaseWs = null;
+      }
+
+      const hasSupabase = Boolean(this.meta.supabaseUrl && this.meta.supabaseAnonKey);
+
+      if (role === 'student') {
+        this.syncMode = hasSupabase ? 'supabase-polling-5m' : 'local-polling-5m';
+        this.studentPollingTimer = setInterval(() => {
+          this.manualRefreshStudentSync();
+        }, 5 * 60 * 1000);
+      } else if (role === 'director' || role === 'teacher') {
+        this.syncMode = hasSupabase ? 'supabase-realtime-ws' : 'local-realtime-channel';
+        if (hasSupabase) {
+          this._connectSupabaseRealtime();
+        }
+      } else {
+        this.syncMode = 'idle';
+      }
+    }
+
+    async manualRefreshStudentSync() {
+      if (this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
+        await this._pullSupabaseSnapshotIfConfigured();
+      } else {
+        this.state = loadTenantState(this.state.tenantId);
+      }
+      this.lastSyncAt = new Date().toISOString();
+      this._emit('polling', 'student-refresh');
+    }
+
+    _connectSupabaseRealtime() {
+      try {
+        const base = this.meta.supabaseUrl.replace(/^http/, 'ws').replace(/\/$/, '');
+        const wsUrl = `${base}/realtime/v1/websocket?apikey=${encodeURIComponent(this.meta.supabaseAnonKey)}&vsn=1.0.0`;
+        const ws = new WebSocket(wsUrl);
+        ws.onopen = () => {
+          ws.send(JSON.stringify({
+            topic: `realtime:public:goclass_tenant_state:tenant_id=eq.${this.state.tenantId}`,
+            event: 'phx_join',
+            payload: {},
+            ref: '1'
+          }));
+        };
+        ws.onmessage = (msg) => {
+          try {
+            const payload = JSON.parse(msg.data);
+            if (payload.event === 'postgres_changes' || payload.event === 'UPDATE') {
+              this._pullSupabaseSnapshotIfConfigured();
+            }
+          } catch (_) {}
+        };
+        this.supabaseWs = ws;
+      } catch (_) {}
+    }
+
+    async _pushSupabaseSnapshotIfConfigured() {
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return;
+      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
+      await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: this.meta.supabaseAnonKey,
+          Authorization: `Bearer ${this.meta.supabaseAnonKey}`,
+          Prefer: 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          tenant_id: this.state.tenantId,
+          payload: this.state,
+          updated_at: new Date().toISOString()
+        })
+      });
+    }
+
+    async _pullSupabaseSnapshotIfConfigured() {
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return;
+      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`;
+      const res = await fetch(endpoint, {
+        headers: {
+          apikey: this.meta.supabaseAnonKey,
+          Authorization: `Bearer ${this.meta.supabaseAnonKey}`
+        }
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        if (rows && rows[0] && rows[0].payload) {
+          this.state = { ...emptyTenantState(this.state.tenantId), ...rows[0].payload };
+          localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
+          this._emit('realtime', 'supabase-pull');
+        }
+      }
+    }
+
+    // Master Key & Admin Master
+    hasMasterKey() {
+      return Boolean(this.meta.masterKeyHash);
+    }
+
+    async setMasterKey(plainKey) {
+      this.meta.masterKeyHash = await sha256(plainKey);
+      saveMeta(this.meta);
+    }
+
+    async verifyMasterKey(plainKey) {
+      if (!this.meta.masterKeyHash) return false;
+      const hash = await sha256(plainKey);
+      return hash === this.meta.masterKeyHash;
+    }
+
+    async resetLocalMasterKey() {
+      this.meta.masterKeyHash = null;
+      saveMeta(this.meta);
+    }
+
+    updateCloudConfig(partial) {
+      this.meta = { ...this.meta, ...partial };
+      saveMeta(this.meta);
+      this._emit('meta', 'cloud-config');
+    }
+
+    switchTenant(newTenantId) {
+      const clean = String(newTenantId || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]/g, '-')
+        .replace(/^-+|-+$/g, '');
+      if (!clean) throw new Error('El tenant_id no es válido.');
+
+      if (!this.meta.tenants.includes(clean)) {
+        this.meta.tenants.push(clean);
+      }
+      this.meta.activeTenantId = clean;
+      saveMeta(this.meta);
+      this.state = loadTenantState(clean);
+      this._setupCrossTabChannel();
+      this._emit('tenant', clean);
+    }
+
+    updateBranding(branding) {
+      this.state.branding = { ...this.state.branding, ...branding };
+      this._persist('branding');
+    }
+
+    updateSettings(settings) {
+      this.state.settings = { ...this.state.settings, ...settings };
+      this._persist('settings');
+    }
+
+    resetTenantToZero() {
+      const keepBranding = this.state.branding;
+      const clean = emptyTenantState(this.state.tenantId);
+      clean.branding = keepBranding;
+      this.state = clean;
+      this._persist('reset-zero');
+    }
+
+    // Carga Masiva Unificada de Estudiantes
+    bulkAddStudents(rawNames, grade, section) {
+      const lines = String(rawNames || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (lines.length === 0) {
+        throw new Error('Pega al menos un nombre en el área de texto.');
+      }
+      if (!grade || !section) {
+        throw new Error('Selecciona el Grado y la Sección en el encabezado.');
+      }
+
+      const created = lines.map((fullName) => {
+        const id = generateId('EST');
+        return {
+          id,
+          tenantId: this.state.tenantId,
+          fullName,
+          grade: grade.trim(),
+          section: section.trim(),
+          qrPayload: `GC:${this.state.tenantId}:${id}`,
+          guardianPhone: '',
+          email: '',
+          healthStatus: 'Sin observaciones',
+          performanceScore: 100,
+          createdAt: new Date().toISOString()
+        };
+      });
+
+      this.state.students.push(...created);
+      this._persist('bulk-students');
+      return created;
+    }
+
+    updateStudent(studentId, patch) {
+      const idx = this.state.students.findIndex((s) => s.id === studentId);
+      if (idx === -1) throw new Error('Estudiante no encontrado.');
+      this.state.students[idx] = { ...this.state.students[idx], ...patch };
+      this._persist('update-student');
+      return this.state.students[idx];
+    }
+
+    deleteStudent(studentId) {
+      this.state.students = this.state.students.filter((s) => s.id !== studentId);
+      this.state.attendance = this.state.attendance.filter((a) => a.studentId !== studentId);
+      this._persist('delete-student');
+    }
+
+    deleteStudentsBySection(grade, section) {
+      const removedIds = new Set(
+        this.state.students
+          .filter((s) => s.grade === grade && s.section === section)
+          .map((s) => s.id)
+      );
+      this.state.students = this.state.students.filter((s) => !removedIds.has(s.id));
+      this.state.attendance = this.state.attendance.filter((a) => !removedIds.has(a.studentId));
+      this._persist('delete-students-section');
+      return removedIds.size;
+    }
+
+    // Carga y Asignación Docente
+    addTeachersBulkOrSingle(entries) {
+      const added = entries.map((e) => ({
+        id: generateId('DOC'),
+        tenantId: this.state.tenantId,
+        fullName: e.fullName.trim(),
+        email: (e.email || '').trim(),
+        specialty: (e.specialty || 'General').trim(),
+        subjects: Array.from(new Set((e.subjects || []).map((s) => String(s).trim()).filter(Boolean))),
+        maxWeeklyPeriods: e.maxWeeklyPeriods ? Math.max(1, Number(e.maxWeeklyPeriods)) : null,
+        preferences: {
+          avoidLateThuFri: Boolean(e.preferences?.avoidLateThuFri),
+          avoidFirstPeriod: Boolean(e.preferences?.avoidFirstPeriod),
+          avoidAfterTime: e.preferences?.avoidAfterTime || ''
+        },
+        createdAt: new Date().toISOString()
+      }));
+      this.state.teachers.push(...added);
+      this._persist('add-teachers');
+      return added;
+    }
+
+    getTeachersForSubject(subjectName) {
+      const clean = String(subjectName || '').trim().toLowerCase();
+      if (!clean) return { explicit: [], others: this.state.teachers, matched: this.state.teachers, isFiltered: false };
+
+      const explicit = [];
+      const flexible = [];
+      const rest = [];
+      for (const tc of this.state.teachers) {
+        const subs = tc.subjects || [];
+        if (subs.some((s) => s.trim().toLowerCase() === clean)) {
+          explicit.push(tc);
+        } else if (subs.length === 0) {
+          flexible.push(tc);
+        } else {
+          rest.push(tc);
+        }
+      }
+
+      const others = [...flexible, ...rest];
+      return {
+        explicit,
+        others,
+        matched: [...explicit, ...others],
+        isFiltered: explicit.length > 0
+      };
+    }
+
+    getSubjectsForTeacher(teacherId) {
+      const all = this.state.subjects || [];
+      if (!teacherId) return { assigned: [], others: all, matched: all, isFiltered: false, teacher: null };
+      const tc = this.state.teachers.find((t) => t.id === teacherId) || null;
+      const tcSubs = tc?.subjects || [];
+      if (tcSubs.length === 0) return { assigned: [], others: all, matched: all, isFiltered: false, teacher: tc };
+
+      const allowed = new Set(tcSubs.map((s) => s.trim().toLowerCase()));
+      const assigned = all.filter((sub) => allowed.has(sub.name.trim().toLowerCase()));
+      const others = all.filter((sub) => !allowed.has(sub.name.trim().toLowerCase()));
+      return {
+        assigned,
+        others,
+        matched: [...assigned, ...others],
+        isFiltered: assigned.length > 0,
+        teacher: tc
+      };
+    }
+
+    updateTeacher(teacherId, patch) {
+      const idx = this.state.teachers.findIndex((t) => t.id === teacherId);
+      if (idx === -1) throw new Error('Docente no encontrado.');
+      const cur = this.state.teachers[idx];
+      this.state.teachers[idx] = {
+        ...cur,
+        ...patch,
+        preferences: { ...(cur.preferences || {}), ...(patch.preferences || {}) }
+      };
+      this._persist('update-teacher');
+      return this.state.teachers[idx];
+    }
+
+    deleteTeacher(teacherId) {
+      this.state.teachers = this.state.teachers.filter((t) => t.id !== teacherId);
+      this.state.schedules = this.state.schedules.filter((sc) => sc.teacherId !== teacherId);
+      this.state.curriculum = (this.state.curriculum || []).filter((c) => c.teacherId !== teacherId);
+      this.state.coverages = (this.state.coverages || []).filter(
+        (cv) => cv.originalTeacherId !== teacherId && cv.coverTeacherId !== teacherId
+      );
+      this._persist('delete-teacher');
+    }
+
+    getPeriodUnits(startTime, endTime) {
+      const t = global.GoClassTime;
+      const s = t.parseHHMM(startTime);
+      const e = t.parseHHMM(endTime);
+      const base = Math.max(10, Number(this.state.settings.defaultPeriodMinutes) || 30);
+      if (s === null || e === null || e <= s) return 1;
+      return Math.max(1, Math.round((e - s) / base));
+    }
+
+    getTeacherWeeklyPeriods(teacherId) {
+      if (!teacherId) return 0;
+      let total = 0;
+      for (const sc of this.state.schedules) {
+        if (sc.isFree || sc.teacherId !== teacherId) continue;
+        total += this.getPeriodUnits(sc.startTime, sc.endTime);
+      }
+      return total;
+    }
+
+    // Espacios Especiales (ej. Lab. Computación, Capilla, Cancha) — fijos, no rotan
+    addSpecialSpace({ name, subjectNames = [], capacity = 1 }) {
+      const cleanName = String(name || '').trim();
+      if (!cleanName) throw new Error('Escribe el nombre del espacio especial.');
+      if (!Array.isArray(this.state.specialSpaces)) this.state.specialSpaces = [];
+      if (this.state.specialSpaces.some((sp) => sp.name.toLowerCase() === cleanName.toLowerCase())) {
+        throw new Error('Ese espacio especial ya existe.');
+      }
+      const item = {
+        id: generateId('ESP'),
+        tenantId: this.state.tenantId,
+        name: cleanName,
+        subjectNames: Array.from(new Set((subjectNames || []).map((s) => String(s).trim()).filter(Boolean))),
+        capacity: Math.max(1, Number(capacity) || 1)
+      };
+      this.state.specialSpaces.push(item);
+      this._persist('add-special-space');
+      return item;
+    }
+
+    updateSpecialSpace(id, patch) {
+      if (!Array.isArray(this.state.specialSpaces)) return;
+      const idx = this.state.specialSpaces.findIndex((sp) => sp.id === id);
+      if (idx === -1) return;
+      this.state.specialSpaces[idx] = { ...this.state.specialSpaces[idx], ...patch };
+      this._persist('update-special-space');
+    }
+
+    deleteSpecialSpace(id) {
+      this.state.specialSpaces = (this.state.specialSpaces || []).filter((sp) => sp.id !== id);
+      this._persist('delete-special-space');
+    }
+
+    getSpecialSpaceForSubject(subjectName) {
+      const clean = String(subjectName || '').trim().toLowerCase();
+      if (!clean) return null;
+      return (this.state.specialSpaces || []).find((sp) =>
+        (sp.subjectNames || []).some((n) => n.trim().toLowerCase() === clean)
+      ) || null;
+    }
+
+    getResolvedRoom(grade, section, subjectName = '', explicitRoom = '') {
+      if (explicitRoom) return explicitRoom;
+      const special = this.getSpecialSpaceForSubject(subjectName);
+      if (special) return special.name;
+      return this.getSectionRoom(grade, section);
+    }
+
+    getSpecialSpaceConflict({ subjectName, dayOfWeek = 'lunes', startTime, endTime, ignoreGrade = '', ignoreSection = '', ignoreScheduleId = '' }) {
+      const space = this.getSpecialSpaceForSubject(subjectName);
+      if (!space) return null;
+      const t = global.GoClassTime;
+      const startMin = t.parseHHMM(startTime);
+      const endMin = t.parseHHMM(endTime);
+      if (startMin === null || endMin === null) return null;
+
+      const overlapping = this.state.schedules.filter((sc) => {
+        if (sc.isFree || sc.id === ignoreScheduleId) return false;
+        if ((sc.dayOfWeek || 'lunes') !== dayOfWeek) return false;
+        if (ignoreGrade && ignoreSection && sc.grade === ignoreGrade && sc.section === ignoreSection) return false;
+        const scSpace = this.getSpecialSpaceForSubject(sc.subject);
+        if (!scSpace || scSpace.id !== space.id) return false;
+        const sMin = t.parseHHMM(sc.startTime) ?? 0;
+        const eMin = t.parseHHMM(sc.endTime) ?? 0;
+        return startMin < eMin && endMin > sMin;
+      });
+
+      if (overlapping.length >= (Number(space.capacity) || 1)) {
+        return { space, overlapping };
+      }
+      return null;
+    }
+
+    // Carga Académica (Curriculum) para el Generador Automático
+    upsertCurriculumItem({ grade, section, subject, teacherId, periodsPerWeek = 2, preferDouble = false }) {
+      if (!grade || !section || !subject || !teacherId) {
+        throw new Error('Selecciona grado/sección, materia y docente.');
+      }
+      if (!Array.isArray(this.state.curriculum)) this.state.curriculum = [];
+
+      // Si section === '__ALL_GRADE__', aplica automáticamente a TODAS las secciones de ese grado
+      const targetSections = section === '__ALL_GRADE__'
+        ? this.getAllSections().filter((p) => p.grade === grade.trim()).map((p) => p.section)
+        : [section.trim()];
+
+      if (targetSections.length === 0) {
+        throw new Error(`No hay secciones registradas para ${grade}.`);
+      }
+
+      const saved = [];
+      for (const sec of targetSections) {
+        const existingIdx = this.state.curriculum.findIndex(
+          (c) => c.grade === grade.trim() && c.section === sec && c.subject === subject.trim()
+        );
+        const item = {
+          id: existingIdx >= 0 ? this.state.curriculum[existingIdx].id : generateId('CUR'),
+          tenantId: this.state.tenantId,
+          grade: grade.trim(),
+          section: sec,
+          subject: subject.trim(),
+          teacherId,
+          periodsPerWeek: Math.max(1, Math.min(20, Number(periodsPerWeek) || 1)),
+          preferDouble: Boolean(preferDouble)
+        };
+        if (existingIdx >= 0) this.state.curriculum[existingIdx] = item;
+        else this.state.curriculum.push(item);
+        saved.push(item);
+      }
+
+      this._persist('upsert-curriculum');
+      return saved;
+    }
+
+    deleteCurriculumItem(id) {
+      this.state.curriculum = (this.state.curriculum || []).filter((c) => c.id !== id);
+      this._persist('delete-curriculum');
+    }
+
+    // Sugeridor Inteligente de Coberturas (Suplencias)
+    suggestSubstituteTeachers({ dayOfWeek, startTime, endTime, grade = '', subject = '', originalTeacherId = '', date = todayDateStr() }) {
+      const t = global.GoClassTime;
+      const startMin = t.parseHHMM(startTime);
+      const endMin = t.parseHHMM(endTime);
+      const coverages = this.state.coverages || [];
+
+      const candidates = [];
+      for (const tc of this.state.teachers) {
+        if (tc.id === originalTeacherId) continue;
+
+        const conflict = this.getTeacherConflict({ teacherId: tc.id, dayOfWeek, startTime, endTime });
+        if (conflict) continue;
+
+        const alreadyCovering = coverages.some((cv) => {
+          if (cv.date !== date || cv.coverTeacherId !== tc.id) return false;
+          const s = t.parseHHMM(cv.startTime) ?? 0;
+          const e = t.parseHHMM(cv.endTime) ?? 0;
+          return startMin !== null && endMin !== null && startMin < e && endMin > s;
+        });
+        if (alreadyCovering) continue;
+
+        const weeklyPeriods = this.getTeacherWeeklyPeriods(tc.id);
+        const maxWeekly = tc.maxWeeklyPeriods ? Number(tc.maxWeeklyPeriods) : null;
+        const remainingCap = maxWeekly !== null ? maxWeekly - weeklyPeriods : null;
+        const recentCoverages = coverages.filter((cv) => cv.coverTeacherId === tc.id).length;
+        const teachesGrade = Boolean(grade) && this.state.schedules.some((sc) => !sc.isFree && sc.teacherId === tc.id && sc.grade === grade);
+        const teachesSubject = Boolean(subject) && (tc.subjects || []).some(
+          (s) => s.trim().toLowerCase() === subject.trim().toLowerCase()
+        );
+        const specMatch = Boolean(subject) && Boolean(tc.specialty) &&
+          (tc.specialty.toLowerCase().includes(subject.toLowerCase().slice(0, 4)) ||
+           subject.toLowerCase().includes(tc.specialty.toLowerCase().slice(0, 4)));
+
+        let score = 50;
+        const reasons = ['Libre en esta franja'];
+        if (remainingCap !== null) {
+          if (remainingCap > 0) {
+            score += 25 + Math.min(15, remainingCap);
+            reasons.push(`Carga ${weeklyPeriods}/${maxWeekly} (disponible)`);
+          } else {
+            score -= 20;
+            reasons.push(`En tope semanal (${weeklyPeriods}/${maxWeekly})`);
+          }
+        } else {
+          reasons.push(`Carga ${weeklyPeriods} períodos/sem`);
+        }
+
+        if (teachesSubject) {
+          score += 28;
+          reasons.push(`Imparte ${subject}`);
+        } else if (specMatch) {
+          score += 18;
+          reasons.push(`Especialidad afín (${tc.specialty})`);
+        }
+        if (teachesGrade) {
+          score += 22;
+          reasons.push(`Conoce ${grade}`);
+        }
+        score -= recentCoverages * 8;
+        if (recentCoverages === 0) reasons.push('0 coberturas previas');
+        else reasons.push(`${recentCoverages} cobertura(s)`);
+
+        candidates.push({
+          teacher: tc,
+          score,
+          weeklyPeriods,
+          maxWeekly,
+          recentCoverages,
+          reasons
+        });
+      }
+
+      return candidates.sort((a, b) => b.score - a.score);
+    }
+
+    assignCoverage({ scheduleId = '', dayOfWeek, startTime, endTime, grade, section, subject, originalTeacherId = '', coverTeacherId, note = '' }) {
+      if (!coverTeacherId) throw new Error('Selecciona el docente que cubrirá.');
+      if (!Array.isArray(this.state.coverages)) this.state.coverages = [];
+      const item = {
+        id: generateId('COB'),
+        tenantId: this.state.tenantId,
+        date: todayDateStr(),
+        scheduleId,
+        dayOfWeek,
+        startTime,
+        endTime,
+        grade,
+        section,
+        subject,
+        originalTeacherId,
+        coverTeacherId,
+        note: String(note || '').trim(),
+        createdAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this.state.coverages.unshift(item);
+      this._persist('assign-coverage');
+      return item;
+    }
+
+    deleteCoverage(id) {
+      this.state.coverages = (this.state.coverages || []).filter((c) => c.id !== id);
+      this._persist('delete-coverage');
+    }
+
+    getTodayCoverages() {
+      const today = todayDateStr();
+      return (this.state.coverages || []).filter((c) => c.date === today);
+    }
+
+    // Catálogo de Materias (configuración inicial una sola vez, opcionalmente ligadas a grados)
+    addSubjects(rawText, grades = []) {
+      const lines = String(rawText || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length === 0) {
+        throw new Error('Escribe o pega al menos una materia.');
+      }
+
+      const cleanGrades = Array.from(new Set((grades || []).map((g) => String(g).trim()).filter(Boolean)));
+      const created = [];
+      let updatedCount = 0;
+
+      for (const rawLine of lines) {
+        // Permite pegar "Matemática, 5" o solo "Matemática"
+        const parts = rawLine.split(',').map((p) => p.trim());
+        const name = parts[0];
+        const parsedPer = parts[1] ? Math.max(1, Math.min(20, Number(parts[1]) || 0)) : null;
+        if (!name) continue;
+
+        const existing = this.state.subjects.find((s) => s.name.toLowerCase() === name.toLowerCase());
+        if (existing) {
+          let changed = false;
+          if (cleanGrades.length > 0) {
+            existing.grades = Array.from(new Set([...(existing.grades || []), ...cleanGrades]));
+            changed = true;
+          }
+          if (parsedPer) {
+            existing.weeklyPeriods = parsedPer;
+            changed = true;
+          }
+          if (changed) updatedCount++;
+          continue;
+        }
+        const usedColors = new Set([
+          ...this.state.subjects.map((s) => (s.color || '').toLowerCase()),
+          ...created.map((s) => (s.color || '').toLowerCase())
+        ]);
+        const nextColor = SUBJECT_PALETTE_32.find((c) => !usedColors.has(c.toLowerCase())) ||
+          SUBJECT_PALETTE_32[(this.state.subjects.length + created.length) % SUBJECT_PALETTE_32.length];
+        created.push({
+          id: generateId('MAT'),
+          tenantId: this.state.tenantId,
+          name,
+          color: nextColor,
+          grades: cleanGrades,
+          weeklyPeriods: parsedPer || null,
+          agreementRef: '',
+          highPriority: false
+        });
+      }
+
+      if (created.length === 0 && updatedCount === 0) {
+        throw new Error('Esas materias ya existen en el catálogo.');
+      }
+      this.state.subjects.push(...created);
+      this._persist('add-subjects');
+      return { created, updatedCount };
+    }
+
+    setSubjectGrades(subjectId, grades = []) {
+      const idx = (this.state.subjects || []).findIndex((s) => s.id === subjectId);
+      if (idx === -1) return;
+      this.state.subjects[idx] = {
+        ...this.state.subjects[idx],
+        grades: Array.from(new Set((grades || []).map((g) => String(g).trim()).filter(Boolean)))
+      };
+      this._persist('subject-grades');
+    }
+
+    setSubjectWeeklyRule(subjectId, { weeklyPeriods = null, agreementRef = '' }) {
+      const idx = (this.state.subjects || []).findIndex((s) => s.id === subjectId);
+      if (idx === -1) return;
+      this.state.subjects[idx] = {
+        ...this.state.subjects[idx],
+        weeklyPeriods: weeklyPeriods ? Math.max(1, Math.min(20, Number(weeklyPeriods))) : null,
+        agreementRef: String(agreementRef || '').trim()
+      };
+      this._persist('subject-weekly-rule');
+    }
+
+    getSubjectObj(subjectName) {
+      const clean = String(subjectName || '').trim().toLowerCase();
+      return (this.state.subjects || []).find((s) => s.name.trim().toLowerCase() === clean) || null;
+    }
+
+    getSectionSubjectWeeklyUnits(grade, section, subjectName) {
+      const clean = String(subjectName || '').trim().toLowerCase();
+      return this.state.schedules
+        .filter((sc) => !sc.isFree && sc.grade === grade && sc.section === section && sc.subject.trim().toLowerCase() === clean)
+        .reduce((sum, sc) => sum + this.getPeriodUnits(sc.startTime, sc.endTime), 0);
+    }
+
+    getSubjectsForGrade(grade) {
+      const all = this.state.subjects || [];
+      const clean = String(grade || '').trim().toLowerCase();
+      if (!clean) return { matched: all, others: [], isFiltered: false };
+      const matched = [];
+      const others = [];
+      for (const sub of all) {
+        const gs = sub.grades || [];
+        if (gs.length === 0 || gs.some((g) => g.trim().toLowerCase() === clean)) {
+          matched.push(sub);
+        } else {
+          others.push(sub);
+        }
+      }
+      return { matched, others, isFiltered: others.length > 0 };
+    }
+
+    setSubjectColor(subjectId, color) {
+      const idx = (this.state.subjects || []).findIndex((s) => s.id === subjectId);
+      if (idx === -1) return;
+      this.state.subjects[idx] = { ...this.state.subjects[idx], color };
+      this._persist('subject-color');
+    }
+
+    setSubjectPriority(subjectId, highPriority) {
+      const idx = (this.state.subjects || []).findIndex((s) => s.id === subjectId);
+      if (idx === -1) return;
+      this.state.subjects[idx] = { ...this.state.subjects[idx], highPriority: Boolean(highPriority) };
+      this._persist('subject-priority');
+    }
+
+    setSubjectAllowDouble(subjectId, allowDouble) {
+      const idx = (this.state.subjects || []).findIndex((s) => s.id === subjectId);
+      if (idx === -1) return;
+      this.state.subjects[idx] = { ...this.state.subjects[idx], allowDouble: Boolean(allowDouble) };
+      this._persist('subject-allow-double');
+    }
+
+    reassignUniqueSubjectColors() {
+      (this.state.subjects || []).forEach((sub, idx) => {
+        sub.color = SUBJECT_PALETTE_32[idx % SUBJECT_PALETTE_32.length];
+      });
+      this._persist('reassign-subject-colors');
+    }
+
+    setTeachersForSubject(subjectName, teacherIds = []) {
+      const cleanName = String(subjectName || '').trim();
+      if (!cleanName) return;
+      const lower = cleanName.toLowerCase();
+      const selected = new Set(teacherIds || []);
+      for (const tc of this.state.teachers) {
+        const cur = (tc.subjects || []).filter((s) => s.trim().toLowerCase() !== lower);
+        if (selected.has(tc.id)) {
+          cur.push(cleanName);
+        }
+        tc.subjects = cur;
+      }
+      this._persist('subject-teachers');
+    }
+
+    isSubjectHighPriority(subjectName) {
+      const clean = String(subjectName || '').trim().toLowerCase();
+      const found = (this.state.subjects || []).find((s) => s.name.trim().toLowerCase() === clean);
+      return Boolean(found?.highPriority);
+    }
+
+    getSubjectColor(subjectName) {
+      const clean = String(subjectName || '').trim().toLowerCase();
+      const found = (this.state.subjects || []).find((s) => s.name.trim().toLowerCase() === clean);
+      if (found && found.color) return found.color;
+      return getGradeTheme(subjectName).color;
+    }
+
+    setGradeColor(grade, color) {
+      const g = String(grade || '').trim();
+      if (!g) return;
+      if (!this.state.gradeColors || typeof this.state.gradeColors !== 'object') {
+        this.state.gradeColors = {};
+      }
+      this.state.gradeColors[g] = color;
+      this._persist('grade-color');
+    }
+
+    deleteSubject(subjectId) {
+      this.state.subjects = this.state.subjects.filter((s) => s.id !== subjectId);
+      this._persist('delete-subject');
+    }
+
+    // Salones Opcionales & Rotación por Unidad (4 Unidades)
+    addRooms(rawText) {
+      const lines = String(rawText || '')
+        .split(/[\r\n,]+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length === 0) throw new Error('Escribe al menos un nombre de salón.');
+      if (!Array.isArray(this.state.rooms)) this.state.rooms = [];
+      const existing = new Set(this.state.rooms.map((r) => r.name.toLowerCase()));
+      const created = [];
+      for (const name of lines) {
+        if (existing.has(name.toLowerCase())) continue;
+        existing.add(name.toLowerCase());
+        created.push({ id: generateId('SAL'), tenantId: this.state.tenantId, name });
+      }
+      if (created.length === 0) throw new Error('Esos salones ya existen.');
+      this.state.rooms.push(...created);
+      this._persist('add-rooms');
+      return created;
+    }
+
+    deleteRoom(roomId) {
+      this.state.rooms = (this.state.rooms || []).filter((r) => r.id !== roomId);
+      this._persist('delete-room');
+    }
+
+    setActiveUnit(unitNum) {
+      const n = Math.max(1, Math.min(4, Number(unitNum) || 1));
+      this.state.settings.activeUnit = n;
+      this._persist('active-unit');
+      return n;
+    }
+
+    setSectionRoom(grade, section, roomName, unit = this.state.settings.activeUnit || 1) {
+      if (!grade || !section) return;
+      if (!this.state.sectionRooms || typeof this.state.sectionRooms !== 'object') {
+        this.state.sectionRooms = {};
+      }
+      const key = `${grade.trim()}|||${section.trim()}`;
+      const current = this.state.sectionRooms[key] || {};
+      current[String(unit)] = String(roomName || '').trim();
+      this.state.sectionRooms[key] = current;
+      this._persist('section-room');
+    }
+
+    getSectionRoom(grade, section, unit = this.state.settings.activeUnit || 1) {
+      if (!grade || !section || !this.state.sectionRooms) return '';
+      const key = `${grade.trim()}|||${section.trim()}`;
+      return this.state.sectionRooms[key]?.[String(unit)] || '';
+    }
+
+    rotateSectionRoomsToNextUnit() {
+      const currentUnit = Number(this.state.settings.activeUnit || 1);
+      const nextUnit = currentUnit >= 4 ? 1 : currentUnit + 1;
+      const roomsList = (this.state.rooms || []).map((r) => r.name);
+      const sectionRooms = this.state.sectionRooms || {};
+      const keys = Object.keys(sectionRooms);
+
+      if (roomsList.length === 0 || keys.length === 0) {
+        this.state.settings.activeUnit = nextUnit;
+        this._persist('rotate-unit-only');
+        return { nextUnit, rotatedCount: 0 };
+      }
+
+      let rotatedCount = 0;
+      for (const key of keys) {
+        const currentRoom = sectionRooms[key]?.[String(currentUnit)] || '';
+        if (!currentRoom) continue;
+        const idx = roomsList.indexOf(currentRoom);
+        const nextRoom = idx >= 0 ? roomsList[(idx + 1) % roomsList.length] : currentRoom;
+        sectionRooms[key][String(nextUnit)] = nextRoom;
+        rotatedCount++;
+      }
+
+      this.state.sectionRooms = sectionRooms;
+      this.state.settings.activeUnit = nextUnit;
+      this._persist('rotate-rooms');
+      return { nextUnit, rotatedCount };
+    }
+
+    getTeacherConflict({ teacherId, dayOfWeek = 'lunes', startTime, endTime, ignoreGrade = '', ignoreSection = '' }) {
+      if (!teacherId) return null;
+      const t = global.GoClassTime;
+      const startMin = t.parseHHMM(startTime);
+      const endMin = t.parseHHMM(endTime);
+      if (startMin === null || endMin === null) return null;
+
+      return this.state.schedules.find((sc) => {
+        if (sc.isFree || sc.teacherId !== teacherId) return false;
+        if ((sc.dayOfWeek || 'lunes') !== dayOfWeek) return false;
+        if (ignoreGrade && ignoreSection && sc.grade === ignoreGrade && sc.section === ignoreSection) {
+          return false;
+        }
+        const sMin = t.parseHHMM(sc.startTime) ?? 0;
+        const eMin = t.parseHHMM(sc.endTime) ?? 0;
+        return startMin < eMin && endMin > sMin;
+      }) || null;
+    }
+
+    getGradeTheme(grade) {
+      return getGradeTheme(grade, this.state.gradeColors);
+    }
+
+    getUnitLabel(unit = this.state.settings.activeUnit || 1) {
+      return `Unidad ${unitRoman(unit)}`;
+    }
+
+    assignSchedule({ teacherId, subject, grade, section, dayOfWeek = 'lunes', startTime, endTime, isFree = false, room = '' }) {
+      const freeSlot = Boolean(isFree) || String(subject || '').trim().toLowerCase() === 'libre';
+      const cleanSubject = freeSlot ? 'Libre' : String(subject || '').trim();
+      const cleanTeacherId = freeSlot ? '' : String(teacherId || '').trim();
+      const cleanRoom = String(room || '').trim();
+
+      if (!cleanSubject || !grade || !section || !dayOfWeek || !startTime || !endTime) {
+        throw new Error('Completa todos los campos de la asignación.');
+      }
+      if (!freeSlot && !cleanTeacherId) {
+        throw new Error('Selecciona un docente o marca la franja como Libre.');
+      }
+
+      const t = global.GoClassTime;
+      const startMin = t.parseHHMM(startTime);
+      const endMin = t.parseHHMM(endTime);
+      const schoolStartMin = t.parseHHMM(this.state.settings.schoolStartTime) ?? 13 * 60;
+      const schoolEndMin = t.parseHHMM(this.state.settings.schoolEndTime) ?? 18 * 60;
+
+      if (startMin === null || endMin === null || endMin <= startMin) {
+        throw new Error('La hora de fin debe ser posterior a la hora de inicio.');
+      }
+      if (startMin < schoolStartMin || endMin > schoolEndMin) {
+        throw new Error(
+          `El horario debe estar dentro del rango del establecimiento (${this.state.settings.schoolStartTime} – ${this.state.settings.schoolEndTime}).`
+        );
+      }
+
+      const recessStartMin = t.parseHHMM(this.state.settings.recessStartTime);
+      const recessEndMin = t.parseHHMM(this.state.settings.recessEndTime);
+      if (recessStartMin !== null && recessEndMin !== null && startMin < recessEndMin && endMin > recessStartMin) {
+        throw new Error(`Ese rango choca con el recreo (${this.state.settings.recessStartTime}–${this.state.settings.recessEndTime}).`);
+      }
+
+      const sameBucket = this.state.schedules.filter(
+        (sc) => sc.grade === grade.trim() && sc.section === section.trim() && (sc.dayOfWeek || 'lunes') === dayOfWeek
+      );
+
+      const overlap = sameBucket.find((sc) => {
+        const sMin = t.parseHHMM(sc.startTime) ?? 0;
+        const eMin = t.parseHHMM(sc.endTime) ?? 0;
+        return startMin < eMin && endMin > sMin;
+      });
+      if (overlap) {
+        throw new Error(`Choque de horario con "${overlap.subject}" (${overlap.startTime}–${overlap.endTime}).`);
+      }
+
+      // Validar que el docente no esté ocupado en otro grado/sección a esa misma hora
+      if (!freeSlot) {
+        const teacherConflict = this.getTeacherConflict({
+          teacherId: cleanTeacherId,
+          dayOfWeek,
+          startTime,
+          endTime,
+          ignoreGrade: grade.trim(),
+          ignoreSection: section.trim()
+        });
+        if (teacherConflict) {
+          const tc = this.state.teachers.find((x) => x.id === cleanTeacherId);
+          throw new Error(
+            `${tc ? tc.fullName : 'Este docente'} ya tiene clase en ${teacherConflict.grade} · ${teacherConflict.section} (${teacherConflict.startTime}–${teacherConflict.endTime}).`
+          );
+        }
+
+        // Validar Espacio Especial (ej. Lab. Computación, Capilla)
+        const spaceConflict = this.getSpecialSpaceConflict({
+          subjectName: cleanSubject,
+          dayOfWeek,
+          startTime,
+          endTime,
+          ignoreGrade: grade.trim(),
+          ignoreSection: section.trim()
+        });
+        if (spaceConflict) {
+          const first = spaceConflict.overlapping[0];
+          throw new Error(
+            `${spaceConflict.space.name} ya está ocupado a esa hora por ${first.grade} · ${first.section} (${first.subject}).`
+          );
+        }
+
+        // Validar tope semanal del docente (si tiene límite configurado)
+        const tcObj = this.state.teachers.find((x) => x.id === cleanTeacherId);
+        if (tcObj && tcObj.maxWeeklyPeriods) {
+          const currentLoad = this.getTeacherWeeklyPeriods(cleanTeacherId);
+          const adding = this.getPeriodUnits(startTime, endTime);
+          if (currentLoad + adding > Number(tcObj.maxWeeklyPeriods)) {
+            throw new Error(
+              `${tcObj.fullName} alcanzó su tope semanal (${currentLoad}/${tcObj.maxWeeklyPeriods} períodos).`
+            );
+          }
+        }
+      }
+
+      // Fusión automática en Período Doble (máximo 2 franjas base = 1 hora) SOLO si es el mismo docente Y la misma materia
+      const maxDoubleMinutes = (Number(this.state.settings.defaultPeriodMinutes) || 30) * 2;
+      const matchesContiguous = (sc) => {
+        if (freeSlot) return Boolean(sc.isFree);
+        return (
+          !sc.isFree &&
+          sc.teacherId === cleanTeacherId &&
+          sc.subject.trim().toLowerCase() === cleanSubject.toLowerCase()
+        );
+      };
+
+      const contiguousBefore = sameBucket.find((sc) => {
+        if (!matchesContiguous(sc) || t.parseHHMM(sc.endTime) !== startMin) return false;
+        const mergedDur = endMin - (t.parseHHMM(sc.startTime) ?? startMin);
+        return freeSlot || mergedDur <= maxDoubleMinutes;
+      });
+      const contiguousAfter = sameBucket.find((sc) => {
+        if (!matchesContiguous(sc) || t.parseHHMM(sc.startTime) !== endMin) return false;
+        const baseStart = contiguousBefore ? (t.parseHHMM(contiguousBefore.startTime) ?? startMin) : startMin;
+        const mergedDur = (t.parseHHMM(sc.endTime) ?? endMin) - baseStart;
+        return freeSlot || mergedDur <= maxDoubleMinutes;
+      });
+
+      if (contiguousBefore || contiguousAfter) {
+        let mergedStart = startTime;
+        let mergedEnd = endTime;
+        let mergedSubject = cleanSubject;
+
+        if (contiguousBefore) {
+          mergedStart = contiguousBefore.startTime;
+          if (!freeSlot && !contiguousBefore.subject.toLowerCase().includes(cleanSubject.toLowerCase())) {
+            mergedSubject = `${contiguousBefore.subject} / ${cleanSubject}`;
+          } else {
+            mergedSubject = contiguousBefore.subject;
+          }
+          this.state.schedules = this.state.schedules.filter((sc) => sc.id !== contiguousBefore.id);
+        }
+
+        if (contiguousAfter) {
+          mergedEnd = contiguousAfter.endTime;
+          if (!freeSlot && !mergedSubject.toLowerCase().includes(contiguousAfter.subject.toLowerCase())) {
+            mergedSubject = `${mergedSubject} / ${contiguousAfter.subject}`;
+          }
+          this.state.schedules = this.state.schedules.filter((sc) => sc.id !== contiguousAfter.id);
+        }
+
+        const mergedItem = {
+          id: contiguousBefore?.id || contiguousAfter?.id || generateId('HOR'),
+          tenantId: this.state.tenantId,
+          teacherId: cleanTeacherId,
+          subject: mergedSubject,
+          grade: grade.trim(),
+          section: section.trim(),
+          dayOfWeek,
+          startTime: mergedStart,
+          endTime: mergedEnd,
+          room: cleanRoom || contiguousBefore?.room || contiguousAfter?.room || '',
+          isFree: freeSlot,
+          isDoublePeriod: !freeSlot
+        };
+        this.state.schedules.push(mergedItem);
+        this._persist('assign-double-period');
+        return { item: mergedItem, mergedDouble: !freeSlot, mergedFree: freeSlot };
+      }
+
+      const item = {
+        id: generateId('HOR'),
+        tenantId: this.state.tenantId,
+        teacherId: cleanTeacherId,
+        subject: cleanSubject,
+        grade: grade.trim(),
+        section: section.trim(),
+        dayOfWeek,
+        startTime,
+        endTime,
+        room: cleanRoom,
+        isFree: freeSlot,
+        isDoublePeriod: !freeSlot && endMin - startMin >= (Number(this.state.settings.defaultPeriodMinutes) || 30) * 2
+      };
+      this.state.schedules.push(item);
+      this._persist('assign-schedule');
+      return { item, mergedDouble: false, mergedFree: false };
+    }
+
+    updateScheduleHours(scheduleId, startTime, endTime) {
+      const idx = this.state.schedules.findIndex((s) => s.id === scheduleId);
+      if (idx === -1) throw new Error('Horario no encontrado.');
+      const target = this.state.schedules[idx];
+      const t = global.GoClassTime;
+      const startMin = t.parseHHMM(startTime);
+      const endMin = t.parseHHMM(endTime);
+      const schoolStartMin = t.parseHHMM(this.state.settings.schoolStartTime) ?? 13 * 60;
+      const schoolEndMin = t.parseHHMM(this.state.settings.schoolEndTime) ?? 18 * 60;
+
+      if (startMin === null || endMin === null || endMin <= startMin) {
+        throw new Error('La hora de fin debe ser posterior al inicio.');
+      }
+      if (startMin < schoolStartMin || endMin > schoolEndMin) {
+        throw new Error(
+          `Debe mantenerse dentro del horario del establecimiento (${this.state.settings.schoolStartTime} – ${this.state.settings.schoolEndTime}).`
+        );
+      }
+
+      const overlap = this.state.schedules.find((sc) => {
+        if (sc.id === scheduleId) return false;
+        if (sc.grade !== target.grade || sc.section !== target.section || (sc.dayOfWeek || 'lunes') !== (target.dayOfWeek || 'lunes')) {
+          return false;
+        }
+        const sMin = t.parseHHMM(sc.startTime) ?? 0;
+        const eMin = t.parseHHMM(sc.endTime) ?? 0;
+        return startMin < eMin && endMin > sMin;
+      });
+      if (overlap) {
+        throw new Error(`Choque con "${overlap.subject}" (${overlap.startTime}–${overlap.endTime}).`);
+      }
+
+      const recessStartMin = t.parseHHMM(this.state.settings.recessStartTime);
+      const recessEndMin = t.parseHHMM(this.state.settings.recessEndTime);
+      if (recessStartMin !== null && recessEndMin !== null && startMin < recessEndMin && endMin > recessStartMin) {
+        throw new Error(`Ese rango choca con el recreo (${this.state.settings.recessStartTime}–${this.state.settings.recessEndTime}).`);
+      }
+
+      if (!target.isFree && target.teacherId) {
+        const teacherConflict = this.state.schedules.find((sc) => {
+          if (sc.id === scheduleId || sc.isFree || sc.teacherId !== target.teacherId) return false;
+          if ((sc.dayOfWeek || 'lunes') !== (target.dayOfWeek || 'lunes')) return false;
+          if (sc.grade === target.grade && sc.section === target.section) return false;
+          const sMin = t.parseHHMM(sc.startTime) ?? 0;
+          const eMin = t.parseHHMM(sc.endTime) ?? 0;
+          return startMin < eMin && endMin > sMin;
+        });
+        if (teacherConflict) {
+          throw new Error(`El docente ya tiene clase en ${teacherConflict.grade} · ${teacherConflict.section} (${teacherConflict.startTime}–${teacherConflict.endTime}).`);
+        }
+      }
+
+      this.state.schedules[idx] = {
+        ...target,
+        startTime,
+        endTime,
+        isDoublePeriod: endMin - startMin >= (Number(this.state.settings.defaultPeriodMinutes) || 30) * 2
+      };
+      this._persist('update-schedule');
+      return this.state.schedules[idx];
+    }
+
+    // Grados y Secciones del ciclo escolar (ej. 4 secciones de 4to Bachillerato)
+    addClassSections(grade, totalCount) {
+      const g = String(grade || '').trim();
+      const n = Math.max(1, Math.min(12, Number(totalCount) || 1));
+      if (!g) throw new Error('Escribe el nombre del grado.');
+      if (!Array.isArray(this.state.classSections)) this.state.classSections = [];
+      const letters = 'ABCDEFGHIJKL';
+      const created = [];
+      for (let i = 0; i < n; i++) {
+        const section = `Sección ${letters[i]}`;
+        if (this.state.classSections.some((cs) => cs.grade === g && cs.section === section)) continue;
+        created.push({ id: generateId('SEC'), tenantId: this.state.tenantId, grade: g, section });
+      }
+      if (created.length === 0) throw new Error('Esas secciones ya existen.');
+      this.state.classSections.push(...created);
+      this._persist('add-class-sections');
+      return created;
+    }
+
+    deleteClassSection(id) {
+      this.state.classSections = (this.state.classSections || []).filter((cs) => cs.id !== id);
+      this._persist('delete-class-section');
+    }
+
+    deleteSectionByPair(grade, section) {
+      const g = String(grade || '').trim();
+      const s = String(section || '').trim();
+      this.state.classSections = (this.state.classSections || []).filter(
+        (cs) => !(cs.grade === g && cs.section === s)
+      );
+      this.state.schedules = this.state.schedules.filter(
+        (sc) => !(sc.grade === g && sc.section === s)
+      );
+      this.state.curriculum = (this.state.curriculum || []).filter(
+        (c) => !(c.grade === g && c.section === s)
+      );
+      if (this.state.sectionRooms && this.state.sectionRooms[`${g}|||${s}`]) {
+        delete this.state.sectionRooms[`${g}|||${s}`];
+      }
+      this._persist('delete-section-pair');
+    }
+
+    getAllSections() {
+      const order = [];
+      const map = new Map();
+      const add = (grade, section) => {
+        if (!grade || !section) return;
+        const key = `${grade}|||${section}`;
+        if (!map.has(key)) {
+          map.set(key, { key, grade, section });
+          if (!order.includes(grade)) order.push(grade);
+        }
+      };
+      (this.state.classSections || []).forEach((cs) => add(cs.grade, cs.section));
+      this.state.students.forEach((s) => add(s.grade, s.section));
+      this.state.schedules.forEach((sc) => add(sc.grade, sc.section));
+      return Array.from(map.values()).sort(
+        (a, b) =>
+          order.indexOf(a.grade) - order.indexOf(b.grade) ||
+          a.section.localeCompare(b.section, 'es', { numeric: true })
+      );
+    }
+
+    copyDay(fromDay, toDays) {
+      const source = this.state.schedules
+        .filter((sc) => (sc.dayOfWeek || 'lunes') === fromDay)
+        .map((sc) => ({ ...sc }));
+      let copied = 0;
+      const errors = [];
+      for (const day of toDays) {
+        if (day === fromDay) continue;
+        for (const sc of source) {
+          try {
+            this.assignSchedule({
+              teacherId: sc.teacherId,
+              subject: sc.subject,
+              grade: sc.grade,
+              section: sc.section,
+              dayOfWeek: day,
+              startTime: sc.startTime,
+              endTime: sc.endTime,
+              isFree: sc.isFree,
+              room: sc.room || ''
+            });
+            copied++;
+          } catch (err) {
+            errors.push(`${day}: ${err.message}`);
+          }
+        }
+      }
+      return { copied, errors };
+    }
+
+    deleteSchedule(scheduleId) {
+      this.state.schedules = this.state.schedules.filter((s) => s.id !== scheduleId);
+      this._persist('delete-schedule');
+    }
+
+    // Asistencia Diaria Única por estudiante (sincronizada Dirección <-> Aula)
+    setAttendanceStatus({ studentId, status, sourceRole, checkType = 'daily', periodId = 'daily', takenByTeacherId = '' }) {
+      const date = todayDateStr();
+      const normType = (checkType === 'checkin' || checkType === 'period' || checkType === 'daily') ? 'daily' : checkType;
+      const normPeriod = normType === 'daily' ? 'daily' : periodId;
+      const existingIdx = this.state.attendance.findIndex(
+        (a) => a.studentId === studentId && a.date === date && (a.checkType === normType || (normType === 'daily' && (a.checkType === 'checkin' || a.checkType === 'period')))
+      );
+      const record = {
+        id: existingIdx >= 0 ? this.state.attendance[existingIdx].id : generateId('ASI'),
+        tenantId: this.state.tenantId,
+        studentId,
+        date,
+        checkType: normType,
+        periodId: normPeriod,
+        status, // 'present' | 'absent' | 'absent_excused' | 'late_office' | 'late_class'
+        sourceRole,
+        takenByTeacherId: takenByTeacherId || (existingIdx >= 0 ? this.state.attendance[existingIdx].takenByTeacherId || '' : ''),
+        updatedAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+
+      if (existingIdx >= 0) {
+        this.state.attendance[existingIdx] = record;
+      } else {
+        this.state.attendance.push(record);
+      }
+      this._persist(`attendance-${status}`);
+      return record;
+    }
+
+    getTodayAttendanceMap(checkType = 'daily', periodId = 'daily') {
+      const date = todayDateStr();
+      const map = new Map();
+      const isDaily = checkType === 'daily' || checkType === 'checkin' || checkType === 'period';
+      for (const a of this.state.attendance) {
+        if (a.date !== date) continue;
+        if (isDaily) {
+          if (a.checkType === 'daily' || a.checkType === 'checkin' || a.checkType === 'period') {
+            map.set(a.studentId, a);
+          }
+        } else if (a.checkType === checkType && a.periodId === periodId) {
+          map.set(a.studentId, a);
+        }
+      }
+      return map;
+    }
+
+    findStudentByQr(qrPayload) {
+      const clean = String(qrPayload || '').trim().toLowerCase();
+      if (!clean) return null;
+      return this.state.students.find((s) => (s.qrPayload || '').trim().toLowerCase() === clean || s.id.toLowerCase() === clean) || null;
+    }
+
+    setUnitDateRange(unit, start, end) {
+      const u = String(Math.min(4, Math.max(1, Number(unit) || 1)));
+      if (!this.state.settings.unitDates || typeof this.state.settings.unitDates !== 'object') {
+        this.state.settings.unitDates = { 1: { start: '', end: '' }, 2: { start: '', end: '' }, 3: { start: '', end: '' }, 4: { start: '', end: '' } };
+      }
+      this.state.settings.unitDates[u] = { start: String(start || '').trim(), end: String(end || '').trim() };
+      this._persist('update-unit-dates');
+    }
+
+    getUnitDateRange(unit = this.state.settings.activeUnit || 1) {
+      const u = String(Math.min(4, Math.max(1, Number(unit) || 1)));
+      const map = this.state.settings.unitDates || {};
+      return map[u] || { start: '', end: '' };
+    }
+
+    getUnitAttendanceReport({ unit = this.state.settings.activeUnit || 1, grade = '', section = '' } = {}) {
+      const range = this.getUnitDateRange(unit);
+      const students = this.state.students
+        .filter((st) => (!grade || st.grade === grade) && (!section || st.section === section))
+        .sort((a, b) => a.grade.localeCompare(b.grade, 'es') || a.section.localeCompare(b.section, 'es') || a.fullName.localeCompare(b.fullName, 'es'));
+
+      const rows = students.map((st) => {
+        const recs = this.state.attendance.filter((a) => {
+          if (a.studentId !== st.id) return false;
+          if (range.start && a.date < range.start) return false;
+          if (range.end && a.date > range.end) return false;
+          return true;
+        });
+        const byDate = new Map();
+        for (const r of recs) byDate.set(r.date, r.status);
+        let present = 0;
+        let late = 0;
+        let excused = 0;
+        let unexcused = 0;
+        for (const stVal of byDate.values()) {
+          if (stVal === 'present') present++;
+          else if (stVal === 'late_office' || stVal === 'late_class') late++;
+          else if (stVal === 'absent_excused') excused++;
+          else if (stVal === 'absent') unexcused++;
+        }
+        const total = byDate.size;
+        const attended = present + late;
+        const pct = total === 0 ? 100 : Math.round((attended / total) * 100);
+        return { student: st, present, late, excused, unexcused, total, pct };
+      });
+      return { unit, range, rows };
+    }
+
+    getTodayOfficeLateSet() {
+      const date = todayDateStr();
+      const set = new Set();
+      for (const a of this.state.attendance) {
+        if (a.date === date && a.status === 'late_office') {
+          set.add(a.studentId);
+        }
+      }
+      return set;
+    }
+
+    // Métricas: Racha, Promedio de Asistencia y Alerta Plan de Mejora (< 60 pts)
+    getStudentMetrics(studentId) {
+      const student = this.state.students.find((s) => s.id === studentId);
+      const records = this.state.attendance.filter((a) => a.studentId === studentId);
+      const byDate = new Map();
+      for (const r of records) {
+        if (!byDate.has(r.date)) byDate.set(r.date, []);
+        byDate.get(r.date).push(r);
+      }
+
+      const dates = Array.from(byDate.keys()).sort();
+      let presentDays = 0;
+      let streak = 0;
+      for (const d of dates) {
+        const dayRecords = byDate.get(d);
+        const isAbsent = dayRecords.some((r) => r.status === 'absent');
+        const isPresent = dayRecords.some((r) => r.status === 'present' || r.status === 'late_office' || r.status === 'late_class');
+        if (isPresent && !isAbsent) {
+          presentDays++;
+          streak++;
+        } else if (isAbsent) {
+          streak = 0;
+        }
+      }
+
+      const attendanceAvg = dates.length === 0 ? 100 : Math.round((presentDays / dates.length) * 100);
+      const performanceScore = student && typeof student.performanceScore === 'number' ? student.performanceScore : 100;
+      const needsImprovementPlan = attendanceAvg < 60 || performanceScore < 60;
+
+      return {
+        attendanceAvg,
+        performanceScore,
+        streak,
+        totalDaysTracked: dates.length,
+        needsImprovementPlan
+      };
+    }
+
+    getSectionDailyAttendanceStatus(grade, section) {
+      const date = todayDateStr();
+      const secStudentIds = new Set(
+        this.state.students.filter((st) => st.grade === grade && st.section === section).map((st) => st.id)
+      );
+      if (secStudentIds.size === 0) return { taken: false, complete: false, count: 0, total: 0, takenByTeacherId: '', takenByName: '' };
+      const todayRecs = this.state.attendance.filter(
+        (a) => a.date === date && (a.checkType === 'daily' || a.checkType === 'checkin' || a.checkType === 'period') && secStudentIds.has(a.studentId)
+      );
+      const uniqueMarked = new Set(todayRecs.map((a) => a.studentId));
+      const teacherRec = [...todayRecs].reverse().find((r) => r.takenByTeacherId);
+      const lastRec = teacherRec || todayRecs[todayRecs.length - 1];
+      const tc = lastRec && lastRec.takenByTeacherId
+        ? this.state.teachers.find((t) => t.id === lastRec.takenByTeacherId)
+        : null;
+      return {
+        taken: uniqueMarked.size > 0,
+        complete: uniqueMarked.size >= secStudentIds.size,
+        count: uniqueMarked.size,
+        total: secStudentIds.size,
+        takenByTeacherId: lastRec?.takenByTeacherId || '',
+        takenByName: tc ? tc.fullName : (lastRec?.sourceRole === 'director' ? 'Dirección' : '')
+      };
+    }
+
+    getStudentUnexcusedAbsences(studentId) {
+      const recs = this.state.attendance.filter((a) => a.studentId === studentId && a.status === 'absent');
+      const dates = Array.from(new Set(recs.map((r) => r.date))).sort().reverse();
+      return { count: dates.length, dates };
+    }
+
+    // Recordatorios del Docente (planificación desde casa -> Check Inicial)
+    addTeacherReminder({ teacherId = '', grade, section, subject = '', studentId = '', text }) {
+      const clean = String(text || '').trim();
+      if (!clean) throw new Error('Escribe el recordatorio.');
+      if (!Array.isArray(this.state.teacherReminders)) this.state.teacherReminders = [];
+      const item = {
+        id: generateId('REM'),
+        tenantId: this.state.tenantId,
+        teacherId,
+        grade: String(grade || '').trim(),
+        section: String(section || '').trim(),
+        subject: String(subject || '').trim(),
+        studentId: String(studentId || '').trim(),
+        text: clean,
+        done: false,
+        createdAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this.state.teacherReminders.unshift(item);
+      this._persist('add-reminder');
+      return item;
+    }
+
+    toggleTeacherReminder(id) {
+      if (!Array.isArray(this.state.teacherReminders)) return;
+      const item = this.state.teacherReminders.find((r) => r.id === id);
+      if (!item) return;
+      item.done = !item.done;
+      this._persist('toggle-reminder');
+    }
+
+    deleteTeacherReminder(id) {
+      if (!Array.isArray(this.state.teacherReminders)) return;
+      this.state.teacherReminders = this.state.teacherReminders.filter((r) => r.id !== id);
+      this._persist('delete-reminder');
+    }
+
+    // Guía Express de Temas por materia/grado + avance independiente por sección
+    getLessonTopics(grade, subject) {
+      const gLow = String(grade || '').trim().toLowerCase();
+      const sLow = String(subject || '').trim().toLowerCase();
+      return (this.state.lessonPlans || [])
+        .filter((lp) => lp.grade.toLowerCase() === gLow && lp.subject.toLowerCase() === sLow)
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
+
+    addLessonTopic({ grade, subject, title, materials = [], steps = [] }) {
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle) throw new Error('Escribe el nombre del tema.');
+      if (!Array.isArray(this.state.lessonPlans)) this.state.lessonPlans = [];
+      const existing = this.getLessonTopics(grade, subject);
+      const item = {
+        id: generateId('TOP'),
+        tenantId: this.state.tenantId,
+        grade: String(grade || '').trim(),
+        subject: String(subject || '').trim(),
+        title: cleanTitle,
+        materials: Array.isArray(materials) ? materials.filter(Boolean) : String(materials || '').split(',').map((s) => s.trim()).filter(Boolean),
+        steps: Array.isArray(steps) ? steps.filter(Boolean) : String(steps || '').split(/\r?\n|,/).map((s) => s.trim()).filter(Boolean),
+        order: existing.length + 1
+      };
+      this.state.lessonPlans.push(item);
+      this._persist('add-lesson-topic');
+      return item;
+    }
+
+    deleteLessonTopic(id) {
+      if (!Array.isArray(this.state.lessonPlans)) return;
+      this.state.lessonPlans = this.state.lessonPlans.filter((t) => t.id !== id);
+      this._persist('delete-lesson-topic');
+    }
+
+    getSectionProgress(grade, section, subject) {
+      if (!this.state.sectionProgress || typeof this.state.sectionProgress !== 'object') {
+        this.state.sectionProgress = {};
+      }
+      const key = `${grade}|||${section}|||${String(subject || '').trim().toLowerCase()}`;
+      return this.state.sectionProgress[key] || {
+        currentTopicIndex: 0,
+        whereWeLeftOff: '',
+        nextClassPending: '',
+        updatedAt: ''
+      };
+    }
+
+    updateSectionProgress(grade, section, subject, patch) {
+      if (!this.state.sectionProgress || typeof this.state.sectionProgress !== 'object') {
+        this.state.sectionProgress = {};
+      }
+      const key = `${grade}|||${section}|||${String(subject || '').trim().toLowerCase()}`;
+      const prev = this.getSectionProgress(grade, section, subject);
+      this.state.sectionProgress[key] = {
+        ...prev,
+        ...patch,
+        updatedAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this._persist('update-section-progress');
+      return this.state.sectionProgress[key];
+    }
+
+    // Cuadros de Notas y Plan de Mejora (< 60%) + alerta > 7 días sin nota
+    addGradebookActivity({ grade, section, subject, title, dueDate = '', maxScore = 100, classroomUrl = '', isImprovementPlan = false, targetStudentId = '' }) {
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle) throw new Error('Escribe el nombre de la actividad.');
+      if (!Array.isArray(this.state.gradebookActivities)) this.state.gradebookActivities = [];
+      const item = {
+        id: generateId('ACT'),
+        tenantId: this.state.tenantId,
+        grade: String(grade || '').trim(),
+        section: String(section || '').trim(),
+        subject: String(subject || '').trim(),
+        title: cleanTitle,
+        dueDate: dueDate || todayDateStr(),
+        maxScore: Math.max(1, Number(maxScore) || 100),
+        classroomUrl: String(classroomUrl || '').trim(),
+        isImprovementPlan: Boolean(isImprovementPlan),
+        targetStudentId: String(targetStudentId || '').trim(),
+        scores: {},
+        createdAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this.state.gradebookActivities.unshift(item);
+      this._persist('add-gradebook-activity');
+      return item;
+    }
+
+    setActivityScore(activityId, studentId, scoreVal) {
+      const act = (this.state.gradebookActivities || []).find((a) => a.id === activityId);
+      if (!act) return;
+      if (!act.scores) act.scores = {};
+      if (scoreVal === '' || scoreVal === null || scoreVal === undefined) {
+        delete act.scores[studentId];
+      } else {
+        act.scores[studentId] = Math.max(0, Math.min(act.maxScore || 100, Number(scoreVal)));
+      }
+      this._persist('set-activity-score');
+    }
+
+    deleteGradebookActivity(id) {
+      if (!Array.isArray(this.state.gradebookActivities)) return;
+      this.state.gradebookActivities = this.state.gradebookActivities.filter((a) => a.id !== id);
+      this._persist('delete-gradebook-activity');
+    }
+
+    getPendingGradingAlerts(grade, section, subject = '') {
+      const nowMs = global.GoClassTime.getCurrentDate().getTime();
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      const secStudents = this.state.students.filter((st) => st.grade === grade && st.section === section);
+      if (!secStudents.length) return [];
+      const sLow = String(subject || '').trim().toLowerCase();
+
+      const alerts = [];
+      for (const act of (this.state.gradebookActivities || [])) {
+        if (act.grade !== grade || act.section !== section) continue;
+        if (sLow && act.subject.toLowerCase() !== sLow) continue;
+        if (!act.dueDate) continue;
+        const dueMs = new Date(`${act.dueDate}T23:59:00`).getTime();
+        if (Number.isNaN(dueMs) || (nowMs - dueMs) < sevenDaysMs) continue;
+        const targetList = act.targetStudentId
+          ? secStudents.filter((st) => st.id === act.targetStudentId)
+          : secStudents;
+        const missing = targetList.filter((st) => act.scores?.[st.id] === undefined || act.scores?.[st.id] === null);
+        if (missing.length > 0) {
+          alerts.push({ activity: act, missingCount: missing.length, missingStudents: missing });
+        }
+      }
+      return alerts;
+    }
+
+    getImprovementPlanAlerts(grade, section, subject = '') {
+      const secStudents = this.state.students.filter((st) => st.grade === grade && st.section === section);
+      const sLow = String(subject || '').trim().toLowerCase();
+      const acts = (this.state.gradebookActivities || []).filter(
+        (a) => a.grade === grade && a.section === section && (!sLow || a.subject.toLowerCase() === sLow)
+      );
+      const alerts = [];
+      for (const st of secStudents) {
+        const lowActs = [];
+        for (const a of acts) {
+          if (a.isImprovementPlan) continue;
+          const sc = a.scores?.[st.id];
+          if (sc === undefined || sc === null) continue;
+          const pct = Math.round((Number(sc) / (a.maxScore || 100)) * 100);
+          if (pct < 60) {
+            const hasRecovery = acts.some((r) => r.isImprovementPlan && r.targetStudentId === st.id && r.subject.toLowerCase() === a.subject.toLowerCase());
+            lowActs.push({ activity: a, score: sc, pct, hasRecovery });
+          }
+        }
+        if (lowActs.length > 0) {
+          alerts.push({ student: st, lowActs });
+        }
+      }
+      return alerts;
+    }
+
+    buildGoogleCalendarUrl({ title, details = '', dateStr = '', startTime = '', endTime = '' }) {
+      const cleanDate = (dateStr || todayDateStr()).replace(/-/g, '');
+      let dates = `${cleanDate}/${cleanDate}`;
+      if (startTime && endTime) {
+        const s = startTime.replace(':', '') + '00';
+        const e = endTime.replace(':', '') + '00';
+        dates = `${cleanDate}T${s}/${cleanDate}T${e}`;
+      }
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: title || 'Recordatorio GO CLASS',
+        details: details || 'Recordatorio escolar desde GO CLASS',
+        dates
+      });
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    // Puntos de participación por estudiante
+    getStudentPoints(studentId) {
+      return Number((this.state.studentPoints || {})[studentId]) || 0;
+    }
+
+    addStudentPoint(studentId, delta = 1) {
+      if (!this.state.studentPoints || typeof this.state.studentPoints !== 'object') {
+        this.state.studentPoints = {};
+      }
+      const next = Math.max(0, (Number(this.state.studentPoints[studentId]) || 0) + Number(delta));
+      this.state.studentPoints[studentId] = next;
+      this._persist('student-points');
+      return next;
+    }
+
+    // Registro rápido de conducta / incidencias
+    addBehaviorLog({ studentId, teacherId = '', grade, section, kind = 'positivo', note }) {
+      const clean = String(note || '').trim();
+      if (!clean) throw new Error('Escribe una nota breve.');
+      if (!Array.isArray(this.state.behaviorLogs)) this.state.behaviorLogs = [];
+      const item = {
+        id: generateId('CON'),
+        tenantId: this.state.tenantId,
+        studentId,
+        teacherId,
+        grade: String(grade || '').trim(),
+        section: String(section || '').trim(),
+        kind, // 'positivo' | 'atencion'
+        note: clean,
+        date: todayDateStr(),
+        createdAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this.state.behaviorLogs.unshift(item);
+      this._persist('add-behavior-log');
+      return item;
+    }
+
+    getSectionBehaviorLogs(grade, section) {
+      return (this.state.behaviorLogs || []).filter((b) => b.grade === grade && b.section === section);
+    }
+
+    // Biblioteca de Recursos (Contenidos / Actividades + Carpetas + Fijado por Unidad)
+    addResourceFolder({ grade, subject, unit = 1, category = 'contenido', name }) {
+      const clean = String(name || '').trim();
+      if (!clean) throw new Error('Escribe un nombre para la carpeta.');
+      if (!Array.isArray(this.state.resourceFolders)) this.state.resourceFolders = [];
+      const item = {
+        id: generateId('FLD'),
+        tenantId: this.state.tenantId,
+        grade: String(grade || '').trim(),
+        subject: String(subject || '').trim(),
+        unit: Number(unit) || 1,
+        category, // 'contenido' | 'actividad'
+        name: clean
+      };
+      this.state.resourceFolders.push(item);
+      this._persist('add-resource-folder');
+      return item;
+    }
+
+    deleteResourceFolder(id) {
+      if (!Array.isArray(this.state.resourceFolders)) return;
+      this.state.resourceFolders = this.state.resourceFolders.filter((f) => f.id !== id);
+      for (const r of (this.state.resources || [])) {
+        if (r.folderId === id) r.folderId = '';
+      }
+      this._persist('delete-resource-folder');
+    }
+
+    addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '' }) {
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle) throw new Error('Escribe un título para el recurso.');
+      if (!Array.isArray(this.state.resources)) this.state.resources = [];
+      const sameBucket = this.state.resources.filter(
+        (r) => r.grade === String(grade || '').trim() && r.subject.toLowerCase() === String(subject || '').trim().toLowerCase() && Number(r.unit) === (Number(unit) || 1) && r.category === category
+      );
+      const maxOrder = sameBucket.reduce((m, r) => Math.max(m, Number(r.order) || 0), 0);
+      const item = {
+        id: generateId('REC'),
+        tenantId: this.state.tenantId,
+        grade: String(grade || '').trim(),
+        subject: String(subject || '').trim(),
+        unit: Number(unit) || 1,
+        category, // 'contenido' | 'actividad'
+        folderId: String(folderId || '').trim(),
+        targetSection: String(targetSection || '').trim(), // '' = todas las secciones del grado
+        title: cleanTitle,
+        fileType, // 'pdf' | 'docx' | 'link'
+        fileName: String(fileName || '').trim(),
+        fileSize: Number(fileSize) || 0,
+        blobId: String(blobId || '').trim(),
+        externalUrl: String(externalUrl || '').trim(),
+        pinnedToUnit: Boolean(pinnedToUnit),
+        order: maxOrder + 1,
+        createdAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this.state.resources.push(item);
+      this._persist('add-resource');
+      return item;
+    }
+
+    updateResource(id, patch) {
+      if (!Array.isArray(this.state.resources)) return;
+      const idx = this.state.resources.findIndex((r) => r.id === id);
+      if (idx === -1) return;
+      this.state.resources[idx] = { ...this.state.resources[idx], ...patch };
+      this._persist('update-resource');
+    }
+
+    moveResourceOrder(visibleIds, id, delta) {
+      if (!Array.isArray(this.state.resources)) return;
+      const idx = visibleIds.indexOf(id);
+      const swapIdx = idx + delta;
+      if (idx < 0 || swapIdx < 0 || swapIdx >= visibleIds.length) return;
+      // Normalizar órdenes de la lista visible y luego intercambiar
+      visibleIds.forEach((rid, i) => {
+        const obj = this.state.resources.find((r) => r.id === rid);
+        if (obj) obj.order = i + 1;
+      });
+      const a = this.state.resources.find((r) => r.id === visibleIds[idx]);
+      const b = this.state.resources.find((r) => r.id === visibleIds[swapIdx]);
+      if (a && b) {
+        const tmp = a.order;
+        a.order = b.order;
+        b.order = tmp;
+        this._persist('reorder-resource');
+      }
+    }
+
+    reorderResourcesByIds(orderedIds) {
+      if (!Array.isArray(this.state.resources) || !Array.isArray(orderedIds)) return;
+      orderedIds.forEach((rid, idx) => {
+        const obj = this.state.resources.find((r) => r.id === rid);
+        if (obj) obj.order = idx + 1;
+      });
+      this._persist('reorder-resource');
+    }
+
+    deleteResource(id) {
+      if (!Array.isArray(this.state.resources)) return;
+      const found = this.state.resources.find((r) => r.id === id);
+      if (found && found.blobId && global.GoClassFiles) {
+        global.GoClassFiles.deleteBlob(found.blobId);
+      }
+      this.state.resources = this.state.resources.filter((r) => r.id !== id);
+      this._persist('delete-resource');
+    }
+
+    // Comparativa automática de avance de contenidos entre secciones del mismo grado
+    getCrossSectionProgress(grade, section, subject) {
+      const topics = this.getLessonTopics(grade, subject);
+      const total = topics.length;
+      const myProg = this.getSectionProgress(grade, section, subject);
+      const myDone = Math.min(total, Number(myProg.currentTopicIndex) || 0);
+      const myPct = total > 0 ? Math.round((myDone / total) * 100) : 0;
+
+      const sameGradeSections = this.getAllSections().filter((p) => p.grade === grade && p.section !== section);
+      let furthest = null;
+      for (const other of sameGradeSections) {
+        const op = this.getSectionProgress(grade, other.section, subject);
+        const oDone = Math.min(total, Number(op.currentTopicIndex) || 0);
+        if (oDone > myDone && (!furthest || oDone > furthest.done)) {
+          furthest = {
+            section: other.section,
+            done: oDone,
+            diff: oDone - myDone,
+            pct: total > 0 ? Math.round((oDone / total) * 100) : 0
+          };
+        }
+      }
+      return { myDone, total, myPct, lagBehind: furthest, otherCount: sameGradeSections.length };
+    }
+
+    // Bitácora de Tareas & Recreo Protegido (configurable, por defecto 15:00 - 15:30)
+    createTaskLog({ teacherId, subject, grade, section, title, description, kind = 'tarea', dueDate = '', classroomUrl = '', targetStudentId = '' }) {
+      if (global.GoClassTime.isRecessProtected(undefined, this.state.settings)) {
+        const rs = this.state.settings.recessStartTime || '15:00';
+        const re = this.state.settings.recessEndTime || '15:30';
+        throw new Error(`Recreo Protegido (${rs}–${re}): asignación de tareas y evaluaciones bloqueada durante el receso escolar.`);
+      }
+      if (!title || !title.trim()) {
+        throw new Error('Ingresa un título para la actividad.');
+      }
+      const entry = {
+        id: generateId('BIT'),
+        tenantId: this.state.tenantId,
+        teacherId,
+        subject,
+        grade,
+        section,
+        kind, // 'tarea' | 'evaluacion' | 'bitacora' | 'plan_mejora'
+        title: title.trim(),
+        description: (description || '').trim(),
+        dueDate: String(dueDate || '').trim(),
+        classroomUrl: String(classroomUrl || '').trim(),
+        targetStudentId: String(targetStudentId || '').trim(),
+        createdAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this.state.logs.unshift(entry);
+      this._persist('create-log');
+      return entry;
+    }
+
+    // Auditoría Directa Admin Master
+    replaceTableRows(tableName, rows) {
+      if (!['classSections', 'subjects', 'rooms', 'specialSpaces', 'curriculum', 'coverages', 'students', 'teachers', 'schedules', 'attendance', 'logs', 'teacherReminders', 'lessonPlans', 'gradebookActivities'].includes(tableName)) {
+        throw new Error('Tabla inválida.');
+      }
+      if (!Array.isArray(rows)) {
+        throw new Error('El contenido debe ser un arreglo JSON.');
+      }
+      this.state[tableName] = rows;
+      this._persist(`audit-${tableName}`);
+    }
+
+    deleteTableRow(tableName, rowId) {
+      if (!Array.isArray(this.state[tableName])) return;
+      this.state[tableName] = this.state[tableName].filter((r) => r.id !== rowId);
+      this._persist(`delete-${tableName}`);
+    }
+  }
+
+  global.GoClassDB = new GoClassDataAdapter();
+})(window);

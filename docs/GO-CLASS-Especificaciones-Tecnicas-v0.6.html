@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Especificaciones Técnicas y Arquitectura: GO CLASS v0.6</title>
+  <style>
+    @page { size: letter; margin: 16mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      color: #0f172a;
+      line-height: 1.5;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 24px 20px;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 16px;
+    }
+    .toolbar button {
+      background: #1d4ed8;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0 0 6px;
+      color: #0f172a;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: #475569;
+      margin: 0 0 18px;
+      padding-bottom: 12px;
+      border-bottom: 3px solid #1d4ed8;
+    }
+    h2 {
+      font-size: 15.5px;
+      color: #1e40af;
+      margin: 20px 0 8px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+    }
+    h3 {
+      font-size: 13.5px;
+      color: #0f172a;
+      margin: 12px 0 4px;
+    }
+    p { margin: 6px 0; font-size: 12.5px; }
+    ul { margin: 6px 0 10px; padding-left: 20px; font-size: 12.5px; }
+    li { margin-bottom: 4px; }
+    pre.arch {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10.5px;
+      line-height: 1.38;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #eff6ff; color: #1e3a8a; }
+    .footer-note {
+      margin-top: 22px;
+      padding-top: 10px;
+      border-top: 1px solid #cbd5e1;
+      font-style: italic;
+      font-size: 11.5px;
+      color: #475569;
+    }
+    .page-break { page-break-before: always; break-before: page; }
+    @media print {
+      .no-print { display: none !important; }
+      body { padding: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <button onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button>
+  </div>
+
+  <h1>Especificaciones Técnicas y Arquitectura: GO CLASS v0.6</h1>
+  <p class="subtitle">Plataforma de Gestión Escolar SaaS Marca Blanca, Motor Inteligente de Horarios &amp; Control Operativo en Tiempo Real ($0.00/mes)</p>
+
+  <h2>1. Visión General y Filosofía Marca Blanca (White-Label Multi-Tenant)</h2>
+  <p><strong>GO CLASS v0.6</strong> es una Plataforma Web Progresiva (PWA) ligera de costo operacional cero ($0.00/mes), construida en HTML5, CSS3 y Vanilla JavaScript sin dependencias de compilación, servible directamente desde GitHub Pages con soporte offline (<code>sw.js</code>).</p>
+  <p>Está diseñada desde su núcleo como un producto <strong>SaaS Marca Blanca Multi-Tenant</strong>: una sola instancia se adapta visual y operativamente a cualquier institución educativa mediante configuración sin modificar el código fuente.</p>
+
+  <pre class="arch">+-----------------------------------------------------------------------------------+
+|                                   GO CLASS v0.6                                   |
+|            Plataforma SaaS Escolar Marca Blanca · Control en Tiempo Real          |
++-----------------------------------------------------------------------------------+
+| [ Splash &amp; Login OAuth ] -&gt; [ Selector de Rol: Director / Docente / Estudiante ]  |
+|                          -&gt; [ Easter Egg (5 Taps al Logo): Consola Admin Master ] |
++-----------------------------------------------------------------------------------+
+| [ Módulo Dirección ]         | [ Módulo Docente / Aula ] | [ Módulo Estudiante ]  |
+| - Carga Unificada Estudiantes| - Período Respiración     | - Carné QR Digital     |
+| - Horario General (Matriz)   | - Check-in / Check-out    | - Identidad Color Grado|
+| - Salones (4 Unidades) + Lab | - Tardanzas en Vivo       | - Racha y Desempeño    |
+| - Topes Docentes + Cobertura | - Recreo Protegido        | - Horario del Día/PDF  |
+| - Autogenerador + PDF/Excel  | - Asistente IA Escolar    | - Bitácora + Tutor IA  |
++-----------------------------------------------------------------------------------+
+| Capa de Datos: LocalStorage + BroadcastChannel | Adaptador Supabase WS + Polling  |
++-----------------------------------------------------------------------------------+</pre>
+
+  <h2>2. Experiencia de Acceso, Identidad y Consola Admin Master</h2>
+  <ul>
+    <li><strong>Estado Inicial Limpio (Arquitectura en Cero):</strong> Arranca con <code>0</code> estudiantes, <code>0</code> docentes, <code>0</code> secciones y <code>0</code> asignaciones. No existen registros inventados.</li>
+    <li><strong>Identidad de Color por Grado y por Materia:</strong> Cada grado posee un color llamativo personalizable (selector de color) que lo identifica en toda la app (fichas, alertas, horarios, vista aula y carné QR del estudiante). Cada materia también cuenta con color personalizable.</li>
+    <li><strong>Easter Egg Admin Master (5 toques al logo):</strong> Protegido por clave maestra con hash SHA-256 local (migrable a Supabase Auth/Edge Function en producción). Permite cambiar logo, nombre, paleta, dominio OAuth, jornada base, aislar instituciones por <code>tenant_id</code> y auditar tablas JSON.</li>
+    <li><strong>Micro-Guías Contextuales (💡 Guía Rápida):</strong> Desplegable breve de 1–2 oraciones al inicio de cada módulo.</li>
+  </ul>
+
+  <h2>3. Gestión Académica, Horarios Generales y Espacios (Actualización v0.6)</h2>
+
+  <h3>3.1. Configuración Anual Minimizada</h3>
+  <p>Dado que el catálogo de secciones, materias, docentes y horarios se establece generalmente <strong>una vez al año</strong>, los paneles de registro se muestran abiertos solo la primera vez (cuando están en cero). Una vez creado el horario, la vista principal presenta el <strong>Horario del Ciclo</strong> y minimiza el constructor en un acceso secundario intuitivo (<em>Configuración anual</em>).</p>
+
+  <h3>3.2. Horario del Establecimiento y Constructor en Cuadrícula General</h3>
+  <ul>
+    <li><strong>Jornada Base y Recreo Personalizables:</strong> Por defecto <code>13:00–18:00</code> con bloques sugeridos de <code>30 min</code> y recreo <code>15:00–15:30</code> (personalizables). El sistema bloquea asignaciones fuera de la jornada o sobre el recreo.</li>
+    <li><strong>Cuadrícula Multi-Sección por Día (Horas × Secciones):</strong> Al definir los grados y cuántas secciones tiene cada uno (ej. 4 secciones de 4to Bachillerato y 2 de 5to), todas aparecen simultáneamente como columnas del día.</li>
+    <li><strong>Pincel Rápido, Período Doble y Opción Libre:</strong> Incluye pincel (materia + docente) para pintar celdas rápidamente, fusión automática en <strong>Período Doble</strong> (ocupando visualmente el alto completo de ambos bloques) cuando el mismo docente queda contiguo, opción <strong>Libre</strong> (sin docente) y copia masiva de un día hacia otros días.</li>
+    <li><strong>Impresión, PDF y Excel (CSV):</strong> Exportación directa desde navegador para Dirección (día general, semana completa, todas las secciones, todos los docentes) y para Estudiante (horario personal).</li>
+  </ul>
+
+  <div class="page-break"></div>
+
+  <h3>3.3. Salones Rotativos por Unidad (4 Unidades) y Espacios Especiales</h3>
+  <ul>
+    <li><strong>Salones de Sección (Opcional):</strong> Cada sección tiene un salón asignado para la unidad activa (<strong>Unidad I, II, III o IV</strong>), por lo que no se solicita salón al llenar cada clase. Incluye botón de <strong>Rotación Automática por Unidad</strong> (ej. Salón 1 → Salón 2 → Salón 3 → Salón 1).</li>
+    <li><strong>Espacios Especiales (Fijos y Compartidos):</strong> Personalizables por institución (ej. <em>Laboratorio de Computación</em> para Computación y Programación; <em>Capilla</em> para Educación en la Fe; <em>Cancha</em>). Definen materias vinculadas y capacidad simultánea (<code>1</code> por defecto). Nunca rotan al cambiar de unidad y bloquean choques aunque los docentes sean distintos.</li>
+  </ul>
+
+  <h3>3.4. Topes Semanales por Docente, Sugeridor de Coberturas y Autogenerador</h3>
+  <ul>
+    <li><strong>Límite Semanal por Docente:</strong> Campo opcional por docente (ej. <code>25</code> o <code>30</code> períodos para renglón 021). Los períodos dobles cuentan como <code>2</code> unidades reales.</li>
+    <li><strong>Sugeridor Inteligente de Coberturas (Suplencias):</strong> En Dirección, al seleccionar una clase sin docente titular ese día, el sistema sugiere un ranking de docentes disponibles en esa franja priorizando: margen debajo de su tope semanal, afinidad con el grado/especialidad y equidad de coberturas previas.</li>
+    <li><strong>Generador Automático con Preferencias Suaves:</strong> Desde la tabla de Carga Académica (períodos/semana y preferencia de dobles), distribuye automáticamente las clases respetando jornada, recreo, choques docentes, espacios especiales, topes semanales, <strong>prioridad pedagógica por materia</strong> (⭐) y <strong>preferencias suaves por docente</strong> (evitar últimos períodos jueves/viernes, primera hora o después de cierta hora).</li>
+  </ul>
+
+  <h2>4. Operación en Aula (Docente 2.0), Tiempo Real y Portal Estudiante</h2>
+  <ul>
+    <li><strong>Contexto Operativo Vespertino (Bachillerato en Computación):</strong> Jornada base <code>13:00–18:00</code> (salida real de estudiantes configurable, ej. <code>16:30</code> o <code>17:30</code>), con <strong>Recreo fijo <code>15:00–15:30</code></strong> incluso en días de actividades o períodos reducidos (15/20 min por día específico con nombre de actividad o período libre).</li>
+    <li><strong>Acceso con Google (Cuentas Personales) y Sesión Persistente:</strong> Admite cuentas personales <code>@gmail.com</code> (o dominio institucional opcional) y recuerda la sesión y perfil del docente recurrente para entrar directo sin fricción.</li>
+    <li><strong>Inicio Docente tipo Duolingo + Mi Horario Semanal:</strong> Botón principal vibrante con cuenta regresiva y animación de respiración que se acelera al acercarse la hora, botones táctiles para los demás períodos del día (incluyendo suplencias) y vista de horario semanal imprimible en <strong>Hoja Carta</strong>.</li>
+    <li><strong>Check Inicial Inteligente y Asistencia Diaria con Respaldo:</strong> La asistencia inicial de cada sección la pasa el primer docente del día; si no se registra, el aviso se corre al siguiente docente guardando quién la pasó. Distingue <em>Ausente con permiso / sin permiso</em> con historial consultable y notificación al estudiante. Además, el Check Inicial reúne automáticamente: <strong>recordatorios dejados desde casa</strong> (por estudiante o sección), <strong>dónde se quedó la clase anterior</strong>, alertas de <strong>cuadros sin calificar tras 7 días</strong> y estudiantes <strong>&lt; 60% que requieren Plan de Mejora</strong>.</li>
+    <li><strong>Guía Express de Temas por Sección y Cierre Rápido (10s):</strong> Planificación anticipada de temas (con checklist de materiales y orden minimalista) con avance independiente para cada sección (A, B, C, D) y corrimiento automático si un tema no se termina hoy.</li>
+    <li><strong>Portal Estudiante 2.0 e Integración Google / Facebook:</strong> Carné QR Digital offline, progreso gamificado (racha diaria e insignias), horario semanal compartido con Dirección, <strong>tareas ordenadas por fecha de entrega</strong> con botón <strong>Google Calendar en 1 clic</strong>, enlace directo a <strong>Google Classroom</strong>, acceso a la página oficial de <strong>Facebook</strong> del instituto y Tutor IA (Gemini 2.5 Flash / Flash-Lite) con privacidad de menores.</li>
+    <li><strong>Impresión Calibrada y Auditoría Visual:</strong> Semana Completa en <strong>Hoja Oficio Horizontal</strong> (Día → Grado → Sección con texto vertical, abreviación automática y leyenda de colores por catedrático), formatos por Día, Sección y Docente calibrados a <strong>Hoja Carta</strong> (con cambio a vertical en 1 clic) y editor visual directo de registros en Admin Master.</li>
+  </ul>
+
+  <h2>5. Arquitectura de Archivos y Stack ($0.00/mes)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Archivo / Módulo</th>
+        <th>Responsabilidad Técnica</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>index.html</code>, <code>styles.css</code>, <code>sw.js</code>, <code>manifest.webmanifest</code></td><td>Shell PWA responsivo mobile-first, diseño de cuadrícula, animación de respiración y caché offline.</td></tr>
+      <tr><td><code>js/data-adapter.js</code></td><td>Estado multi-tenant, validaciones (docentes, espacios especiales, topes), rotación por unidad, coberturas y puente Supabase.</td></tr>
+      <tr><td><code>js/time-engine.js</code></td><td>Motor de reloj real/laboratorio, franjas dinámicas, recreo protegido y roll-over por día.</td></tr>
+      <tr><td><code>js/schedule-generator.js</code></td><td>Generador automático local con restricciones estrictas y pesos de preferencias suaves.</td></tr>
+      <tr><td><code>js/views-schedule.js</code>, <code>js/print-export.js</code></td><td>Constructor general multi-sección, pincel rápido, tablero del ciclo y exportación PDF/Impresión/Excel.</td></tr>
+      <tr><td><code>js/views-director.js</code>, <code>views-teacher.js</code>, <code>views-student.js</code>, <code>views-admin.js</code></td><td>Interfaces operativas completas por rol con micro-guías contextuales.</td></tr>
+      <tr><td><code>js/qr.js</code>, <code>js/gemini-adapter.js</code></td><td>Generador QR SVG sin dependencias externas y adaptador Gemini API con filtro de privacidad de menores.</td></tr>
+      <tr><td><code>supabase/schema.sql</code>, <code>.github/workflows/supabase-keepalive.yml</code></td><td>Esquema multi-tenant Supabase Free Tier y cron anti-pausa en GitHub Actions.</td></tr>
+    </tbody>
+  </table>
+
+  <p class="footer-note">Documento Maestro de Especificaciones Técnicas actualizado a la versión v0.6 (GO CLASS). Generado para auditoría, desarrollo y presentación institucional.</p>
+</body>
+</html>

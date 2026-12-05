@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="description" content="GO CLASS v0.6 - Plataforma Escolar SaaS Marca Blanca y Control Operativo en Tiempo Real" />
+  <title>GO CLASS v0.6</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Splash Screen -->
+  <section id="splash-screen" class="splash-screen" aria-label="Pantalla de bienvenida">
+    <div id="splash-logo-wrap" class="splash-logo-wrap" title="Toca para continuar">
+      <img id="splash-logo-img" src="./assets/icon.svg" alt="Logo institucional" />
+    </div>
+    <h1 id="splash-title" class="splash-title">GO CLASS</h1>
+    <p id="splash-subtitle" class="splash-subtitle">Plataforma Escolar Marca Blanca · v0.6</p>
+  </section>
+
+  <!-- Modo Laboratorio: Simulador de Reloj (Opcional / Discreto) -->
+  <div id="lab-bar" class="lab-bar hidden">
+    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+      <strong>⏱️ Simulador de Reloj (Laboratorio)</strong>
+      <label style="display:inline-flex;align-items:center;gap:0.3rem;">
+        <input type="checkbox" id="lab-enabled" /> Activar reloj simulado
+      </label>
+      <select id="lab-day-select" aria-label="Día simulado">
+        <option value="lunes">Lunes</option>
+        <option value="martes">Martes</option>
+        <option value="miercoles">Miércoles</option>
+        <option value="jueves">Jueves</option>
+        <option value="viernes">Viernes</option>
+        <option value="sabado">Sábado</option>
+        <option value="domingo">Domingo</option>
+      </select>
+      <input type="time" id="lab-time-input" value="13:25" />
+      <select id="lab-speed-select" aria-label="Velocidad de simulación">
+        <option value="1">1x (Normal)</option>
+        <option value="15">15x (Rápido)</option>
+        <option value="60">60x (1 min/seg)</option>
+      </select>
+      <button type="button" class="btn btn-sm" id="lab-preset-recess" style="background:#7f1d1d;color:#fff;border-color:#991b1b;">Probar Recreo 15:10</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:0.5rem;">
+      <span>Hora actual: <strong id="lab-clock-display">--:--</strong></span>
+      <button type="button" class="btn btn-sm" id="lab-close-btn" style="background:#334155;color:#fff;border-color:#475569;">Ocultar</button>
+    </div>
+  </div>
+
+  <!-- Auth / Selector de Rol -->
+  <main id="auth-view" class="auth-shell hidden">
+    <div class="auth-card">
+      <div class="brand-header">
+        <button id="auth-logo-btn" class="brand-logo-btn" type="button" aria-label="Logo de la institución">
+          <img id="auth-logo-img" src="./assets/icon.svg" alt="Logo escolar" />
+        </button>
+        <span class="tenant-pill">tenant: <span id="auth-tenant-label">colegio-principal</span></span>
+        <h1 id="auth-school-name" class="brand-name">GO CLASS</h1>
+        <p id="auth-school-tagline" class="brand-tagline">Plataforma Escolar Marca Blanca</p>
+      </div>
+
+      <div class="role-grid" role="group" aria-label="Selector de rol operativo">
+        <button type="button" class="role-btn" data-role="director">
+          <span class="role-icon">🏛️</span>
+          <span class="role-meta">
+            <strong>Director / Coordinador</strong>
+            <span>Carga unificada, docentes, tardanzas y períodos</span>
+          </span>
+        </button>
+
+        <button type="button" class="role-btn" data-role="teacher">
+          <span class="role-icon">👩‍🏫</span>
+          <span class="role-meta">
+            <strong>Docente / Aula</strong>
+            <span>Período activo, asistencia, bitácora y tutor IA</span>
+          </span>
+        </button>
+
+        <button type="button" class="role-btn" data-role="student">
+          <span class="role-icon">🎓</span>
+          <span class="role-meta">
+            <strong>Estudiante</strong>
+            <span>Carné QR digital, racha, horario y tareas</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="oauth-box">
+        <button type="button" id="google-oauth-btn" class="btn">
+          <span>🔐</span>
+          <span>Ingresar con Google (<span id="auth-oauth-domain">cuentas personales</span>)</span>
+        </button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;font-size:0.75rem;color:var(--text-muted);">
+          <span>Estado inicial limpio · 0 registros inventados</span>
+          <button type="button" id="toggle-lab-from-auth" class="btn btn-sm">⏱️ Lab Reloj</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- App Shell -->
+  <div id="app-shell" class="app-layout hidden">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <img id="topbar-logo-img" src="./assets/icon.svg" alt="Logo" />
+        <div class="topbar-title-wrap">
+          <h2 id="topbar-school-name" class="topbar-title">GO CLASS</h2>
+          <div class="topbar-sub">
+            <span id="topbar-role-badge" class="badge badge-primary">Rol</span>
+            <span id="topbar-sync-badge" class="badge badge-neutral">Sync</span>
+            <span id="topbar-clock" class="badge badge-neutral">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="toggle-theme-btn" class="btn btn-sm icon-only-btn" title="Modo claro / oscuro"></button>
+        <button type="button" id="toggle-sound-btn" class="btn btn-sm icon-only-btn" title="Sonidos"></button>
+        <button type="button" id="toggle-lab-btn" class="btn btn-sm icon-only-btn" title="Simulador de reloj"></button>
+        <button type="button" id="logout-btn" class="btn btn-sm">Salir</button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <aside id="sidebar-nav" class="sidebar-nav" aria-label="Navegación principal"></aside>
+      <section id="main-content" class="main-content" aria-live="polite"></section>
+    </div>
+
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Navegación móvil"></nav>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Toasts -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script defer src="./js/icons.js"></script>
+  <script defer src="./js/qr.js"></script>
+  <script defer src="./js/time-engine.js"></script>
+  <script defer src="./js/file-store.js"></script>
+  <script defer src="./js/data-adapter.js"></script>
+  <script defer src="./js/gemini-adapter.js"></script>
+  <script defer src="./js/schedule-generator.js"></script>
+  <script defer src="./js/print-export.js"></script>
+  <script defer src="./js/views-admin.js"></script>
+  <script defer src="./js/views-wizard.js"></script>
+  <script defer src="./js/views-schedule.js"></script>
+  <script defer src="./js/views-director.js"></script>
+  <script defer src="./js/views-teacher.js"></script>
+  <script defer src="./js/views-student.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

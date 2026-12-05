@@ -1,0 +1,700 @@
+(function (global) {
+  'use strict';
+
+  const db = global.GoClassDB;
+  const time = global.GoClassTime;
+
+  const splashEl = document.getElementById('splash-screen');
+  const authView = document.getElementById('auth-view');
+  const appShell = document.getElementById('app-shell');
+  const sidebarNav = document.getElementById('sidebar-nav');
+  const bottomNav = document.getElementById('bottom-nav');
+  const mainContent = document.getElementById('main-content');
+  const modalRoot = document.getElementById('modal-root');
+  const toastContainer = document.getElementById('toast-container');
+  const labBar = document.getElementById('lab-bar');
+
+  const SESSION_STORAGE_KEY = 'goclass_session_v06';
+  const SOUND_PREF_KEY = 'goclass_sound_v06';
+  const THEME_PREF_KEY = 'goclass_theme_v06';
+  const ico = (name, size = 18) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
+
+  // Modo Claro / Oscuro (Liquid Glass)
+  function applySavedTheme() {
+    let dark = false;
+    try { dark = localStorage.getItem(THEME_PREF_KEY) === 'dark'; } catch (_) {}
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    return dark;
+  }
+  function toggleTheme() {
+    const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+    document.documentElement.setAttribute('data-theme', nextDark ? 'dark' : 'light');
+    try { localStorage.setItem(THEME_PREF_KEY, nextDark ? 'dark' : 'light'); } catch (_) {}
+    return nextDark;
+  }
+  applySavedTheme();
+
+  // Motor de sonidos sutiles (Web Audio API, sin archivos externos, $0.00)
+  const GoClassSound = (() => {
+    let audioCtx = null;
+    let enabled = true;
+    try {
+      const saved = localStorage.getItem(SOUND_PREF_KEY);
+      if (saved === 'off') enabled = false;
+    } catch (_) {}
+
+    function ensureCtx() {
+      if (!enabled) return null;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.09, type = 'sine', gainVal = 0.08, delay = 0) {
+      const ac = ensureCtx();
+      if (!ac) return;
+      try {
+        const now = ac.currentTime + delay;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (_) {}
+    }
+
+    return {
+      isEnabled: () => enabled,
+      toggle: () => {
+        enabled = !enabled;
+        try { localStorage.setItem(SOUND_PREF_KEY, enabled ? 'on' : 'off'); } catch (_) {}
+        if (enabled) playTone(587.33, 0.08, 'triangle', 0.07);
+        return enabled;
+      },
+      tap: () => playTone(520, 0.055, 'triangle', 0.055),
+      success: () => {
+        playTone(523.25, 0.09, 'triangle', 0.075, 0);
+        playTone(659.25, 0.13, 'triangle', 0.08, 0.075);
+      },
+      warning: () => {
+        playTone(660, 0.11, 'sine', 0.075, 0);
+        playTone(554.37, 0.14, 'sine', 0.07, 0.12);
+      },
+      celebrate: () => {
+        playTone(523.25, 0.09, 'triangle', 0.07, 0);
+        playTone(659.25, 0.09, 'triangle', 0.07, 0.08);
+        playTone(783.99, 0.16, 'triangle', 0.085, 0.16);
+      }
+    };
+  })();
+  global.GoClassSound = GoClassSound;
+
+  const session = {
+    role: null, // 'director' | 'teacher' | 'student' | 'admin'
+    activeTab: null,
+    userId: null,
+    email: null
+  };
+
+  function saveSession() {
+    try {
+      if (session.role && session.role !== 'admin') {
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+          role: session.role,
+          userId: session.userId,
+          email: session.email
+        }));
+      } else {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function loadSavedSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function toast(message) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    toastContainer.appendChild(el);
+    setTimeout(() => {
+      el.remove();
+    }, 3400);
+  }
+
+  function closeModal() {
+    modalRoot.classList.add('hidden');
+    modalRoot.innerHTML = '';
+  }
+
+  function openModal(html, onReady) {
+    modalRoot.innerHTML = `<div class="modal-card">${html}</div>`;
+    modalRoot.classList.remove('hidden');
+    modalRoot.querySelectorAll('[data-close-modal]').forEach((b) => {
+      b.addEventListener('click', closeModal);
+    });
+    if (typeof onReady === 'function') onReady(modalRoot);
+  }
+
+  function confirmHold({ title = 'Confirmar acción', message = '', holdLabel = 'Mantén presionado para confirmar', holdMs = 1400, onConfirm }) {
+    const safeEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    openModal(`
+      <h3 style="margin-top:0;color:var(--danger);">⚠️ ${safeEsc(title)}</h3>
+      <p style="font-size:0.9rem;color:var(--text-muted);line-height:1.45;">${safeEsc(message)}</p>
+      <p id="hold-hint" style="font-size:0.78rem;color:var(--danger);font-weight:600;margin:0.5rem 0 0.9rem;">
+        Para evitar borrados accidentales, mantén presionado el botón rojo durante ${(holdMs / 1000).toFixed(1)} segundos.
+      </p>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
+        <button type="button" class="btn" data-close-modal>Cancelar</button>
+        <button type="button" id="hold-confirm-btn" class="btn btn-hold-danger">
+          <span class="hold-fill"></span>
+          <span class="hold-text">${safeEsc(holdLabel)}</span>
+        </button>
+      </div>
+    `, (modal) => {
+      const btn = modal.querySelector('#hold-confirm-btn');
+      const fill = btn.querySelector('.hold-fill');
+      const hint = modal.querySelector('#hold-hint');
+      let rafId = null;
+      let startTs = 0;
+      let completed = false;
+
+      function cancelHold(showHint) {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        startTs = 0;
+        btn.classList.remove('is-holding');
+        fill.style.width = '0%';
+        if (showHint && !completed) {
+          hint.textContent = `Sostén el botón sin soltar durante ${(holdMs / 1000).toFixed(1)} s para confirmar.`;
+        }
+      }
+
+      function tick(ts) {
+        if (!startTs) startTs = ts;
+        const pct = Math.min(100, ((ts - startTs) / holdMs) * 100);
+        fill.style.width = `${pct}%`;
+        if (pct >= 100) {
+          completed = true;
+          cancelHold(false);
+          closeModal();
+          if (typeof onConfirm === 'function') onConfirm();
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function startHold(e) {
+        if (e.type === 'keydown' && e.key !== ' ' && e.key !== 'Enter') return;
+        if (e.type === 'keydown' && e.repeat) return;
+        e.preventDefault();
+        if (rafId || completed) return;
+        btn.classList.add('is-holding');
+        rafId = requestAnimationFrame(tick);
+      }
+
+      btn.addEventListener('pointerdown', startHold);
+      btn.addEventListener('pointerup', () => cancelHold(true));
+      btn.addEventListener('pointerleave', () => cancelHold(false));
+      btn.addEventListener('pointercancel', () => cancelHold(false));
+      btn.addEventListener('keydown', startHold);
+      btn.addEventListener('keyup', () => cancelHold(true));
+    });
+  }
+
+  modalRoot.addEventListener('click', (e) => {
+    if (e.target === modalRoot) closeModal();
+  });
+
+  // Evitar que la rueda del mouse cambie números por accidente al hacer scroll
+  document.addEventListener('wheel', () => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'number') {
+      document.activeElement.blur();
+    }
+  }, { passive: true });
+
+  function hexToRgba(hex, alpha) {
+    const clean = (hex || '#1d4ed8').replace('#', '');
+    if (clean.length !== 6) return `rgba(29, 78, 216, ${alpha})`;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function applyBranding() {
+    const { branding, settings, tenantId } = db.state;
+    const root = document.documentElement;
+    root.style.setProperty('--brand-primary', branding.primaryColor);
+    root.style.setProperty('--brand-primary-dark', branding.primaryColor);
+    root.style.setProperty('--brand-primary-soft', hexToRgba(branding.primaryColor, 0.12));
+    root.style.setProperty('--brand-accent', branding.accentColor);
+
+    document.title = `${branding.schoolName} · GO CLASS v0.6`;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', branding.primaryColor);
+
+    const logoSrc = branding.logoDataUrl || './assets/icon.svg';
+    ['splash-logo-img', 'auth-logo-img', 'topbar-logo-img'].forEach((id) => {
+      const img = document.getElementById(id);
+      if (img) img.src = logoSrc;
+    });
+
+    document.getElementById('splash-title').textContent = branding.schoolName;
+    document.getElementById('auth-school-name').textContent = branding.schoolName;
+    document.getElementById('auth-school-tagline').textContent = branding.tagline;
+    document.getElementById('auth-tenant-label').textContent = tenantId;
+    document.getElementById('auth-oauth-domain').textContent = settings.oauthDomain ? `@${settings.oauthDomain}` : 'cuentas personales';
+    document.getElementById('topbar-school-name').textContent = branding.schoolName;
+  }
+
+  function getTabsForRole(role) {
+    if (role === 'director') {
+      return [
+        { id: 'director-overview', icon: ico('building', 19), label: 'Dirección' },
+        { id: 'director-students', icon: ico('users', 19), label: 'Estudiantes' },
+        { id: 'director-teachers', icon: ico('calendar', 19), label: 'Horarios' },
+        { id: 'director-config', icon: ico('sliders', 19), label: 'Configuración' }
+      ];
+    }
+    if (role === 'teacher') {
+      return [
+        { id: 'teacher-classroom', icon: ico('home', 19), label: 'Hoy' }
+      ];
+    }
+    if (role === 'student') {
+      return [
+        { id: 'student-portal', icon: ico('graduation', 19), label: 'Mi Portal' }
+      ];
+    }
+    if (role === 'admin') {
+      return [
+        { id: 'admin-master', icon: ico('key', 19), label: 'Admin' },
+        { id: 'director-overview', icon: ico('building', 19), label: 'Dirección' },
+        { id: 'teacher-classroom', icon: ico('book', 19), label: 'Aula' },
+        { id: 'student-portal', icon: ico('graduation', 19), label: 'Estudiante' }
+      ];
+    }
+    return [];
+  }
+
+  function roleLabel(role) {
+    return {
+      director: 'Director / Coord.',
+      teacher: 'Docente',
+      student: 'Estudiante',
+      admin: 'Admin Master'
+    }[role] || 'Invitado';
+  }
+
+  function enterRole(role, extra = {}) {
+    session.role = role;
+    session.userId = extra.userId || null;
+    session.email = extra.email || null;
+    const tabs = getTabsForRole(role);
+    session.activeTab = tabs[0]?.id || null;
+    saveSession();
+
+    db.configureRoleSync(role === 'admin' ? 'director' : role);
+
+    authView.classList.add('hidden');
+    appShell.classList.remove('hidden');
+    render();
+  }
+
+  function logoutToRoleSelect() {
+    session.role = null;
+    session.activeTab = null;
+    session.userId = null;
+    session.email = null;
+    saveSession();
+    db.configureRoleSync(null);
+    appShell.classList.add('hidden');
+    authView.classList.remove('hidden');
+  }
+
+  function renderNav(tabs) {
+    const buildButtons = () => tabs.map((t) => `
+      <button type="button" class="nav-item ${t.id === session.activeTab ? 'active' : ''}" data-nav-tab="${t.id}">
+        <span>${t.icon}</span>
+        <span>${t.label}</span>
+      </button>
+    `).join('');
+
+    sidebarNav.innerHTML = buildButtons();
+    bottomNav.innerHTML = buildButtons();
+
+    [sidebarNav, bottomNav].forEach((nav) => {
+      nav.querySelectorAll('[data-nav-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          session.activeTab = btn.dataset.navTab;
+          render();
+        });
+      });
+    });
+  }
+
+  function render() {
+    if (!session.role) return;
+
+    document.getElementById('topbar-role-badge').textContent = roleLabel(session.role);
+    document.getElementById('topbar-sync-badge').textContent =
+      db.syncMode === 'supabase-realtime-ws' ? 'Supabase WS' :
+      db.syncMode.includes('polling') ? 'Polling 5m' : 'Realtime Local';
+
+    const tabs = getTabsForRole(session.role);
+    renderNav(tabs);
+
+    const ctx = {
+      session,
+      applyBranding,
+      render,
+      toast,
+      openModal,
+      closeModal,
+      confirmHold,
+      sound: GoClassSound
+    };
+
+    switch (session.activeTab) {
+      case 'admin-master':
+        global.GoClassAdminView.renderAdminMasterView(mainContent, ctx);
+        break;
+      case 'director-overview':
+        global.GoClassDirectorViews.renderDirectorOverview(mainContent, ctx);
+        break;
+      case 'director-students':
+        global.GoClassDirectorViews.renderDirectorStudents(mainContent, ctx);
+        break;
+      case 'director-teachers':
+        global.GoClassScheduleViews.renderBoardOnly(mainContent, ctx);
+        break;
+      case 'director-config':
+        global.GoClassScheduleViews.renderConfigOnly(mainContent, ctx);
+        break;
+      case 'teacher-classroom':
+        global.GoClassTeacherView.renderTeacherView(mainContent, ctx);
+        break;
+      case 'student-portal':
+        global.GoClassStudentView.renderStudentView(mainContent, ctx);
+        break;
+      default:
+        mainContent.innerHTML = '';
+    }
+  }
+
+  // Easter Egg: 5 toques consecutivos en el logo para abrir Consola Admin Master
+  let logoTapCount = 0;
+  let logoTapTimer = null;
+
+  function openMasterKeyModal() {
+    const hasKey = db.hasMasterKey();
+    openModal(`
+      <h3 style="margin-top:0;">🔑 Consola Admin Master (Easter Egg)</h3>
+      <p style="font-size:0.86rem;color:var(--text-muted);">
+        ${hasKey
+          ? 'Ingresa la clave maestra para acceder al panel Super-Admin de marca blanca y auditoría de tablas.'
+          : 'Configuración inicial local: define una clave maestra (se guarda con hash SHA-256) para proteger tu Consola Admin Master.'}
+      </p>
+      <form id="master-key-form">
+        <div class="field">
+          <label for="mk-input">Clave Maestra</label>
+          <input id="mk-input" type="password" class="input" placeholder="Mínimo 4 caracteres" required autofocus />
+        </div>
+        ${!hasKey ? `
+          <div class="field">
+            <label for="mk-confirm">Confirmar Clave Maestra</label>
+            <input id="mk-confirm" type="password" class="input" required />
+          </div>
+        ` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.85rem;">
+          ${hasKey ? '<button type="button" id="mk-reset-local" class="btn btn-sm">Restablecer clave local</button>' : '<span></span>'}
+          <div style="display:flex;gap:0.5rem;">
+            <button type="button" class="btn" data-close-modal>Cancelar</button>
+            <button type="submit" class="btn btn-primary">${hasKey ? 'Validar y Entrar' : 'Crear Clave y Entrar'}</button>
+          </div>
+        </div>
+      </form>
+    `, (modal) => {
+      const form = modal.querySelector('#master-key-form');
+      const resetBtn = modal.querySelector('#mk-reset-local');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', async () => {
+          await db.resetLocalMasterKey();
+          closeModal();
+          openMasterKeyModal();
+          toast('Clave local restablecida. Define una nueva.');
+        });
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const key = modal.querySelector('#mk-input').value;
+        if (!hasKey) {
+          const confirmVal = modal.querySelector('#mk-confirm').value;
+          if (key.length < 4) return toast('Usa al menos 4 caracteres.');
+          if (key !== confirmVal) return toast('Las claves no coinciden.');
+          await db.setMasterKey(key);
+          closeModal();
+          enterRole('admin');
+          toast('Clave maestra configurada. Bienvenido a Admin Master.');
+        } else {
+          const ok = await db.verifyMasterKey(key);
+          if (!ok) return toast('Clave maestra incorrecta.');
+          closeModal();
+          enterRole('admin');
+          toast('Acceso autorizado a Consola Admin Master.');
+        }
+      });
+    });
+  }
+
+  document.getElementById('auth-logo-btn').addEventListener('click', () => {
+    logoTapCount++;
+    clearTimeout(logoTapTimer);
+    logoTapTimer = setTimeout(() => {
+      logoTapCount = 0;
+    }, 2200);
+
+    if (logoTapCount >= 5) {
+      logoTapCount = 0;
+      clearTimeout(logoTapTimer);
+      openMasterKeyModal();
+    }
+  });
+
+  // Selector de roles
+  document.querySelectorAll('.role-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      enterRole(btn.dataset.role);
+    });
+  });
+
+  // Inicio de sesión con Google (acepta cuentas personales @gmail.com o dominio opcional)
+  document.getElementById('google-oauth-btn').addEventListener('click', () => {
+    const domain = (db.state.settings.oauthDomain || '').trim();
+    if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
+      const redirectTo = encodeURIComponent(window.location.href);
+      window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
+      return;
+    }
+
+    openModal(`
+      <h3 style="margin-top:0;">🔐 Ingresar con Google</h3>
+      <p style="font-size:0.85rem;color:var(--text-muted);">
+        Ingresa con tu cuenta personal de Google (ej. <strong>@gmail.com</strong>)${domain ? ` o tu correo <strong>@${domain}</strong>` : ''}. Tu sesión quedará guardada en este dispositivo.
+      </p>
+      <form id="oauth-sim-form">
+        <div class="field">
+          <label for="oauth-email">Correo de Google</label>
+          <input id="oauth-email" type="email" class="input" placeholder="nombre@gmail.com" required />
+        </div>
+        <div class="field">
+          <label for="oauth-role">Perfil</label>
+          <select id="oauth-role" class="select">
+            <option value="teacher">Docente</option>
+            <option value="student">Estudiante</option>
+            <option value="director">Director / Coordinador</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+          <button type="button" class="btn" data-close-modal>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Continuar con Google</button>
+        </div>
+      </form>
+    `, (modal) => {
+      modal.querySelector('#oauth-sim-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = modal.querySelector('#oauth-email').value.trim().toLowerCase();
+        const role = modal.querySelector('#oauth-role').value;
+        if (!email.includes('@')) {
+          return toast('Ingresa un correo válido.');
+        }
+        const matchedTeacher = db.state.teachers.find((t) => t.email && t.email.toLowerCase() === email);
+        const matchedStudent = db.state.students.find((s) => s.email && s.email.toLowerCase() === email);
+        const userId = role === 'teacher' ? (matchedTeacher?.id || null) : role === 'student' ? (matchedStudent?.id || null) : null;
+        closeModal();
+        enterRole(role, { email, userId });
+        toast(`Sesión iniciada como ${email}`);
+      });
+    });
+  });
+
+  document.getElementById('logout-btn').addEventListener('click', logoutToRoleSelect);
+
+  // Simulador de Reloj (Modo Laboratorio)
+  const labEnabled = document.getElementById('lab-enabled');
+  const labDaySelect = document.getElementById('lab-day-select');
+  const labTimeInput = document.getElementById('lab-time-input');
+  const labSpeedSelect = document.getElementById('lab-speed-select');
+  const labClockDisplay = document.getElementById('lab-clock-display');
+
+  function syncLabUI() {
+    const cfg = time.getLabClock();
+    labEnabled.checked = cfg.enabled;
+    if (labDaySelect) labDaySelect.value = cfg.simulatedDay || 'lunes';
+    labTimeInput.value = cfg.simulatedTime;
+    labSpeedSelect.value = String(cfg.speedMultiplier || 1);
+  }
+
+  function toggleLabBar() {
+    labBar.classList.toggle('hidden');
+    syncLabUI();
+  }
+
+  const themeBtn = document.getElementById('toggle-theme-btn');
+  function syncThemeBtn() {
+    if (!themeBtn) return;
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    themeBtn.innerHTML = ico(isDark ? 'sun' : 'moon', 17);
+    themeBtn.title = isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro Liquid Glass';
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      const dark = toggleTheme();
+      GoClassSound.tap();
+      syncThemeBtn();
+      toast(dark ? 'Modo oscuro Liquid Glass activado.' : 'Modo claro activado.');
+    });
+    syncThemeBtn();
+  }
+
+  const soundBtn = document.getElementById('toggle-sound-btn');
+  function syncSoundBtn() {
+    if (!soundBtn) return;
+    const on = GoClassSound.isEnabled();
+    soundBtn.innerHTML = ico(on ? 'volumeOn' : 'volumeOff', 17);
+    soundBtn.title = on ? 'Sonidos activados' : 'Sonidos silenciados';
+  }
+  if (soundBtn) {
+    soundBtn.addEventListener('click', () => {
+      const on = GoClassSound.toggle();
+      syncSoundBtn();
+      toast(on ? 'Sonidos activados.' : 'Sonidos silenciados.');
+    });
+    syncSoundBtn();
+  }
+
+  const labTopBtn = document.getElementById('toggle-lab-btn');
+  if (labTopBtn) {
+    labTopBtn.innerHTML = ico('clock', 17);
+    labTopBtn.addEventListener('click', toggleLabBar);
+  }
+  document.getElementById('toggle-lab-from-auth').addEventListener('click', toggleLabBar);
+  document.getElementById('lab-close-btn').addEventListener('click', () => labBar.classList.add('hidden'));
+
+  labEnabled.addEventListener('change', () => {
+    time.setLabClock({
+      enabled: labEnabled.checked,
+      simulatedTime: labTimeInput.value,
+      simulatedDay: labDaySelect ? labDaySelect.value : 'lunes'
+    });
+    render();
+  });
+
+  if (labDaySelect) {
+    labDaySelect.addEventListener('change', () => {
+      labEnabled.checked = true;
+      time.setLabClock({ enabled: true, simulatedDay: labDaySelect.value, simulatedTime: labTimeInput.value });
+      render();
+    });
+  }
+
+  const handleLabTimeChange = () => {
+    time.setLabClock({ enabled: true, simulatedTime: labTimeInput.value });
+    labEnabled.checked = true;
+    render();
+  };
+  labTimeInput.addEventListener('input', handleLabTimeChange);
+  labTimeInput.addEventListener('change', handleLabTimeChange);
+
+  labSpeedSelect.addEventListener('change', () => {
+    time.setLabClock({ speedMultiplier: Number(labSpeedSelect.value) || 1 });
+  });
+
+  document.getElementById('lab-preset-recess').addEventListener('click', () => {
+    labTimeInput.value = '15:10';
+    labEnabled.checked = true;
+    time.setLabClock({ enabled: true, simulatedTime: '15:10' });
+    render();
+    toast('Hora simulada: 15:10 (Recreo Protegido activo).');
+  });
+
+  // Actualización en tiempo real del reloj y Roll-over automático en Aula (cada 1s)
+  let lastRenderedMinuteKey = '';
+  setInterval(() => {
+    const curMin = time.getMinutesOfDay();
+    const curDay = time.getCurrentDayKey();
+    const nowLabel = time.formatMinutes(curMin);
+    const topClock = document.getElementById('topbar-clock');
+    if (topClock) topClock.textContent = nowLabel;
+    if (labClockDisplay) labClockDisplay.textContent = nowLabel;
+
+    const minuteKey = `${curDay}|${Math.floor(curMin)}`;
+    const activeEl = document.activeElement;
+    const isTypingInMain =
+      activeEl &&
+      mainContent.contains(activeEl) &&
+      ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+
+    if (minuteKey !== lastRenderedMinuteKey) {
+      lastRenderedMinuteKey = minuteKey;
+      if ((session.activeTab === 'teacher-classroom' || session.activeTab === 'director-overview') && !isTypingInMain) {
+        render();
+      }
+    }
+  }, 1000);
+
+  // Realtime cross-tab subscription
+  db.subscribe((event) => {
+    if (event.kind === 'realtime') {
+      applyBranding();
+      render();
+      if (event.detail && event.detail.includes('late_office')) {
+        GoClassSound.warning();
+        toast('⚡ Actualización en vivo desde Dirección.');
+      }
+    }
+  });
+
+  // Splash transition (si ya tiene sesión guardada, entra directo sin volver a iniciar sesión)
+  let splashHidden = false;
+  function hideSplash() {
+    if (splashHidden) return;
+    splashHidden = true;
+    splashEl.classList.add('fade-out');
+    const saved = loadSavedSession();
+    if (saved && saved.role) {
+      enterRole(saved.role, { userId: saved.userId, email: saved.email });
+    } else {
+      authView.classList.remove('hidden');
+    }
+  }
+
+  splashEl.addEventListener('click', hideSplash);
+  setTimeout(hideSplash, 950);
+
+  // Service Worker registration
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  applyBranding();
+  syncLabUI();
+})(window);
