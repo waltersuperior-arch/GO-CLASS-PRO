@@ -1,0 +1,25 @@
+name: Supabase Keepalive (Anti-Pausa Free Tier)
+
+on:
+  schedule:
+    # Ejecuta cada 3 días a las 06:00 UTC para evitar pausa por inactividad
+    - cron: '0 6 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping REST API de Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Configura SUPABASE_URL y SUPABASE_ANON_KEY en GitHub Secrets."
+            exit 0
+          fi
+          curl -fsS "${SUPABASE_URL}/rest/v1/goclass_tenant_state?select=tenant_id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" > /dev/null
+          echo "Supabase activo."
