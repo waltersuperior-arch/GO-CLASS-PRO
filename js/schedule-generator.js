@@ -52,16 +52,14 @@
     // si SÍ permite dobles, respetar máximo de 2 franjas base seguidas.
     const baseMin = Number(db.state.settings.defaultPeriodMinutes) || 30;
     const maxAllowedMin = allowDouble ? baseMin * 2 : baseMin;
+    const cleanSubDouble = subject.trim().toLowerCase();
     const wouldExceedDouble = db.state.schedules.some((sc) => {
       if (sc.isFree || sc.grade !== grade || sc.section !== section || (sc.dayOfWeek || 'lunes') !== day) return false;
       if (sc.teacherId !== teacherId) return false;
-      if (!allowDouble && sc.subject.trim().toLowerCase() === subject.trim().toLowerCase()) {
-        const s = t.parseHHMM(sc.startTime) ?? 0;
-        const e = t.parseHHMM(sc.endTime) ?? 0;
-        if (e === startMin || s === endMin) return true;
-      }
+      if (sc.subject.trim().toLowerCase() !== cleanSubDouble) return false;
       const s = t.parseHHMM(sc.startTime) ?? 0;
       const e = t.parseHHMM(sc.endTime) ?? 0;
+      if (!allowDouble && (e === startMin || s === endMin)) return true;
       if (e === startMin) return (endMin - s) > maxAllowedMin;
       if (s === endMin) return (e - startMin) > maxAllowedMin;
       return false;
@@ -275,10 +273,9 @@
       );
     }
 
-    if (clearExisting) {
-      db.state.schedules = [];
-      db._persist('auto-clear-schedules');
-    }
+    const baseSchedules = clearExisting
+      ? []
+      : (db.state.schedules || []).map((sc) => ({ ...sc }));
 
     const slots = global.GoClassTime.generateTimeSlots(db.state.settings);
     const maxEndMin = maxClassEndTime ? global.GoClassTime.parseHHMM(maxClassEndTime) : null;
@@ -290,310 +287,351 @@
       throw new Error('No hay franjas disponibles dentro del horario del establecimiento.');
     }
 
-    // Ordenar demandas más difíciles primero (espacios especiales -> dobles -> alta prioridad -> más horas)
-    const demands = curriculum.map((c) => {
-      const already = db.state.schedules
-        .filter((sc) => !sc.isFree && sc.grade === c.grade && sc.section === c.section && sc.subject === c.subject)
-        .reduce((sum, sc) => sum + db.getPeriodUnits(sc.startTime, sc.endTime), 0);
-      return {
-        ...c,
-        remaining: Math.max(0, (Number(c.periodsPerWeek) || 1) - already),
-        usesSpecial: Boolean(db.getSpecialSpaceForSubject(c.subject)),
-        highPriority: db.isSubjectHighPriority(c.subject)
-      };
-    }).filter((d) => d.remaining > 0);
+    const origPersist = db._persist;
+    db._persist = () => {};
 
-    demands.sort((a, b) => {
-      if (a.usesSpecial !== b.usesSpecial) return a.usesSpecial ? -1 : 1;
-      if (a.preferDouble !== b.preferDouble) return a.preferDouble ? -1 : 1;
-      if (a.highPriority !== b.highPriority) return a.highPriority ? -1 : 1;
-      return b.remaining - a.remaining;
-    });
+    let bestOutcome = null;
+    const MAX_ATTEMPTS = 12;
 
-    // Intercalar secciones equitativamente dentro de cada nivel de prioridad (evita que la última sección herede solo las últimas horas)
-    const interleavedDemands = [];
-    const tierBuckets = new Map();
-    for (const d of demands) {
-      const tierKey = `${d.usesSpecial ? 1 : 0}|${d.preferDouble ? 1 : 0}|${d.highPriority ? 1 : 0}`;
-      if (!tierBuckets.has(tierKey)) tierBuckets.set(tierKey, []);
-      tierBuckets.get(tierKey).push(d);
-    }
-    for (const tierList of tierBuckets.values()) {
-      const bySec = new Map();
-      for (const d of tierList) {
-        const sk = `${d.grade}|||${d.section}`;
-        if (!bySec.has(sk)) bySec.set(sk, []);
-        bySec.get(sk).push(d);
-      }
-      const queues = Array.from(bySec.values());
-      let added = true;
-      while (added) {
-        added = false;
-        for (const q of queues) {
-          if (q.length > 0) {
-            interleavedDemands.push(q.shift());
-            added = true;
-          }
-        }
-      }
-    }
-    demands.length = 0;
-    demands.push(...interleavedDemands);
+    try {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        db.state.schedules = baseSchedules.map((sc) => ({ ...sc }));
 
-    // Calcular carga total semanal objetivo por docente (ya asignados + pendientes)
-    const teacherTotalTargets = new Map();
-    for (const tc of db.state.teachers) {
-      const existingLoad = db.getTeacherWeeklyPeriods(tc.id);
-      const pendingLoad = demands
-        .filter((d) => d.teacherId === tc.id)
-        .reduce((acc, d) => acc + d.remaining, 0);
-      teacherTotalTargets.set(tc.id, existingLoad + pendingLoad);
-    }
+        // Ordenar demandas más difíciles primero (espacios especiales -> dobles -> alta prioridad -> carga docente)
+        const demands = curriculum.map((c) => {
+          const already = db.state.schedules
+            .filter((sc) => !sc.isFree && sc.grade === c.grade && sc.section === c.section && sc.subject === c.subject)
+            .reduce((sum, sc) => sum + db.getPeriodUnits(sc.startTime, sc.endTime), 0);
+          return {
+            ...c,
+            remaining: Math.max(0, (Number(c.periodsPerWeek) || 1) - already),
+            usesSpecial: Boolean(db.getSpecialSpaceForSubject(c.subject)),
+            highPriority: db.isSubjectHighPriority(c.subject),
+            jitter: attempt === 0 ? 0 : Math.random()
+          };
+        }).filter((d) => d.remaining > 0);
 
-    let placedBlocks = 0;
-    let placedPeriods = 0;
-    const unplaced = [];
-
-    for (const dem of demands) {
-      const teacher = db.state.teachers.find((t) => t.id === dem.teacherId);
-      if (!teacher) {
-        unplaced.push(`${dem.grade} ${dem.section} · ${dem.subject}: docente no encontrado`);
-        continue;
-      }
-
-      let rem = dem.remaining;
-      let guard = 0;
-      while (rem > 0 && guard < 40) {
-        guard++;
-        const wantDouble = dem.preferDouble && rem >= 2;
-        let best = null;
-
-        const trySize = (spanSize) => {
-          let zeroGapBest = null;
-          let fallbackBest = null;
-          for (const day of activeDays) {
-            for (let i = 0; i <= teachingSlots.length - spanSize; i++) {
-              const first = teachingSlots[i];
-              const last = teachingSlots[i + spanSize - 1];
-              // En bloque doble verificar que sean realmente contiguos (sin recreo en medio)
-              if (spanSize === 2 && first.endMin !== last.startMin) continue;
-
-              const ok = slotSpanAvailable(db, {
-                grade: dem.grade,
-                section: dem.section,
-                teacherId: dem.teacherId,
-                subject: dem.subject,
-                day,
-                startTime: first.startTime,
-                endTime: last.endTime,
-                allowDouble: Boolean(dem.preferDouble),
-                forbidRepeatSameDay: activeDays.length > 1
-              });
-              if (!ok) continue;
-
-              const gapsBefore = countEmptySlotsBefore(db, {
-                grade: dem.grade,
-                section: dem.section,
-                day,
-                teachingSlots,
-                slotIdx: i
-              });
-
-              const sc = scoreCandidate(db, {
-                grade: dem.grade,
-                section: dem.section,
-                teacher,
-                teacherTotalTarget: teacherTotalTargets.get(teacher.id) || 0,
-                activeDaysCount: activeDays.length,
-                subject: dem.subject,
-                day,
-                slotIdx: i,
-                teachingSlots,
-                totalSlots: teachingSlots.length,
-                startTime: first.startTime
-              });
-
-              const cand = { day, startTime: first.startTime, endTime: last.endTime, units: spanSize, score: sc };
-              if (gapsBefore === 0) {
-                if (!zeroGapBest || sc > zeroGapBest.score) zeroGapBest = cand;
-              } else {
-                if (!fallbackBest || sc > fallbackBest.score) fallbackBest = cand;
-              }
-            }
-          }
-          // Prioridad estricta a opciones sin huecos intermedios; solo usar fallback si no existe ninguna sin hueco
-          return zeroGapBest || fallbackBest;
-        };
-
-        if (wantDouble) {
-          // Estricto: si la materia lleva períodos dobles y quedan >= 2, SÍ O SÍ debe ir en bloque doble
-          best = trySize(2);
-        } else {
-          best = trySize(1);
+        // Calcular carga total semanal objetivo por docente (ya asignados + pendientes)
+        const teacherTotalTargets = new Map();
+        for (const tc of db.state.teachers) {
+          const existingLoad = db.getTeacherWeeklyPeriods(tc.id);
+          const pendingLoad = demands
+            .filter((d) => d.teacherId === tc.id)
+            .reduce((acc, d) => acc + d.remaining, 0);
+          teacherTotalTargets.set(tc.id, existingLoad + pendingLoad);
         }
 
-        if (!best) {
-          const spanSize = wantDouble ? 2 : 1;
-          const tUtil = global.GoClassTime;
-          const emptySlots = [];
-          for (const d of activeDays) {
-            const occD = buildDayOccupancy(db, dem.grade, dem.section, d, teachingSlots);
-            for (let i = 0; i <= teachingSlots.length - spanSize; i++) {
-              let free = true;
-              for (let u = 0; u < spanSize; u++) {
-                if (occD[i + u] !== null) { free = false; break; }
-              }
-              if (!free) continue;
-              if (spanSize === 2 && teachingSlots[i].endMin !== teachingSlots[i + 1].startMin) continue;
-              emptySlots.push({ day: d, startTime: teachingSlots[i].startTime, endTime: teachingSlots[i + spanSize - 1].endTime, startMin: teachingSlots[i].startMin, endMin: teachingSlots[i + spanSize - 1].endMin });
-            }
-          }
+        demands.sort((a, b) => {
+          if (a.usesSpecial !== b.usesSpecial) return a.usesSpecial ? -1 : 1;
+          if (a.preferDouble !== b.preferDouble) return a.preferDouble ? -1 : 1;
+          if (a.highPriority !== b.highPriority) return a.highPriority ? -1 : 1;
+          const tDiff = (teacherTotalTargets.get(b.teacherId) || 0) - (teacherTotalTargets.get(a.teacherId) || 0);
+          if (attempt === 0 && tDiff !== 0) return tDiff;
+          if (attempt > 0 && Math.abs(a.jitter - b.jitter) > 0.15) return a.jitter - b.jitter;
+          return b.remaining - a.remaining;
+        });
 
-          // Intento A: mover un bloque existente de la misma sección a un hueco vacío para abrir espacio a esta materia
-          const secOwnBlocks = db.state.schedules.filter(
-            (sc) => !sc.isFree && sc.grade === dem.grade && sc.section === dem.section && db.getPeriodUnits(sc.startTime, sc.endTime) === spanSize
-          );
-          for (const blk of secOwnBlocks) {
-            const origDay = blk.dayOfWeek || 'lunes';
-            const origStart = blk.startTime;
-            const origEnd = blk.endTime;
-            blk.dayOfWeek = '__swap__';
-            const demFitsHere = slotSpanAvailable(db, {
-              grade: dem.grade,
-              section: dem.section,
-              teacherId: dem.teacherId,
-              subject: dem.subject,
-              day: origDay,
-              startTime: origStart,
-              endTime: origEnd,
-              allowDouble: Boolean(dem.preferDouble),
-              forbidRepeatSameDay: activeDays.length > 1
-            });
-            if (demFitsHere) {
-              for (const es of emptySlots) {
-                if (canMoveBlockTo(db, blk, { day: es.day, startTime: es.startTime, endTime: es.endTime, activeDaysCount: activeDays.length })) {
-                  blk.dayOfWeek = es.day;
-                  blk.startTime = es.startTime;
-                  blk.endTime = es.endTime;
-                  best = { day: origDay, startTime: origStart, endTime: origEnd, units: spanSize };
-                  break;
-                }
+        // Intercalar secciones equitativamente dentro de cada nivel de prioridad (rotando inicio según intento)
+        const interleavedDemands = [];
+        const tierBuckets = new Map();
+        for (const d of demands) {
+          const tierKey = `${d.usesSpecial ? 1 : 0}|${d.preferDouble ? 1 : 0}|${d.highPriority ? 1 : 0}`;
+          if (!tierBuckets.has(tierKey)) tierBuckets.set(tierKey, []);
+          tierBuckets.get(tierKey).push(d);
+        }
+        for (const tierList of tierBuckets.values()) {
+          const bySec = new Map();
+          for (const d of tierList) {
+            const sk = `${d.grade}|||${d.section}`;
+            if (!bySec.has(sk)) bySec.set(sk, []);
+            bySec.get(sk).push(d);
+          }
+          const queues = Array.from(bySec.values());
+          if (queues.length > 1 && attempt > 0) {
+            const rot = attempt % queues.length;
+            queues.push(...queues.splice(0, rot));
+          }
+          let added = true;
+          while (added) {
+            added = false;
+            for (const q of queues) {
+              if (q.length > 0) {
+                interleavedDemands.push(q.shift());
+                added = true;
               }
             }
-            if (best) break;
-            blk.dayOfWeek = origDay;
-            blk.startTime = origStart;
-            blk.endTime = origEnd;
+          }
+        }
+        demands.length = 0;
+        demands.push(...interleavedDemands);
+
+        let placedBlocks = 0;
+        let placedPeriods = 0;
+        const unplaced = [];
+        const dayOrder = attempt === 0
+          ? activeDays
+          : [...activeDays.slice(attempt % activeDays.length), ...activeDays.slice(0, attempt % activeDays.length)];
+
+        for (const dem of demands) {
+          const teacher = db.state.teachers.find((t) => t.id === dem.teacherId);
+          if (!teacher) {
+            unplaced.push(`${dem.grade} ${dem.section} · ${dem.subject}: docente no encontrado`);
+            continue;
           }
 
-          // Intento B: si el docente choca en un hueco vacío, intercambiar 2 clases en esa otra sección para liberarlo
-          if (!best) {
-            for (const es of emptySlots) {
-              const blocker = db.state.schedules.find((sc) => {
-                if (sc.isFree || sc.teacherId !== dem.teacherId || (sc.dayOfWeek || 'lunes') !== es.day) return false;
-                const s = tUtil.parseHHMM(sc.startTime) ?? 0;
-                const e = tUtil.parseHHMM(sc.endTime) ?? 0;
-                return es.startMin < e && es.endMin > s;
-              });
-              if (!blocker || db.getPeriodUnits(blocker.startTime, blocker.endTime) !== spanSize) continue;
-              const peers = db.state.schedules.filter(
-                (sc) => !sc.isFree && sc.id !== blocker.id && sc.grade === blocker.grade && sc.section === blocker.section && (sc.dayOfWeek || 'lunes') === es.day && db.getPeriodUnits(sc.startTime, sc.endTime) === spanSize
-              );
-              for (const peer of peers) {
-                const bStart = blocker.startTime;
-                const bEnd = blocker.endTime;
-                const pStart = peer.startTime;
-                const pEnd = peer.endTime;
-                blocker.dayOfWeek = '__swap__';
-                peer.dayOfWeek = '__swap__';
-                const ok1 = canMoveBlockTo(db, blocker, { day: es.day, startTime: pStart, endTime: pEnd, activeDaysCount: activeDays.length });
-                const ok2 = ok1 && canMoveBlockTo(db, peer, { day: es.day, startTime: bStart, endTime: bEnd, activeDaysCount: activeDays.length });
-                if (ok1 && ok2) {
-                  blocker.dayOfWeek = es.day;
-                  blocker.startTime = pStart;
-                  blocker.endTime = pEnd;
-                  peer.dayOfWeek = es.day;
-                  peer.startTime = bStart;
-                  peer.endTime = bEnd;
-                  if (slotSpanAvailable(db, {
+          let rem = dem.remaining;
+          let guard = 0;
+          while (rem > 0 && guard < 40) {
+            guard++;
+            const wantDouble = dem.preferDouble && rem >= 2;
+            let best = null;
+
+            const trySize = (spanSize) => {
+              let zeroGapBest = null;
+              let fallbackBest = null;
+              for (const day of dayOrder) {
+                for (let i = 0; i <= teachingSlots.length - spanSize; i++) {
+                  const first = teachingSlots[i];
+                  const last = teachingSlots[i + spanSize - 1];
+                  if (spanSize === 2 && first.endMin !== last.startMin) continue;
+
+                  const ok = slotSpanAvailable(db, {
                     grade: dem.grade,
                     section: dem.section,
                     teacherId: dem.teacherId,
                     subject: dem.subject,
-                    day: es.day,
-                    startTime: es.startTime,
-                    endTime: es.endTime,
+                    day,
+                    startTime: first.startTime,
+                    endTime: last.endTime,
                     allowDouble: Boolean(dem.preferDouble),
                     forbidRepeatSameDay: activeDays.length > 1
-                  })) {
-                    best = { day: es.day, startTime: es.startTime, endTime: es.endTime, units: spanSize };
-                    break;
+                  });
+                  if (!ok) continue;
+
+                  const gapsBefore = countEmptySlotsBefore(db, {
+                    grade: dem.grade,
+                    section: dem.section,
+                    day,
+                    teachingSlots,
+                    slotIdx: i
+                  });
+
+                  let sc = scoreCandidate(db, {
+                    grade: dem.grade,
+                    section: dem.section,
+                    teacher,
+                    teacherTotalTarget: teacherTotalTargets.get(teacher.id) || 0,
+                    activeDaysCount: activeDays.length,
+                    subject: dem.subject,
+                    day,
+                    slotIdx: i,
+                    teachingSlots,
+                    totalSlots: teachingSlots.length,
+                    startTime: first.startTime
+                  });
+                  if (attempt > 0) sc += (Math.random() - 0.5) * 18;
+
+                  const cand = { day, startTime: first.startTime, endTime: last.endTime, units: spanSize, score: sc };
+                  if (gapsBefore === 0) {
+                    if (!zeroGapBest || sc > zeroGapBest.score) zeroGapBest = cand;
+                  } else {
+                    if (!fallbackBest || sc > fallbackBest.score) fallbackBest = cand;
                   }
                 }
-                blocker.dayOfWeek = es.day;
-                blocker.startTime = bStart;
-                blocker.endTime = bEnd;
-                peer.dayOfWeek = es.day;
-                peer.startTime = pStart;
-                peer.endTime = pEnd;
               }
-              if (best) break;
+              return zeroGapBest || fallbackBest;
+            };
+
+            if (wantDouble) {
+              best = trySize(2);
+            } else {
+              best = trySize(1);
+            }
+
+            if (!best) {
+              const spanSize = wantDouble ? 2 : 1;
+              const tUtil = global.GoClassTime;
+              const emptySlots = [];
+              for (const d of dayOrder) {
+                const occD = buildDayOccupancy(db, dem.grade, dem.section, d, teachingSlots);
+                for (let i = 0; i <= teachingSlots.length - spanSize; i++) {
+                  let free = true;
+                  for (let u = 0; u < spanSize; u++) {
+                    if (occD[i + u] !== null) { free = false; break; }
+                  }
+                  if (!free) continue;
+                  if (spanSize === 2 && teachingSlots[i].endMin !== teachingSlots[i + 1].startMin) continue;
+                  emptySlots.push({ day: d, startTime: teachingSlots[i].startTime, endTime: teachingSlots[i + spanSize - 1].endTime, startMin: teachingSlots[i].startMin, endMin: teachingSlots[i + spanSize - 1].endMin });
+                }
+              }
+
+              const secOwnBlocks = db.state.schedules.filter(
+                (sc) => !sc.isFree && sc.grade === dem.grade && sc.section === dem.section && db.getPeriodUnits(sc.startTime, sc.endTime) === spanSize
+              );
+              for (const blk of secOwnBlocks) {
+                const origDay = blk.dayOfWeek || 'lunes';
+                const origStart = blk.startTime;
+                const origEnd = blk.endTime;
+                blk.dayOfWeek = '__swap__';
+                const demFitsHere = slotSpanAvailable(db, {
+                  grade: dem.grade,
+                  section: dem.section,
+                  teacherId: dem.teacherId,
+                  subject: dem.subject,
+                  day: origDay,
+                  startTime: origStart,
+                  endTime: origEnd,
+                  allowDouble: Boolean(dem.preferDouble),
+                  forbidRepeatSameDay: activeDays.length > 1
+                });
+                if (demFitsHere) {
+                  for (const es of emptySlots) {
+                    if (canMoveBlockTo(db, blk, { day: es.day, startTime: es.startTime, endTime: es.endTime, activeDaysCount: activeDays.length })) {
+                      blk.dayOfWeek = es.day;
+                      blk.startTime = es.startTime;
+                      blk.endTime = es.endTime;
+                      best = { day: origDay, startTime: origStart, endTime: origEnd, units: spanSize };
+                      break;
+                    }
+                  }
+                }
+                if (best) break;
+                blk.dayOfWeek = origDay;
+                blk.startTime = origStart;
+                blk.endTime = origEnd;
+              }
+
+              if (!best) {
+                for (const es of emptySlots) {
+                  const blocker = db.state.schedules.find((sc) => {
+                    if (sc.isFree || sc.teacherId !== dem.teacherId || (sc.dayOfWeek || 'lunes') !== es.day) return false;
+                    const s = tUtil.parseHHMM(sc.startTime) ?? 0;
+                    const e = tUtil.parseHHMM(sc.endTime) ?? 0;
+                    return es.startMin < e && es.endMin > s;
+                  });
+                  if (!blocker || db.getPeriodUnits(blocker.startTime, blocker.endTime) !== spanSize) continue;
+                  const peers = db.state.schedules.filter(
+                    (sc) => !sc.isFree && sc.id !== blocker.id && sc.grade === blocker.grade && sc.section === blocker.section && (sc.dayOfWeek || 'lunes') === es.day && db.getPeriodUnits(sc.startTime, sc.endTime) === spanSize
+                  );
+                  for (const peer of peers) {
+                    const bStart = blocker.startTime;
+                    const bEnd = blocker.endTime;
+                    const pStart = peer.startTime;
+                    const pEnd = peer.endTime;
+                    blocker.dayOfWeek = '__swap__';
+                    peer.dayOfWeek = '__swap__';
+                    const ok1 = canMoveBlockTo(db, blocker, { day: es.day, startTime: pStart, endTime: pEnd, activeDaysCount: activeDays.length });
+                    const ok2 = ok1 && canMoveBlockTo(db, peer, { day: es.day, startTime: bStart, endTime: bEnd, activeDaysCount: activeDays.length });
+                    if (ok1 && ok2) {
+                      blocker.dayOfWeek = es.day;
+                      blocker.startTime = pStart;
+                      blocker.endTime = pEnd;
+                      peer.dayOfWeek = es.day;
+                      peer.startTime = bStart;
+                      peer.endTime = bEnd;
+                      if (slotSpanAvailable(db, {
+                        grade: dem.grade,
+                        section: dem.section,
+                        teacherId: dem.teacherId,
+                        subject: dem.subject,
+                        day: es.day,
+                        startTime: es.startTime,
+                        endTime: es.endTime,
+                        allowDouble: Boolean(dem.preferDouble),
+                        forbidRepeatSameDay: activeDays.length > 1
+                      })) {
+                        best = { day: es.day, startTime: es.startTime, endTime: es.endTime, units: spanSize };
+                        break;
+                      }
+                    }
+                    blocker.dayOfWeek = es.day;
+                    blocker.startTime = bStart;
+                    blocker.endTime = bEnd;
+                    peer.dayOfWeek = es.day;
+                    peer.startTime = pStart;
+                    peer.endTime = pEnd;
+                  }
+                  if (best) break;
+                }
+              }
+            }
+
+            if (!best) {
+              unplaced.push(
+                wantDouble
+                  ? `${dem.grade} ${dem.section} · ${dem.subject} (no hubo espacio contiguo para período doble; faltaron ${rem})`
+                  : `${dem.grade} ${dem.section} · ${dem.subject} (faltaron ${rem} período(s) por tope o disponibilidad)`
+              );
+              break;
+            }
+
+            try {
+              db.assignSchedule({
+                teacherId: dem.teacherId,
+                subject: dem.subject,
+                grade: dem.grade,
+                section: dem.section,
+                dayOfWeek: best.day,
+                startTime: best.startTime,
+                endTime: best.endTime,
+                isFree: false
+              });
+              placedBlocks++;
+              placedPeriods += best.units;
+              rem -= best.units;
+            } catch (err) {
+              unplaced.push(`${dem.grade} ${dem.section} · ${dem.subject}: ${err.message}`);
+              break;
             }
           }
         }
 
-        if (!best) {
-          unplaced.push(
-            wantDouble
-              ? `${dem.grade} ${dem.section} · ${dem.subject} (no hubo espacio contiguo para período doble; faltaron ${rem})`
-              : `${dem.grade} ${dem.section} · ${dem.subject} (faltaron ${rem} período(s) por tope o disponibilidad)`
-          );
-          break;
+        const gapNotices = compactMidDayGaps(db, activeDays, teachingSlots);
+
+        const dayCoverageNotices = [];
+        if (activeDays.length > 1) {
+          const t = global.GoClassTime;
+          for (const tc of db.state.teachers) {
+            const tcScheds = db.state.schedules.filter((sc) => !sc.isFree && sc.teacherId === tc.id);
+            const totalUnits = tcScheds.reduce((sum, sc) => sum + db.getPeriodUnits(sc.startTime, sc.endTime), 0);
+            if (totalUnits < activeDays.length) continue;
+            const coveredDays = new Set(tcScheds.map((sc) => sc.dayOfWeek || 'lunes'));
+            const emptyDays = activeDays.filter((d) => !coveredDays.has(d));
+            if (emptyDays.length > 0) {
+              dayCoverageNotices.push(
+                `${tc.fullName}: quedó sin clases el ${emptyDays.map((d) => t.getDayLabel(d)).join(', ')}`
+              );
+            }
+          }
         }
 
-        try {
-          db.assignSchedule({
-            teacherId: dem.teacherId,
-            subject: dem.subject,
-            grade: dem.grade,
-            section: dem.section,
-            dayOfWeek: best.day,
-            startTime: best.startTime,
-            endTime: best.endTime,
-            isFree: false
-          });
-          placedBlocks++;
-          placedPeriods += best.units;
-          rem -= best.units;
-        } catch (err) {
-          unplaced.push(`${dem.grade} ${dem.section} · ${dem.subject}: ${err.message}`);
-          break;
+        const penalty = unplaced.length * 10000 + gapNotices.length * 1000 + dayCoverageNotices.length * 50;
+        if (!bestOutcome || penalty < bestOutcome.penalty) {
+          bestOutcome = {
+            penalty,
+            schedules: db.state.schedules.map((sc) => ({ ...sc })),
+            placedBlocks,
+            placedPeriods,
+            unplaced: [...catalogWarnings, ...unplaced, ...gapNotices, ...dayCoverageNotices]
+          };
         }
+        if (penalty === 0) break;
       }
+    } finally {
+      db._persist = origPersist;
     }
 
-    // Pasada final de compactación: cerrar cualquier período libre intermedio moviendo o deslizando bloques
-    const gapNotices = compactMidDayGaps(db, activeDays, teachingSlots);
-
-    // Verificación final: avisar si algún docente con carga regular quedó sin clases en algún día activo
-    const dayCoverageNotices = [];
-    if (activeDays.length > 1) {
-      const t = global.GoClassTime;
-      for (const tc of db.state.teachers) {
-        const tcScheds = db.state.schedules.filter((sc) => !sc.isFree && sc.teacherId === tc.id);
-        const totalUnits = tcScheds.reduce((sum, sc) => sum + db.getPeriodUnits(sc.startTime, sc.endTime), 0);
-        if (totalUnits < activeDays.length) continue;
-        const coveredDays = new Set(tcScheds.map((sc) => sc.dayOfWeek || 'lunes'));
-        const emptyDays = activeDays.filter((d) => !coveredDays.has(d));
-        if (emptyDays.length > 0) {
-          dayCoverageNotices.push(
-            `${tc.fullName}: quedó sin clases el ${emptyDays.map((d) => t.getDayLabel(d)).join(', ')}`
-          );
-        }
-      }
+    if (bestOutcome) {
+      db.state.schedules = bestOutcome.schedules;
+      db._persist('auto-generate-schedule');
+      return {
+        placedBlocks: bestOutcome.placedBlocks,
+        placedPeriods: bestOutcome.placedPeriods,
+        unplaced: bestOutcome.unplaced
+      };
     }
 
-    return { placedBlocks, placedPeriods, unplaced: [...catalogWarnings, ...unplaced, ...gapNotices, ...dayCoverageNotices] };
+    return { placedBlocks: 0, placedPeriods: 0, unplaced: catalogWarnings };
   }
 
   function canMoveBlockTo(db, blk, { day, startTime, endTime, activeDaysCount }) {
@@ -650,9 +688,10 @@
     const wouldExceedDouble = db.state.schedules.some((sc) => {
       if (sc.id === blk.id || sc.isFree || sc.grade !== blk.grade || sc.section !== blk.section || (sc.dayOfWeek || 'lunes') !== day) return false;
       if (sc.teacherId !== blk.teacherId) return false;
+      if (sc.subject.trim().toLowerCase() !== cleanSub) return false;
       const s = t.parseHHMM(sc.startTime) ?? 0;
       const e = t.parseHHMM(sc.endTime) ?? 0;
-      if (!allowDouble && sc.subject.trim().toLowerCase() === cleanSub && (e === startMin || s === endMin)) return true;
+      if (!allowDouble && (e === startMin || s === endMin)) return true;
       if (e === startMin) return (endMin - s) > maxAllowedMin;
       if (s === endMin) return (e - startMin) > maxAllowedMin;
       return false;
