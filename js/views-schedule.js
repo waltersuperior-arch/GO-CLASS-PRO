@@ -277,7 +277,9 @@
 
   function blockHtml(db, sc, editable, displayStart = '', displayEnd = '') {
     const tc = db.state.teachers.find((x) => x.id === sc.teacherId);
-    const attrs = editable ? `data-block-id="${esc(sc.id)}" title="Toca para editar o quitar"` : '';
+    const attrs = editable
+      ? `data-block-id="${esc(sc.id)}" title="Toca para editar o quitar"`
+      : (!sc.isFree ? `data-cov-sched="${esc(sc.id)}" title="Toca para asignar suplente"` : '');
     const sTime = displayStart || sc.startTime;
     const eTime = displayEnd || sc.endTime;
     if (sc.isFree) {
@@ -289,9 +291,12 @@
     const col = db.getSubjectColor(sc.subject);
     const special = db.getSpecialSpaceForSubject(sc.subject);
     const highlight = editable && brush.teacherId && sc.teacherId === brush.teacherId;
-    return `<div class="sg-block ${highlight ? 'is-highlight' : ''}" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.13)};" ${attrs}>
+    const todayCov = !editable ? db.getTodayCoverages().find((cv) => cv.scheduleId === sc.id) : null;
+    const covTc = todayCov ? db.state.teachers.find((x) => x.id === todayCov.coverTeacherId) : null;
+    return `<div class="sg-block ${highlight ? 'is-highlight' : ''}" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.13)};${!editable ? 'cursor:pointer;' : ''}" ${attrs}>
       <div class="sg-block-title">${esc(sc.subject)}</div>
       <div class="sg-block-meta">${esc(tc ? tc.fullName : 'Docente')}</div>
+      ${covTc ? `<div class="sg-block-meta" style="color:var(--warning);font-weight:800;">🔄 Suplente: ${esc(covTc.fullName)}</div>` : ''}
       ${special ? `<div class="sg-block-meta">📍 ${esc(special.name)}</div>` : ''}
       <div class="sg-block-meta">${esc(sTime)}–${esc(eTime)} ${sc.isDoublePeriod ? '<span class="sg-dbl">⚡ Doble</span>' : ''}</div>
     </div>`;
@@ -556,10 +561,13 @@
                     const col = db.getSubjectColor(it.subject);
                     const tc = state.teachers.find((x) => x.id === it.teacherId);
                     const room = db.getResolvedRoom(it.grade, it.section, it.subject, it.room);
-                    return `<div class="schedule-block ${it.isDoublePeriod ? 'is-double' : ''}" style="--block-color:${col};">
+                    const todayCov = db.getTodayCoverages().find((cv) => cv.scheduleId === it.id);
+                    const covTc = todayCov ? state.teachers.find((x) => x.id === todayCov.coverTeacherId) : null;
+                    return `<div class="schedule-block ${it.isDoublePeriod ? 'is-double' : ''}" data-cov-sched="${esc(it.id)}" title="Toca para asignar suplente" style="--block-color:${col};cursor:pointer;">
                       <div class="schedule-block-time"><span>${esc(it.effectiveStart)} – ${esc(it.effectiveEnd)}</span>${it.isDoublePeriod ? '<span class="sg-dbl">⚡ Doble</span>' : ''}</div>
                       <div class="schedule-block-title" style="color:${col};">${esc(it.subject)}</div>
                       ${showSection ? `<div style="margin-top:0.2rem;">${gradePill(it.grade, it.section)}</div>` : `<div class="schedule-block-teacher">${esc(tc ? tc.fullName : 'Docente')}</div>`}
+                      ${covTc ? `<div style="font-size:0.74rem;color:var(--warning);font-weight:800;margin-top:0.15rem;">🔄 Suplente: ${esc(covTc.fullName)}</div>` : ''}
                       ${room ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:0.15rem;">📍 ${esc(room)}</div>` : ''}
                     </div>`;
                   })
@@ -702,6 +710,106 @@
     if (pairSel) pairSel.addEventListener('change', () => { boardPairKey = pairSel.value; ctx.render(); });
     const tSel = container.querySelector('#board-teacher-select');
     if (tSel) tSel.addEventListener('change', () => { boardTeacherId = tSel.value; ctx.render(); });
+
+    container.querySelectorAll('[data-cov-sched]').forEach((el) => {
+      el.addEventListener('click', () => {
+        if (ctx.sound) ctx.sound.tap();
+        openCoverageModal(ctx, el.dataset.covSched);
+      });
+    });
+  }
+
+  function openCoverageModal(ctx, scheduleId) {
+    const db = global.GoClassDB;
+    const t = global.GoClassTime;
+    const sc = db.state.schedules.find((x) => x.id === scheduleId);
+    if (!sc || sc.isFree) return;
+
+    const origTeacher = db.state.teachers.find((x) => x.id === sc.teacherId);
+    const activeCov = db.getTodayCoverages().find((cv) => cv.scheduleId === sc.id);
+    const activeCovTeacher = activeCov ? db.state.teachers.find((x) => x.id === activeCov.coverTeacherId) : null;
+    const suggestions = db.suggestSubstituteTeachers({
+      dayOfWeek: sc.dayOfWeek || 'lunes',
+      startTime: sc.startTime,
+      endTime: sc.endTime,
+      grade: sc.grade,
+      subject: sc.subject,
+      originalTeacherId: sc.teacherId
+    });
+
+    ctx.openModal(`
+      <h3 style="margin-top:0;">🔄 Asignar Suplente</h3>
+      <div class="card" style="padding:0.75rem 0.9rem;margin-bottom:0.85rem;background:var(--surface-muted);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <strong>${esc(sc.subject)}</strong>
+          ${gradePill(sc.grade, sc.section)}
+        </div>
+        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;">
+          ${esc(t.getDayLabel(sc.dayOfWeek || 'lunes'))} · ${esc(sc.startTime)}–${esc(sc.endTime)} · Titular: <strong>${esc(origTeacher ? origTeacher.fullName : 'Docente')}</strong>
+        </div>
+      </div>
+
+      ${activeCov ? `
+        <div class="alert-banner alert-warning" style="justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+          <span>Suplente actual hoy: <strong>${esc(activeCovTeacher ? activeCovTeacher.fullName : 'Docente')}</strong></span>
+          <button type="button" id="cov-modal-remove" class="btn btn-sm btn-danger">Quitar</button>
+        </div>
+      ` : ''}
+
+      <div style="font-size:0.82rem;font-weight:750;margin-bottom:0.45rem;color:var(--text-muted);">
+        Docentes disponibles (priorizando quienes tienen menos períodos ese día):
+      </div>
+
+      ${suggestions.length === 0 ? `
+        <div class="empty-state" style="padding:0.9rem;">No hay docentes libres en esta hora.</div>
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:0.45rem;max-height:320px;overflow-y:auto;">
+          ${suggestions.map((s, idx) => `
+            <div class="student-row" style="padding:0.55rem 0.75rem;${idx === 0 ? 'border-color:var(--success);background:var(--success-soft);' : ''}">
+              <div style="min-width:0;">
+                <strong>${idx === 0 ? '⭐ ' : ''}${esc(s.teacher.fullName)}</strong>
+                <div style="display:flex;gap:0.28rem;flex-wrap:wrap;margin-top:0.22rem;">
+                  ${s.reasons.map((r) => `<span class="badge badge-neutral" style="font-size:0.68rem;">${esc(r)}</span>`).join('')}
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" data-pick-cov="${esc(s.teacher.id)}">Asignar</button>
+            </div>
+          `).join('')}
+        </div>
+      `}
+      <div style="display:flex;justify-content:flex-end;margin-top:0.85rem;">
+        <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+      </div>
+    `, (modal) => {
+      const remBtn = modal.querySelector('#cov-modal-remove');
+      if (remBtn && activeCov) {
+        remBtn.addEventListener('click', () => {
+          db.deleteCoverage(activeCov.id);
+          ctx.closeModal();
+          ctx.render();
+          ctx.toast('Suplencia quitada.');
+        });
+      }
+      modal.querySelectorAll('[data-pick-cov]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (activeCov) db.deleteCoverage(activeCov.id);
+          db.assignCoverage({
+            scheduleId: sc.id,
+            dayOfWeek: sc.dayOfWeek || 'lunes',
+            startTime: sc.startTime,
+            endTime: sc.endTime,
+            grade: sc.grade,
+            section: sc.section,
+            subject: sc.subject,
+            originalTeacherId: sc.teacherId,
+            coverTeacherId: btn.dataset.pickCov
+          });
+          ctx.closeModal();
+          ctx.render();
+          ctx.toast('Suplente asignado y sincronizado.');
+        });
+      });
+    });
   }
 
   // ================= CONSTRUCTOR ANUAL =================

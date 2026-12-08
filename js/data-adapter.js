@@ -754,6 +754,9 @@
         if (alreadyCovering) continue;
 
         const weeklyPeriods = this.getTeacherWeeklyPeriods(tc.id);
+        const dayPeriods = this.state.schedules
+          .filter((sc) => !sc.isFree && sc.teacherId === tc.id && (sc.dayOfWeek || 'lunes') === dayOfWeek)
+          .reduce((sum, sc) => sum + this.getPeriodUnits(sc.startTime, sc.endTime), 0);
         const maxWeekly = tc.maxWeeklyPeriods ? Number(tc.maxWeeklyPeriods) : null;
         const remainingCap = maxWeekly !== null ? maxWeekly - weeklyPeriods : null;
         const recentCoverages = coverages.filter((cv) => cv.coverTeacherId === tc.id).length;
@@ -766,7 +769,17 @@
            subject.toLowerCase().includes(tc.specialty.toLowerCase().slice(0, 4)));
 
         let score = 50;
-        const reasons = ['Libre en esta franja'];
+        const reasons = ['Libre a esta hora'];
+        if (dayPeriods === 0) {
+          score += 28;
+          reasons.push('Sin clases ese día');
+        } else if (dayPeriods <= 2) {
+          score += 16;
+          reasons.push(`Solo ${dayPeriods} per. ese día`);
+        } else {
+          score -= Math.min(12, dayPeriods * 2);
+          reasons.push(`${dayPeriods} per. ese día`);
+        }
         if (remainingCap !== null) {
           if (remainingCap > 0) {
             score += 25 + Math.min(15, remainingCap);
@@ -797,6 +810,7 @@
         candidates.push({
           teacher: tc,
           score,
+          dayPeriods,
           weeklyPeriods,
           maxWeekly,
           recentCoverages,
