@@ -636,34 +636,40 @@
               }
             }
 
-            // Estrategia 3: Traer el último bloque de otro día de la misma sección para llenar el hueco
+            // Estrategia 3: Traer un bloque compatible desde otro día (empezando por los últimos de ese día) para llenar el hueco
             if (!closed && activeDays.length > 1) {
               for (const otherDay of activeDays) {
                 if (otherDay === day) continue;
                 const otherOcc = buildDayOccupancy(db, p.grade, p.section, otherDay, teachingSlots);
-                let otherLast = -1;
+                const seenOther = new Set();
+                const otherCandidates = [];
                 for (let k = otherOcc.length - 1; k >= 0; k--) {
-                  if (otherOcc[k]) { otherLast = k; break; }
+                  const b = otherOcc[k];
+                  if (b && !seenOther.has(b.id)) {
+                    seenOther.add(b.id);
+                    otherCandidates.push(b);
+                  }
                 }
-                if (otherLast === -1) continue;
-                const blkOther = otherOcc[otherLast];
-                const span = db.getPeriodUnits(blkOther.startTime, blkOther.endTime);
-                if (gapIdx + span > teachingSlots.length) continue;
-                let slotsFree = true;
-                for (let u = 0; u < span; u++) {
-                  if (occ[gapIdx + u] !== null) { slotsFree = false; break; }
+                for (const blkOther of otherCandidates) {
+                  const span = db.getPeriodUnits(blkOther.startTime, blkOther.endTime);
+                  if (gapIdx + span > teachingSlots.length) continue;
+                  let slotsFree = true;
+                  for (let u = 0; u < span; u++) {
+                    if (occ[gapIdx + u] !== null) { slotsFree = false; break; }
+                  }
+                  if (!slotsFree) continue;
+                  if (span === 2 && teachingSlots[gapIdx].endMin !== teachingSlots[gapIdx + 1].startMin) continue;
+                  const startTime = teachingSlots[gapIdx].startTime;
+                  const endTime = teachingSlots[gapIdx + span - 1].endTime;
+                  if (canMoveBlockTo(db, blkOther, { day, startTime, endTime, activeDaysCount: activeDays.length })) {
+                    blkOther.dayOfWeek = day;
+                    blkOther.startTime = startTime;
+                    blkOther.endTime = endTime;
+                    closed = true;
+                    break;
+                  }
                 }
-                if (!slotsFree) continue;
-                if (span === 2 && teachingSlots[gapIdx].endMin !== teachingSlots[gapIdx + 1].startMin) continue;
-                const startTime = teachingSlots[gapIdx].startTime;
-                const endTime = teachingSlots[gapIdx + span - 1].endTime;
-                if (canMoveBlockTo(db, blkOther, { day, startTime, endTime, activeDaysCount: activeDays.length })) {
-                  blkOther.dayOfWeek = day;
-                  blkOther.startTime = startTime;
-                  blkOther.endTime = endTime;
-                  closed = true;
-                  break;
-                }
+                if (closed) break;
               }
             }
 

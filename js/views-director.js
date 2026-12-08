@@ -153,18 +153,23 @@
         ${state.schedules.filter((s) => !s.isFree).length === 0 ? `
           <div class="empty-state" style="padding:1rem;">Configura primero el horario y docentes para recibir sugerencias.</div>
         ` : `
-          <div class="field">
-            <label for="cov-schedule-select">Clase que necesita cobertura hoy</label>
-            <select id="cov-schedule-select" class="select">
-              <option value="">Elige período / sección…</option>
-              ${state.schedules
-                .filter((s) => !s.isFree)
-                .map((sc) => {
-                  const tc = state.teachers.find((x) => x.id === sc.teacherId);
-                  return `<option value="${esc(sc.id)}">${esc(global.GoClassTime.getDayLabel(sc.dayOfWeek || 'lunes'))} ${esc(sc.startTime)}–${esc(sc.endTime)} · ${esc(sc.grade)} ${esc(sc.section)} · ${esc(sc.subject)} (${esc(tc ? tc.fullName : 'Docente')})</option>`;
-                })
-                .join('')}
-            </select>
+          <div class="grid-3" style="margin-bottom:0.7rem;">
+            <div class="field" style="margin:0;">
+              <label for="cov-day-select">Día</label>
+              <select id="cov-day-select" class="select">
+                ${global.GoClassTime.getActiveSchoolDays(state.settings).map((d) => `<option value="${d.key}" ${d.key === global.GoClassTime.getCurrentDayKey() ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="cov-sec-select">Grado y Sección</label>
+              <select id="cov-sec-select" class="select">
+                ${db.getAllSections().map((p) => `<option value="${esc(p.key)}">${esc(p.grade)} · ${esc(p.section)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="cov-schedule-select">Horario / Clase a cubrir</label>
+              <select id="cov-schedule-select" class="select"></select>
+            </div>
           </div>
           <div id="cov-suggestions-box" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
           ${db.getTodayCoverages().length ? `
@@ -512,10 +517,12 @@
     renderLateList();
 
     // Sugeridor de Coberturas
+    const covDaySel = container.querySelector('#cov-day-select');
+    const covSecSel = container.querySelector('#cov-sec-select');
     const covSel = container.querySelector('#cov-schedule-select');
     const covBox = container.querySelector('#cov-suggestions-box');
-    if (covSel && covBox) {
-      covSel.addEventListener('change', () => {
+    if (covDaySel && covSecSel && covSel && covBox) {
+      const renderCovSuggestions = () => {
         const sc = state.schedules.find((x) => x.id === covSel.value);
         if (!sc) {
           covBox.innerHTML = '';
@@ -541,7 +548,7 @@
                 ${s.reasons.map((r) => `<span class="badge badge-neutral">${esc(r)}</span>`).join('')}
               </div>
             </div>
-            <button type="button" class="btn btn-sm btn-primary" data-assign-cov="${esc(s.teacher.id)}">Enviar a cubrir</button>
+            <button type="button" class="btn btn-sm btn-primary" data-assign-cov="${esc(s.teacher.id)}">Asignar</button>
           </div>
         `).join('');
 
@@ -558,11 +565,34 @@
               originalTeacherId: sc.teacherId,
               coverTeacherId: btn.dataset.assignCov
             });
-            ctx.toast('Cobertura asignada y sincronizada con el aula.');
+            ctx.toast('Suplente asignado y sincronizado.');
             ctx.render();
           });
         });
-      });
+      };
+
+      const refreshCovClasses = () => {
+        const dayVal = covDaySel.value;
+        const [gVal, sVal] = (covSecSel.value || '').split('|||');
+        const list = state.schedules
+          .filter((sc) => !sc.isFree && (sc.dayOfWeek || 'lunes') === dayVal && sc.grade === gVal && sc.section === sVal)
+          .sort((a, b) => (global.GoClassTime.parseHHMM(a.startTime) ?? 0) - (global.GoClassTime.parseHHMM(b.startTime) ?? 0));
+        if (list.length === 0) {
+          covSel.innerHTML = '<option value="">Sin clases en este día</option>';
+          covBox.innerHTML = '';
+          return;
+        }
+        covSel.innerHTML = list.map((sc) => {
+          const tc = state.teachers.find((x) => x.id === sc.teacherId);
+          return `<option value="${esc(sc.id)}">${esc(sc.startTime)}–${esc(sc.endTime)} · ${esc(sc.subject)} (${esc(tc ? tc.fullName : 'Docente')})</option>`;
+        }).join('');
+        renderCovSuggestions();
+      };
+
+      covDaySel.addEventListener('change', refreshCovClasses);
+      covSecSel.addEventListener('change', refreshCovClasses);
+      covSel.addEventListener('change', renderCovSuggestions);
+      refreshCovClasses();
     }
 
     container.querySelectorAll('[data-del-cov]').forEach((btn) => {

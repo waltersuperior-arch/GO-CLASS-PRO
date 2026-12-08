@@ -581,10 +581,10 @@ textarea {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.1)), var(--brand-primary);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -2267,9 +2267,9 @@ body {
   }
 
   .sidebar-nav .nav-item.active {
-    background: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.1)), var(--brand-primary);
     color: #ffffff;
-    box-shadow: 0 6px 16px rgba(29, 78, 216, 0.26);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
   }
 
   .sub-grade-groups {
