@@ -758,6 +758,106 @@
               }
             }
 
+            // Estrategia 5: Mover el último bloque (después del hueco) al final limpio de otro día sin crear huecos
+            if (!closed && activeDays.length > 1 && occ[lastOcc]) {
+              const blkLate = occ[lastOcc];
+              const span = db.getPeriodUnits(blkLate.startTime, blkLate.endTime);
+              for (const otherDay of activeDays) {
+                if (otherDay === day) continue;
+                const otherOcc = buildDayOccupancy(db, p.grade, p.section, otherDay, teachingSlots);
+                let otherLast = -1;
+                for (let k = otherOcc.length - 1; k >= 0; k--) {
+                  if (otherOcc[k]) { otherLast = k; break; }
+                }
+                const targetIdx = otherLast + 1;
+                if (targetIdx + span > teachingSlots.length) continue;
+                let hasEmptyBefore = false;
+                for (let k = 0; k < targetIdx; k++) {
+                  if (!otherOcc[k]) { hasEmptyBefore = true; break; }
+                }
+                if (hasEmptyBefore) continue;
+                if (span === 2 && teachingSlots[targetIdx].endMin !== teachingSlots[targetIdx + 1].startMin) continue;
+                const startTime = teachingSlots[targetIdx].startTime;
+                const endTime = teachingSlots[targetIdx + span - 1].endTime;
+                if (canMoveBlockTo(db, blkLate, { day: otherDay, startTime, endTime, activeDaysCount: activeDays.length })) {
+                  blkLate.dayOfWeek = otherDay;
+                  blkLate.startTime = startTime;
+                  blkLate.endTime = endTime;
+                  closed = true;
+                  break;
+                }
+              }
+            }
+
+            // Estrategia 6: Intercambiar 2 bloques del mismo día en otra sección para liberar al docente bloqueado en gapIdx
+            if (!closed && occ[lastOcc]) {
+              const blkLate = occ[lastOcc];
+              const lateSpan = db.getPeriodUnits(blkLate.startTime, blkLate.endTime);
+              if (gapIdx + lateSpan <= teachingSlots.length) {
+                let gapFree = true;
+                for (let u = 0; u < lateSpan; u++) {
+                  if (occ[gapIdx + u] !== null) { gapFree = false; break; }
+                }
+                const contigOk = lateSpan === 1 || (gapIdx + 1 < teachingSlots.length && teachingSlots[gapIdx].endMin === teachingSlots[gapIdx + 1].startMin);
+                if (gapFree && contigOk) {
+                  const gapStart = teachingSlots[gapIdx].startTime;
+                  const gapEnd = teachingSlots[gapIdx + lateSpan - 1].endTime;
+                  const gapSMin = teachingSlots[gapIdx].startMin;
+                  const gapEMin = teachingSlots[gapIdx + lateSpan - 1].endMin;
+                  const blockers = db.state.schedules.filter((sc) => {
+                    if (sc.isFree || (sc.dayOfWeek || 'lunes') !== day) return false;
+                    if (sc.grade === p.grade && sc.section === p.section) return false;
+                    const s = t.parseHHMM(sc.startTime) ?? 0;
+                    const e = t.parseHHMM(sc.endTime) ?? 0;
+                    return gapSMin < e && gapEMin > s;
+                  });
+                  for (const blkConf of blockers) {
+                    const confSpan = db.getPeriodUnits(blkConf.startTime, blkConf.endTime);
+                    if (confSpan !== lateSpan) continue;
+                    const secBlocks = db.state.schedules.filter(
+                      (sc) => !sc.isFree && sc.id !== blkConf.id && sc.grade === blkConf.grade && sc.section === blkConf.section && (sc.dayOfWeek || 'lunes') === day
+                    );
+                    for (const blkPeer of secBlocks) {
+                      if (db.getPeriodUnits(blkPeer.startTime, blkPeer.endTime) !== confSpan) continue;
+                      const cStart = blkConf.startTime;
+                      const cEnd = blkConf.endTime;
+                      const pStart = blkPeer.startTime;
+                      const pEnd = blkPeer.endTime;
+                      const lStart = blkLate.startTime;
+                      const lEnd = blkLate.endTime;
+                      blkConf.dayOfWeek = '__swap__';
+                      blkPeer.dayOfWeek = '__swap__';
+                      const okConfToPeer = canMoveBlockTo(db, blkConf, { day, startTime: pStart, endTime: pEnd, activeDaysCount: activeDays.length });
+                      const okPeerToConf = okConfToPeer && canMoveBlockTo(db, blkPeer, { day, startTime: cStart, endTime: cEnd, activeDaysCount: activeDays.length });
+                      if (okConfToPeer && okPeerToConf) {
+                        blkConf.dayOfWeek = day;
+                        blkConf.startTime = pStart;
+                        blkConf.endTime = pEnd;
+                        blkPeer.dayOfWeek = day;
+                        blkPeer.startTime = cStart;
+                        blkPeer.endTime = cEnd;
+                        if (canMoveBlockTo(db, blkLate, { day, startTime: gapStart, endTime: gapEnd, activeDaysCount: activeDays.length })) {
+                          blkLate.startTime = gapStart;
+                          blkLate.endTime = gapEnd;
+                          closed = true;
+                          break;
+                        }
+                      }
+                      blkConf.dayOfWeek = day;
+                      blkConf.startTime = cStart;
+                      blkConf.endTime = cEnd;
+                      blkPeer.dayOfWeek = day;
+                      blkPeer.startTime = pStart;
+                      blkPeer.endTime = pEnd;
+                      blkLate.startTime = lStart;
+                      blkLate.endTime = lEnd;
+                    }
+                    if (closed) break;
+                  }
+                }
+              }
+            }
+
             if (closed) {
               passChanged = true;
               anyChanged = true;
