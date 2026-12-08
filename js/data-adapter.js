@@ -242,7 +242,10 @@
       if (this.channel) {
         this.channel.postMessage({ type: 'STATE_UPDATED', reason, at: this.lastSyncAt });
       }
-      this._pushSupabaseSnapshotIfConfigured().catch(() => {});
+      if (this._pushTimer) clearTimeout(this._pushTimer);
+      this._pushTimer = setTimeout(() => {
+        this._pushSupabaseSnapshotIfConfigured().catch(() => {});
+      }, 320);
       this._emit('local', reason);
     }
 
@@ -303,6 +306,7 @@
           try {
             const payload = JSON.parse(msg.data);
             if (payload.event === 'postgres_changes' || payload.event === 'UPDATE') {
+              if (this._lastCloudPushAt && Date.now() - this._lastCloudPushAt < 2500) return;
               this._pullSupabaseSnapshotIfConfigured();
             }
           } catch (_) {}
@@ -322,6 +326,7 @@
 
     async _pushSupabaseSnapshotIfConfigured() {
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
+      this._lastCloudPushAt = Date.now();
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
       const res = await fetch(endpoint, {
         method: 'POST',

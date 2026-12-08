@@ -2412,11 +2412,11 @@ body {
   }
 }
 
-.main-content > .card,
-.main-content > .ios-settings-shell,
-.main-content > .ios-event-card,
-.main-content > .grid-3,
-.main-content > .grid-2 {
+.main-content.is-tab-entering > .card,
+.main-content.is-tab-entering > .ios-settings-shell,
+.main-content.is-tab-entering > .ios-event-card,
+.main-content.is-tab-entering > .grid-3,
+.main-content.is-tab-entering > .grid-2 {
   animation: viewFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 

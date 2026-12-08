@@ -365,8 +365,13 @@
     });
   }
 
+  let lastAnimatedTab = null;
   function render() {
     if (!session.role) return;
+
+    const tabChanged = session.activeTab !== lastAnimatedTab;
+    lastAnimatedTab = session.activeTab;
+    mainContent.classList.remove('is-tab-entering');
 
     document.getElementById('topbar-role-badge').textContent = roleLabel(session.role);
     document.getElementById('topbar-sync-badge').textContent =
@@ -411,6 +416,10 @@
         break;
       default:
         mainContent.innerHTML = '';
+    }
+    if (tabChanged) {
+      void mainContent.offsetWidth;
+      mainContent.classList.add('is-tab-entering');
     }
   }
 
