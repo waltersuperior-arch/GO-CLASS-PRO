@@ -310,6 +310,36 @@
       return b.remaining - a.remaining;
     });
 
+    // Intercalar secciones equitativamente dentro de cada nivel de prioridad (evita que la última sección herede solo las últimas horas)
+    const interleavedDemands = [];
+    const tierBuckets = new Map();
+    for (const d of demands) {
+      const tierKey = `${d.usesSpecial ? 1 : 0}|${d.preferDouble ? 1 : 0}|${d.highPriority ? 1 : 0}`;
+      if (!tierBuckets.has(tierKey)) tierBuckets.set(tierKey, []);
+      tierBuckets.get(tierKey).push(d);
+    }
+    for (const tierList of tierBuckets.values()) {
+      const bySec = new Map();
+      for (const d of tierList) {
+        const sk = `${d.grade}|||${d.section}`;
+        if (!bySec.has(sk)) bySec.set(sk, []);
+        bySec.get(sk).push(d);
+      }
+      const queues = Array.from(bySec.values());
+      let added = true;
+      while (added) {
+        added = false;
+        for (const q of queues) {
+          if (q.length > 0) {
+            interleavedDemands.push(q.shift());
+            added = true;
+          }
+        }
+      }
+    }
+    demands.length = 0;
+    demands.push(...interleavedDemands);
+
     // Calcular carga total semanal objetivo por docente (ya asignados + pendientes)
     const teacherTotalTargets = new Map();
     for (const tc of db.state.teachers) {
@@ -670,6 +700,61 @@
                   }
                 }
                 if (closed) break;
+              }
+            }
+
+            // Estrategia 4: Intercambiar un bloque posterior de este día con uno compatible de otro día para cerrar el hueco
+            if (!closed && activeDays.length > 1 && occ[lastOcc]) {
+              const blkLate = occ[lastOcc];
+              const lateSpan = db.getPeriodUnits(blkLate.startTime, blkLate.endTime);
+              if (gapIdx + lateSpan <= teachingSlots.length) {
+                let gapFreeForLate = true;
+                for (let u = 0; u < lateSpan; u++) {
+                  if (occ[gapIdx + u] !== null) { gapFreeForLate = false; break; }
+                }
+                const contigOk = lateSpan === 1 || (gapIdx + 1 < teachingSlots.length && teachingSlots[gapIdx].endMin === teachingSlots[gapIdx + 1].startMin);
+                if (gapFreeForLate && contigOk) {
+                  const gapStart = teachingSlots[gapIdx].startTime;
+                  const gapEnd = teachingSlots[gapIdx + lateSpan - 1].endTime;
+                  for (const otherDay of activeDays) {
+                    if (otherDay === day) continue;
+                    const otherOcc = buildDayOccupancy(db, p.grade, p.section, otherDay, teachingSlots);
+                    const seenOther = new Set();
+                    for (let k = 0; k < otherOcc.length; k++) {
+                      const blkOther = otherOcc[k];
+                      if (!blkOther || seenOther.has(blkOther.id)) continue;
+                      seenOther.add(blkOther.id);
+                      if (db.getPeriodUnits(blkOther.startTime, blkOther.endTime) !== lateSpan) continue;
+                      const oDay = blkOther.dayOfWeek;
+                      const oStart = blkOther.startTime;
+                      const oEnd = blkOther.endTime;
+                      const lDay = blkLate.dayOfWeek;
+                      const lStart = blkLate.startTime;
+                      const lEnd = blkLate.endTime;
+                      blkOther.dayOfWeek = '__swap__';
+                      blkLate.dayOfWeek = '__swap__';
+                      const okOtherToGap = canMoveBlockTo(db, blkOther, { day, startTime: gapStart, endTime: gapEnd, activeDaysCount: activeDays.length });
+                      const okLateToOther = okOtherToGap && canMoveBlockTo(db, blkLate, { day: oDay, startTime: oStart, endTime: oEnd, activeDaysCount: activeDays.length });
+                      if (okOtherToGap && okLateToOther) {
+                        blkOther.dayOfWeek = day;
+                        blkOther.startTime = gapStart;
+                        blkOther.endTime = gapEnd;
+                        blkLate.dayOfWeek = oDay;
+                        blkLate.startTime = oStart;
+                        blkLate.endTime = oEnd;
+                        closed = true;
+                        break;
+                      }
+                      blkOther.dayOfWeek = oDay;
+                      blkOther.startTime = oStart;
+                      blkOther.endTime = oEnd;
+                      blkLate.dayOfWeek = lDay;
+                      blkLate.startTime = lStart;
+                      blkLate.endTime = lEnd;
+                    }
+                    if (closed) break;
+                  }
+                }
               }
             }
 
