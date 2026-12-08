@@ -550,14 +550,20 @@ textarea {
   cursor: not-allowed;
 }
 
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 .btn-primary {
-  background: var(--brand-primary);
-  border-color: var(--brand-primary);
+  background: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+  border-color: transparent;
   color: #fff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--brand-primary-dark);
+  filter: brightness(1.06);
+  box-shadow: 0 8px 22px rgba(29, 78, 216, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .btn-success {
@@ -1755,10 +1761,10 @@ th {
 
 body {
   background:
-    radial-gradient(1200px 700px at 10% -10%, #d4e3f8 0%, transparent 60%),
-    radial-gradient(900px 650px at 95% 15%, #d6efe9 0%, transparent 55%),
-    radial-gradient(900px 700px at 50% 105%, #e4e8f7 0%, transparent 60%),
-    #e9eff7;
+    radial-gradient(1200px 720px at 8% -12%, #c7dcfa 0%, transparent 58%),
+    radial-gradient(920px 660px at 96% 12%, #c6ece2 0%, transparent 55%),
+    radial-gradient(960px 720px at 50% 105%, #ddd6fe 0%, transparent 58%),
+    #e8eff8;
   background-attachment: fixed;
 }
 
@@ -1989,8 +1995,9 @@ body {
 }
 
 .ios-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
 }
 
 .ios-row {
@@ -1998,12 +2005,24 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.65rem 0.15rem;
-  border-bottom: 1px solid var(--glass-hairline);
+  padding: 0.68rem 0.78rem;
+  border-radius: 15px;
+  background: var(--surface-muted);
+  border: 1px solid var(--glass-hairline);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-.ios-row:last-child {
-  border-bottom: none;
+.ios-row:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand-primary-soft);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+@media (min-width: 720px) {
+  .ios-list {
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 0.7rem;
+  }
 }
 
 .ios-squircle {
@@ -2114,7 +2133,7 @@ body {
 
 .ios-settings-shell {
   width: 100%;
-  max-width: 1080px;
+  max-width: 100%;
   margin: 0 auto;
 }
 
@@ -2189,6 +2208,203 @@ body {
   .tc-tab-btn {
     font-size: 0.74rem;
     padding: 0.48rem 0.2rem;
+  }
+}
+
+/* =====================================================================
+   LAVADO DE CARA APP-LIKE: ESPACIOS RESPONSIVOS, PROFUNDIDAD Y ANIMACIONES
+   ===================================================================== */
+.app-body {
+  max-width: 1440px;
+}
+
+@media (min-width: 900px) {
+  .sidebar-nav {
+    border-radius: 22px;
+    padding: 0.65rem;
+    position: sticky;
+    top: 4.75rem;
+    align-self: flex-start;
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    width: 228px;
+  }
+
+  .sidebar-nav .nav-item {
+    border-radius: 14px;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, box-shadow 0.18s ease, color 0.15s ease;
+  }
+
+  .sidebar-nav .nav-item:hover {
+    background: var(--surface-muted);
+    transform: translateX(3px);
+  }
+
+  .sidebar-nav .nav-item.active {
+    background: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(29, 78, 216, 0.26);
+  }
+
+  .sub-grade-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+  }
+}
+
+/* Login con tarjetas interactivas */
+.auth-card {
+  max-width: 500px;
+}
+
+.role-btn {
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+}
+
+.role-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(29, 78, 216, 0.12);
+}
+
+.role-btn:hover .role-icon {
+  transform: scale(1.08) rotate(-3deg);
+}
+
+.role-icon {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Micro-interacciones de filas de Configuración y botones */
+.ios-settings-icon {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ios-settings-row:hover .ios-settings-icon {
+  transform: scale(1.09);
+}
+
+.ios-settings-val {
+  transition: transform 0.16s ease;
+}
+
+.ios-settings-row:hover .ios-settings-val {
+  transform: translateX(2px);
+}
+
+.ios-pill-btn:hover {
+  background: var(--brand-primary);
+  color: #ffffff;
+}
+
+.nav-item:active,
+.ios-settings-row:active {
+  transform: scale(0.985);
+}
+
+/* KPIs compactos en 3 columnas incluso en móvil vertical */
+@media (max-width: 719px) {
+  .app-body {
+    padding: 0.65rem;
+    gap: 0.65rem;
+  }
+
+  .card {
+    padding: 0.9rem;
+    border-radius: 18px;
+  }
+
+  .topbar {
+    padding: 0.55rem 0.75rem;
+  }
+
+  .topbar-actions {
+    gap: 0.35rem;
+  }
+
+  .main-content > .grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.48rem;
+  }
+
+  .main-content > .grid-3 .card {
+    padding: 0.65rem 0.55rem;
+    border-radius: 14px;
+    text-align: center;
+  }
+
+  .main-content > .grid-3 .stat-label {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .main-content > .grid-3 .stat-value {
+    font-size: 1.25rem;
+  }
+}
+
+/* Animaciones suaves de entrada para vistas, modales y toasts */
+@keyframes viewFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.main-content > .card,
+.main-content > .ios-settings-shell,
+.main-content > .ios-event-card,
+.main-content > .grid-3,
+.main-content > .grid-2 {
+  animation: viewFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-card {
+  animation: modalPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast {
+  animation: toastSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-content > *,
+  .modal-card,
+  .toast,
+  .ios-event-card,
+  .pulse-attention,
+  .att-urgent-pulse {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

@@ -127,11 +127,28 @@
     }
   }
 
+  let lastSoundTapAt = 0;
+  document.addEventListener('click', (e) => {
+    const hit = e.target.closest('.nav-item, .btn:not(:disabled), .ios-settings-row, .ios-pill-btn, .role-btn, .tc-tab-btn, .ios-event-card, details > summary');
+    if (!hit) return;
+    if (hit.id === 'toggle-sound-btn') return;
+    const now = performance.now();
+    if (now - lastSoundTapAt < 65) return;
+    lastSoundTapAt = now;
+    GoClassSound.tap();
+  }, { passive: true });
+
   function toast(message) {
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = message;
     toastContainer.appendChild(el);
+    const low = String(message || '').toLowerCase();
+    if (low.includes('error') || low.includes('no se pudo') || low.includes('tope') || low.includes('ocupado') || low.includes('falta')) {
+      GoClassSound.warning();
+    } else if (low.includes('guardad') || low.includes('listo') || low.includes('subidos') || low.includes('descargados') || low.includes('cread') || low.includes('actualizad') || low.includes('aplicad')) {
+      GoClassSound.success();
+    }
     setTimeout(() => {
       el.remove();
     }, 3400);
