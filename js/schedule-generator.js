@@ -433,6 +433,116 @@
         }
 
         if (!best) {
+          const spanSize = wantDouble ? 2 : 1;
+          const tUtil = global.GoClassTime;
+          const emptySlots = [];
+          for (const d of activeDays) {
+            const occD = buildDayOccupancy(db, dem.grade, dem.section, d, teachingSlots);
+            for (let i = 0; i <= teachingSlots.length - spanSize; i++) {
+              let free = true;
+              for (let u = 0; u < spanSize; u++) {
+                if (occD[i + u] !== null) { free = false; break; }
+              }
+              if (!free) continue;
+              if (spanSize === 2 && teachingSlots[i].endMin !== teachingSlots[i + 1].startMin) continue;
+              emptySlots.push({ day: d, startTime: teachingSlots[i].startTime, endTime: teachingSlots[i + spanSize - 1].endTime, startMin: teachingSlots[i].startMin, endMin: teachingSlots[i + spanSize - 1].endMin });
+            }
+          }
+
+          // Intento A: mover un bloque existente de la misma sección a un hueco vacío para abrir espacio a esta materia
+          const secOwnBlocks = db.state.schedules.filter(
+            (sc) => !sc.isFree && sc.grade === dem.grade && sc.section === dem.section && db.getPeriodUnits(sc.startTime, sc.endTime) === spanSize
+          );
+          for (const blk of secOwnBlocks) {
+            const origDay = blk.dayOfWeek || 'lunes';
+            const origStart = blk.startTime;
+            const origEnd = blk.endTime;
+            blk.dayOfWeek = '__swap__';
+            const demFitsHere = slotSpanAvailable(db, {
+              grade: dem.grade,
+              section: dem.section,
+              teacherId: dem.teacherId,
+              subject: dem.subject,
+              day: origDay,
+              startTime: origStart,
+              endTime: origEnd,
+              allowDouble: Boolean(dem.preferDouble),
+              forbidRepeatSameDay: activeDays.length > 1
+            });
+            if (demFitsHere) {
+              for (const es of emptySlots) {
+                if (canMoveBlockTo(db, blk, { day: es.day, startTime: es.startTime, endTime: es.endTime, activeDaysCount: activeDays.length })) {
+                  blk.dayOfWeek = es.day;
+                  blk.startTime = es.startTime;
+                  blk.endTime = es.endTime;
+                  best = { day: origDay, startTime: origStart, endTime: origEnd, units: spanSize };
+                  break;
+                }
+              }
+            }
+            if (best) break;
+            blk.dayOfWeek = origDay;
+            blk.startTime = origStart;
+            blk.endTime = origEnd;
+          }
+
+          // Intento B: si el docente choca en un hueco vacío, intercambiar 2 clases en esa otra sección para liberarlo
+          if (!best) {
+            for (const es of emptySlots) {
+              const blocker = db.state.schedules.find((sc) => {
+                if (sc.isFree || sc.teacherId !== dem.teacherId || (sc.dayOfWeek || 'lunes') !== es.day) return false;
+                const s = tUtil.parseHHMM(sc.startTime) ?? 0;
+                const e = tUtil.parseHHMM(sc.endTime) ?? 0;
+                return es.startMin < e && es.endMin > s;
+              });
+              if (!blocker || db.getPeriodUnits(blocker.startTime, blocker.endTime) !== spanSize) continue;
+              const peers = db.state.schedules.filter(
+                (sc) => !sc.isFree && sc.id !== blocker.id && sc.grade === blocker.grade && sc.section === blocker.section && (sc.dayOfWeek || 'lunes') === es.day && db.getPeriodUnits(sc.startTime, sc.endTime) === spanSize
+              );
+              for (const peer of peers) {
+                const bStart = blocker.startTime;
+                const bEnd = blocker.endTime;
+                const pStart = peer.startTime;
+                const pEnd = peer.endTime;
+                blocker.dayOfWeek = '__swap__';
+                peer.dayOfWeek = '__swap__';
+                const ok1 = canMoveBlockTo(db, blocker, { day: es.day, startTime: pStart, endTime: pEnd, activeDaysCount: activeDays.length });
+                const ok2 = ok1 && canMoveBlockTo(db, peer, { day: es.day, startTime: bStart, endTime: bEnd, activeDaysCount: activeDays.length });
+                if (ok1 && ok2) {
+                  blocker.dayOfWeek = es.day;
+                  blocker.startTime = pStart;
+                  blocker.endTime = pEnd;
+                  peer.dayOfWeek = es.day;
+                  peer.startTime = bStart;
+                  peer.endTime = bEnd;
+                  if (slotSpanAvailable(db, {
+                    grade: dem.grade,
+                    section: dem.section,
+                    teacherId: dem.teacherId,
+                    subject: dem.subject,
+                    day: es.day,
+                    startTime: es.startTime,
+                    endTime: es.endTime,
+                    allowDouble: Boolean(dem.preferDouble),
+                    forbidRepeatSameDay: activeDays.length > 1
+                  })) {
+                    best = { day: es.day, startTime: es.startTime, endTime: es.endTime, units: spanSize };
+                    break;
+                  }
+                }
+                blocker.dayOfWeek = es.day;
+                blocker.startTime = bStart;
+                blocker.endTime = bEnd;
+                peer.dayOfWeek = es.day;
+                peer.startTime = pStart;
+                peer.endTime = pEnd;
+              }
+              if (best) break;
+            }
+          }
+        }
+
+        if (!best) {
           unplaced.push(
             wantDouble
               ? `${dem.grade} ${dem.section} · ${dem.subject} (no hubo espacio contiguo para período doble; faltaron ${rem})`
