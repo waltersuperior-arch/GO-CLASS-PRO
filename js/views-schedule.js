@@ -34,6 +34,8 @@
   let gridScrollLeft = 0;
   let subjectGradeFilter = '__ALL__';
   let lastGenReport = null;
+  let doublePickerOpen = false;
+  let autoPreferDouble = true;
   const openEditorPanels = new Set();
 
   let boardMode = 'general'; // 'general' | 'section' | 'teacher'
@@ -1104,7 +1106,7 @@
             <div style="display:flex;flex-direction:column;gap:0.65rem;margin-bottom:0.85rem;padding:0.75rem;border-radius:12px;background:var(--surface-muted);border:1px solid var(--border);">
               <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">
                 <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.86rem;font-weight:700;">
-                  <input type="checkbox" id="auto-prefer-double" checked /> ⚡ Períodos dobles (${(Number(settings.defaultPeriodMinutes) || 30) * 2} min)
+                  <input type="checkbox" id="auto-prefer-double" ${autoPreferDouble ? 'checked' : ''} /> ⚡ Períodos dobles (${(Number(settings.defaultPeriodMinutes) || 30) * 2} min)
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.8rem;color:var(--text-muted);">
                   <span>Última clase hasta:</span>
@@ -1114,7 +1116,7 @@
                 <button type="button" id="run-auto-fill" class="btn btn-primary btn-sm">✨ Generar / Completar Horario</button>
                 <button type="button" id="run-auto-reset" class="btn btn-sm btn-warning">🔄 Regenerar desde cero</button>
               </div>
-              <details style="border-top:1px solid var(--border);padding-top:0.55rem;">
+              <details id="double-picker-details" style="border-top:1px solid var(--border);padding-top:0.55rem;" ${doublePickerOpen ? 'open' : ''}>
                 <summary style="cursor:pointer;font-size:0.8rem;font-weight:750;color:var(--text-muted);list-style:none;display:flex;justify-content:space-between;align-items:center;">
                   <span>⚡ Elegir materias con período doble (${subjects.filter((s) => s.allowDouble !== false).length}/${subjects.length})</span>
                   <span>Abrir ▾</span>
@@ -2018,8 +2020,21 @@
         ctx.toast(err.message);
       }
     };
+    const apd = container.querySelector('#auto-prefer-double');
+    if (apd) {
+      apd.addEventListener('change', () => {
+        autoPreferDouble = apd.checked;
+      });
+    }
+    const dpd = container.querySelector('#double-picker-details');
+    if (dpd) {
+      dpd.addEventListener('toggle', () => {
+        doublePickerOpen = dpd.open;
+      });
+    }
     container.querySelectorAll('[data-sub-allow-double]').forEach((cb) => {
       cb.addEventListener('change', () => {
+        doublePickerOpen = true;
         db.setSubjectAllowDouble(cb.dataset.subAllowDouble, cb.checked);
         ctx.render();
       });
@@ -2027,6 +2042,7 @@
     const doubleAllOn = container.querySelector('#double-all-on');
     if (doubleAllOn) {
       doubleAllOn.addEventListener('click', () => {
+        doublePickerOpen = true;
         subjects.forEach((s) => db.setSubjectAllowDouble(s.id, true));
         ctx.render();
       });
@@ -2034,6 +2050,7 @@
     const doubleAllOff = container.querySelector('#double-all-off');
     if (doubleAllOff) {
       doubleAllOff.addEventListener('click', () => {
+        doublePickerOpen = true;
         subjects.forEach((s) => db.setSubjectAllowDouble(s.id, false));
         ctx.render();
       });
