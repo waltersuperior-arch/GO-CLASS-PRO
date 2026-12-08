@@ -447,17 +447,34 @@
     }
 
     const flatCols = [];
+    const dayReducedSummary = new Map();
     days.forEach((d, di) => {
+      const isRed = global.GoClassTime.isReducedActiveForDay(db.state.settings, d.key);
+      let maxEffEnd = '';
+      let maxEffEndMin = 0;
       gradeGroups.forEach((grp, gi) => {
         grp.sections.forEach((p, si) => {
           const items = db.state.schedules.filter(
             (sc) => sc.grade === p.grade && sc.section === p.section && (sc.dayOfWeek || 'lunes') === d.key
           );
+          const effMap = new Map();
+          if (isRed) {
+            const effList = global.GoClassTime.resolveEffectiveSchedule(items, db.state.settings, d.key);
+            effList.forEach((ef) => {
+              effMap.set(ef.id, ef);
+              if (ef.effectiveEndMin > maxEffEndMin) {
+                maxEffEndMin = ef.effectiveEndMin;
+                maxEffEnd = ef.effectiveEnd;
+              }
+            });
+          }
           items.forEach((sc) => {
             if (!sc.isFree && sc.teacherId) usedTeacherIds.add(sc.teacherId);
           });
           flatCols.push({
             day: d,
+            isReduced: isRed,
+            effMap,
             grade: grp.grade,
             section: p.section,
             isDayStart: gi === 0 && si === 0 && di > 0,
@@ -466,6 +483,9 @@
           });
         });
       });
+      if (isRed && maxEffEnd) {
+        dayReducedSummary.set(d.key, `${db.state.settings.schoolStartTime}–${maxEffEnd}`);
+      }
     });
 
     const totalCols = flatCols.length;
@@ -478,7 +498,8 @@
     html += `<tr><th rowspan="3" class="wm-time">Hora</th>`;
     days.forEach((d, di) => {
       const isRed = global.GoClassTime.isReducedActiveForDay(db.state.settings, d.key);
-      html += `<th colspan="${sections.length}" class="wm-day ${di > 0 ? 'wm-day-sep' : ''}">${esc(d.label.toUpperCase())}${isRed ? ` · ${db.state.settings.reducedPeriodMinutes}m` : ''}</th>`;
+      const redRange = dayReducedSummary.get(d.key);
+      html += `<th colspan="${sections.length}" class="wm-day ${di > 0 ? 'wm-day-sep' : ''}">${esc(d.label.toUpperCase())}${isRed ? ` · ${db.state.settings.reducedPeriodMinutes}m${redRange ? ` (${esc(redRange)})` : ''}` : ''}</th>`;
     });
     html += '</tr>';
 
@@ -523,8 +544,10 @@
         const cHex = teacherColorMap.get(sc.teacherId) || db.getSubjectColor(sc.subject);
         const tFull = teacherName(db, sc.teacherId);
         const subShort = shortSubjectLabel(sc.subject);
-        html += `<td rowspan="${cell.span}" class="wm-cell ${sepCls}" style="background:${hexToRgba(cHex, 0.24)};box-shadow:inset 0 3px 0 ${cHex};" title="${esc(sc.subject)}${tFull ? ` · ${esc(tFull)}` : ''}">
-          <span class="wm-vert wm-sub" style="color:${cHex};">${esc(subShort)}</span>
+        const eff = col.isReduced ? col.effMap.get(sc.id) : null;
+        const timeTag = eff ? `${eff.effectiveStart}–${eff.effectiveEnd}` : '';
+        html += `<td rowspan="${cell.span}" class="wm-cell ${sepCls}" style="background:${hexToRgba(cHex, 0.24)};box-shadow:inset 0 3px 0 ${cHex};" title="${esc(sc.subject)}${timeTag ? ` (${esc(timeTag)})` : ''}${tFull ? ` · ${esc(tFull)}` : ''}">
+          <span class="wm-vert wm-sub" style="color:${cHex};">${esc(subShort)}${timeTag ? ` · ${esc(timeTag)}` : ''}</span>
         </td>`;
       });
       html += '</tr>';
