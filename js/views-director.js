@@ -68,17 +68,26 @@
         </section>
       ` : ''}
 
-      <div class="grid-3">
-        <div class="card">
-          <div class="stat-label">Estudiantes</div>
+      <div class="grid-3 kpi-strip">
+        <div class="card kpi-card" style="--kpi-accent:#3b82f6;">
+          <div class="kpi-top">
+            <span class="stat-label">Estudiantes</span>
+            <span class="kpi-dot" style="background:rgba(59,130,246,0.14);color:#2563eb;">👥</span>
+          </div>
           <div class="stat-value">${state.students.length}</div>
         </div>
-        <div class="card">
-          <div class="stat-label">Docentes · Horarios ${hasRooms ? `· ${esc(db.getUnitLabel())}` : ''}</div>
-          <div class="stat-value">${state.teachers.length} <span style="font-size:0.95rem;font-weight:600;color:var(--text-muted);">/ ${state.schedules.length}</span></div>
+        <div class="card kpi-card" style="--kpi-accent:#8b5cf6;">
+          <div class="kpi-top">
+            <span class="stat-label">Docentes · Horarios</span>
+            <span class="kpi-dot" style="background:rgba(139,92,246,0.14);color:#7c3aed;">📅</span>
+          </div>
+          <div class="stat-value">${state.teachers.length} <span style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">/ ${state.schedules.length}</span></div>
         </div>
-        <div class="card">
-          <div class="stat-label">Alertas Plan de Mejora</div>
+        <div class="card kpi-card" style="--kpi-accent:${improvementAlerts.length ? '#dc2626' : '#16a34a'};">
+          <div class="kpi-top">
+            <span class="stat-label">Plan de Mejora</span>
+            <span class="kpi-dot" style="background:${improvementAlerts.length ? 'rgba(220,38,38,0.14)' : 'rgba(22,163,74,0.14)'};color:${improvementAlerts.length ? '#dc2626' : '#16a34a'};">${improvementAlerts.length ? '⚠️' : '✓'}</span>
+          </div>
           <div class="stat-value" style="color:${improvementAlerts.length ? 'var(--danger)' : 'var(--success)'};">${improvementAlerts.length}</div>
         </div>
       </div>
