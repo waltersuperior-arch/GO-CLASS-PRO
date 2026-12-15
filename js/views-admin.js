@@ -40,16 +40,11 @@
     const rows = state[activeAuditTable] || [];
 
     container.innerHTML = `
-      <details class="micro-guide" open>
-        <summary>💡 Guía Rápida · Consola Admin Master <span>▾</span></summary>
-        <p>Personaliza la marca blanca del colegio (logo, nombre y colores), cambia o crea el identificador <code>tenant_id</code> para aislar instituciones y audita directamente cualquier tabla del sistema.</p>
-      </details>
-
       <div class="grid-2">
         <section class="card">
           <div class="card-header">
-            <h3 class="card-title">🎨 Personalización Marca Blanca</h3>
-            <span class="badge badge-primary">White-Label</span>
+            <h3 class="card-title">🎨 Identidad Visual</h3>
+            <span class="badge badge-primary">Institución</span>
           </div>
           <form id="admin-branding-form">
             <div class="field">
@@ -151,40 +146,41 @@
 
         <section class="card">
           <div class="card-header">
-            <h3 class="card-title">🏢 Multi-Tenant & Conexión Cloud</h3>
-            <span class="badge badge-neutral">tenant: ${esc(state.tenantId)}</span>
+            <h3 class="card-title">🏢 Instituciones y Nube</h3>
+            <span class="badge badge-neutral">${esc(state.tenantId)}</span>
           </div>
 
           <div class="field">
-            <label for="tenant-select">Cambiar institución activa (tenant_id)</label>
-            <div style="display:flex;gap:0.5rem;">
-              <select id="tenant-select" class="select">
+            <label for="tenant-select">Institución activa</label>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <select id="tenant-select" class="select" style="flex:1;min-width:160px;">
                 ${meta.tenants.map((t) => `<option value="${esc(t)}" ${t === state.tenantId ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
               <button type="button" id="switch-tenant-btn" class="btn">Cambiar</button>
+              <button type="button" id="copy-tenant-link-btn" class="btn" title="Copiar enlace directo para esta institución">🔗 Copiar enlace</button>
             </div>
           </div>
 
           <div class="field">
-            <label for="new-tenant-input">Crear nuevo tenant_id aislado</label>
+            <label for="new-tenant-input">Crear nueva institución</label>
             <div style="display:flex;gap:0.5rem;">
               <input id="new-tenant-input" class="input" placeholder="ej. instituto-norte" />
-              <button type="button" id="create-tenant-btn" class="btn btn-primary">Crear (En Cero)</button>
+              <button type="button" id="create-tenant-btn" class="btn btn-primary">Crear</button>
             </div>
           </div>
 
           <form id="cloud-config-form" style="border-top:1px solid var(--border);padding-top:0.8rem;margin-top:0.8rem;">
             <div class="field">
-              <label for="cfg-supabase-url">Supabase URL (opcional para nube $0/mes)</label>
+              <label for="cfg-supabase-url">Dirección de Supabase</label>
               <input id="cfg-supabase-url" class="input" value="${esc(meta.supabaseUrl)}" placeholder="https://xxxx.supabase.co" />
             </div>
             <div class="field">
-              <label for="cfg-supabase-key">Supabase Anon Key</label>
+              <label for="cfg-supabase-key">Clave pública de Supabase</label>
               <input id="cfg-supabase-key" type="password" class="input" value="${esc(meta.supabaseAnonKey)}" placeholder="eyJ..." />
             </div>
             <div class="grid-2">
               <div class="field">
-                <label for="cfg-gemini-key">Google Gemini API Key</label>
+                <label for="cfg-gemini-key">Clave de Google Gemini</label>
                 <input id="cfg-gemini-key" type="password" class="input" value="${esc(meta.geminiApiKey)}" placeholder="AIza..." />
               </div>
               <div class="field">
@@ -196,10 +192,10 @@
               </div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-              <button type="submit" class="btn btn-primary">Guardar Conexión Cloud</button>
+              <button type="submit" class="btn btn-primary">Guardar Conexión</button>
               <button type="button" id="cloud-push-now-btn" class="btn">Subir a la nube</button>
               <button type="button" id="cloud-pull-now-btn" class="btn">Traer de la nube</button>
-              <button type="button" id="reset-zero-btn" class="btn btn-danger">Reiniciar Tenant a 0</button>
+              <button type="button" id="reset-zero-btn" class="btn btn-danger">Vaciar datos actuales</button>
             </div>
           </form>
         </section>
@@ -207,17 +203,17 @@
 
       <section class="card">
         <div class="card-header">
-          <h3 class="card-title">🔍 Auditoría Directa de Tablas</h3>
+          <h3 class="card-title">📋 Registros del sistema</h3>
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
             ${tables.map((t) => `<button type="button" class="btn btn-sm ${t.key === activeAuditTable ? 'btn-primary' : ''}" data-audit-tab="${t.key}">${esc(t.label)}</button>`).join('')}
-            <button type="button" id="audit-edit-json-btn" class="btn btn-sm">Editar JSON tabla</button>
+            <button type="button" id="audit-edit-json-btn" class="btn btn-sm">Editar JSON</button>
           </div>
         </div>
 
         ${rows.length === 0 ? `
           <div class="empty-state">
-            <strong>Tabla "${esc(activeAuditTable)}" en estado limpio (0 registros)</strong>
-            <p style="margin:0.35rem 0 0;font-size:0.85rem;">No hay registros inventados. Los datos aparecerán aquí cuando Dirección o Docentes los registren.</p>
+            <strong>Sin registros en esta sección</strong>
+            <p style="margin:0.35rem 0 0;font-size:0.85rem;">Los datos aparecerán aquí cuando Dirección o Docentes los agreguen.</p>
           </div>
         ` : `
           <div class="table-wrap">
@@ -303,8 +299,21 @@
       db.switchTenant(id);
       ctx.applyBranding();
       ctx.render();
-      ctx.toast(`Tenant activo: ${id}`);
+      ctx.toast(`Institución activa: ${id}`);
     });
+
+    const copyLinkBtn = container.querySelector('#copy-tenant-link-btn');
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener('click', async () => {
+        const directUrl = `${window.location.origin}${window.location.pathname}?colegio=${encodeURIComponent(db.state.tenantId)}`;
+        try {
+          await navigator.clipboard.writeText(directUrl);
+          ctx.toast('Enlace copiado al portapapeles.');
+        } catch (_) {
+          window.prompt('Copia este enlace directo:', directUrl);
+        }
+      });
+    }
 
     container.querySelector('#create-tenant-btn').addEventListener('click', () => {
       try {
@@ -312,7 +321,7 @@
         db.switchTenant(id);
         ctx.applyBranding();
         ctx.render();
-        ctx.toast(`Nuevo tenant "${db.state.tenantId}" creado en estado 0.`);
+        ctx.toast(`Institución "${db.state.tenantId}" creada.`);
       } catch (err) {
         ctx.toast(err.message);
       }

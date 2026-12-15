@@ -28,14 +28,10 @@
 
     if (!student) {
       container.innerHTML = `
-        <details class="micro-guide" open>
-          <summary>💡 Guía Rápida · Portal Estudiante <span>▾</span></summary>
-          <p>Aquí consultas tu carné QR digital, tu racha de asistencia, tu horario personal y la bitácora de tareas con actualización optimizada cada 5 minutos.</p>
-        </details>
         <div class="card">
           <div class="empty-state">
-            <h3 style="margin-top:0;">Sin perfil estudiantil todavía (Estado en Cero)</h3>
-            <p>Dirección debe cargar la lista de estudiantes para generar tu carné QR digital y habilitar tu portal.</p>
+            <h3 style="margin-top:0;">Aún no hay estudiantes registrados</h3>
+            <p>Cuando Dirección registre a los estudiantes, aquí verás tu carné QR, tu horario y tus tareas.</p>
           </div>
         </div>
       `;
@@ -77,21 +73,33 @@
     const todayIso = t.getCurrentDate().toISOString().slice(0, 10);
 
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
+    const todayKey = t.getCurrentDayKey();
+    const nowMin = t.getMinutesOfDay();
+    const hasGemini = Boolean((db.meta.geminiApiKey || '').trim());
     let studentTabHtml = '';
 
     if (studentTab === 'horario') {
       studentTabHtml = `
-        <div class="grid-3" style="margin-bottom:0.85rem;">
-          <div class="card" style="padding:0.75rem 0.9rem;">
-            <div class="stat-label">Racha · ${levelLabel}</div>
-            <div class="stat-value">🔥 ${metrics.streak}d</div>
+        <div class="grid-3 kpi-strip">
+          <div class="card kpi-card" style="--kpi-accent:#f97316;">
+            <div class="kpi-top">
+              <span class="stat-label">${levelLabel}</span>
+              <span class="kpi-dot" style="background:rgba(249,115,22,0.14);color:#ea580c;">🔥</span>
+            </div>
+            <div class="stat-value">${metrics.streak}d</div>
           </div>
-          <div class="card" style="padding:0.75rem 0.9rem;">
-            <div class="stat-label">Participación</div>
-            <div class="stat-value">⭐ ${db.getStudentPoints(student.id)}</div>
+          <div class="card kpi-card" style="--kpi-accent:#eab308;">
+            <div class="kpi-top">
+              <span class="stat-label">Participación</span>
+              <span class="kpi-dot" style="background:rgba(234,179,8,0.16);color:#ca8a04;">⭐</span>
+            </div>
+            <div class="stat-value">${db.getStudentPoints(student.id)}</div>
           </div>
-          <div class="card" style="padding:0.75rem 0.9rem;">
-            <div class="stat-label">Asistencia</div>
+          <div class="card kpi-card" style="--kpi-accent:${metrics.attendanceAvg >= 80 ? '#16a34a' : '#dc2626'};">
+            <div class="kpi-top">
+              <span class="stat-label">Asistencia</span>
+              <span class="kpi-dot" style="background:${metrics.attendanceAvg >= 80 ? 'rgba(22,163,74,0.14)' : 'rgba(220,38,38,0.14)'};color:${metrics.attendanceAvg >= 80 ? '#16a34a' : '#dc2626'};">✓</span>
+            </div>
             <div class="stat-value">${metrics.attendanceAvg}%</div>
           </div>
         </div>
@@ -130,8 +138,15 @@
                   if (sc.isFree) {
                     return `<div class="schedule-block is-free"><div class="schedule-block-time"><span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span></div><div class="schedule-block-title">Libre</div></div>`;
                   }
-                  return `<div class="schedule-block" style="--block-color:${subColor};">
-                    <div class="schedule-block-time"><span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span>${sc.isDoublePeriod ? '<span class="badge badge-warning" style="padding:0.1rem 0.4rem;font-size:0.66rem;">Doble</span>' : ''}</div>
+                  const isLiveNow = selectedScheduleDay === todayKey && nowMin >= sc.effectiveStartMin && nowMin < sc.effectiveEndMin;
+                  return `<div class="schedule-block" style="--block-color:${subColor};${isLiveNow ? 'box-shadow:0 0 0 2px ' + subColor + ';' : ''}">
+                    <div class="schedule-block-time">
+                      <span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span>
+                      <span style="display:inline-flex;gap:0.25rem;align-items:center;">
+                        ${isLiveNow ? '<span class="badge badge-success" style="padding:0.1rem 0.45rem;font-size:0.66rem;">En curso</span>' : ''}
+                        ${sc.isDoublePeriod ? '<span class="badge badge-warning" style="padding:0.1rem 0.4rem;font-size:0.66rem;">Doble</span>' : ''}
+                      </span>
+                    </div>
                     <div class="schedule-block-title" style="color:${subColor};">${esc(sc.subject)}</div>
                     <div class="schedule-block-teacher">${esc(tc ? tc.fullName : 'Docente')}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
                   </div>`;
@@ -205,19 +220,28 @@
 
           <section class="card">
             <div class="card-header">
-              <h3 class="card-title">🤖 Tutor IA (Gemini)</h3>
-              <span class="badge badge-primary">Privacidad ON</span>
+              <h3 class="card-title">🤖 Tutor IA</h3>
+              <span class="badge ${hasGemini ? 'badge-primary' : 'badge-neutral'}">${hasGemini ? 'Disponible' : 'Inactivo'}</span>
             </div>
-            <form id="student-tutor-form" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-              <input id="student-tutor-topic" class="input" style="flex:1;min-width:190px;" placeholder="Pregunta sobre un tema escolar..." required />
-              <button type="submit" id="student-tutor-btn" class="btn btn-primary">Consultar</button>
-            </form>
-            ${lastTutorReply ? `
-              <div class="alert-banner alert-info" style="margin-top:0.85rem;white-space:pre-line;flex-direction:column;">
-                <strong>${esc(lastTutorReply.source)}</strong>
-                <span>${esc(lastTutorReply.reply)}</span>
+            ${hasGemini ? `
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+                <button type="button" class="btn btn-sm" data-tutor-preset="Explícame de forma sencilla: ">Resumen rápido</button>
+                <button type="button" class="btn btn-sm" data-tutor-preset="Dame un ejemplo práctico de: ">Ejemplo práctico</button>
+                <button type="button" class="btn btn-sm" data-tutor-preset="Hazme 3 preguntas de repaso sobre: ">Repaso</button>
               </div>
-            ` : ''}
+              <form id="student-tutor-form" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <input id="student-tutor-topic" class="input" style="flex:1;min-width:190px;" placeholder="Escribe un tema o pregunta escolar..." required />
+                <button type="submit" id="student-tutor-btn" class="btn btn-primary">Consultar</button>
+              </form>
+              ${lastTutorReply ? `
+                <div class="alert-banner alert-info" style="margin-top:0.85rem;white-space:pre-line;flex-direction:column;">
+                  <strong>${esc(lastTutorReply.source)}</strong>
+                  <span>${esc(lastTutorReply.reply)}</span>
+                </div>
+              ` : ''}
+            ` : `
+              <div class="empty-state" style="padding:1.1rem;">El tutor estará disponible cuando el centro educativo active la asistencia con IA.</div>
+            `}
           </section>
         </div>
       `;
@@ -270,6 +294,15 @@
       await db.manualRefreshStudentSync();
       ctx.toast('Datos actualizados.');
       ctx.render();
+    });
+
+    container.querySelectorAll('[data-tutor-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = container.querySelector('#student-tutor-topic');
+        if (!inp) return;
+        inp.value = btn.dataset.tutorPreset;
+        inp.focus();
+      });
     });
 
     const tutorForm = container.querySelector('#student-tutor-form');

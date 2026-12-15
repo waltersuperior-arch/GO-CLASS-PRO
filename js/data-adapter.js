@@ -187,9 +187,25 @@
     return ({ 1: 'I', 2: 'II', 3: 'III', 4: 'IV' }[Number(unit)] || 'I');
   }
 
+  function sanitizeTenantSlug(raw) {
+    return String(raw || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
   class GoClassDataAdapter {
     constructor() {
       this.meta = loadMeta();
+      try {
+        const urlParams = new URLSearchParams(window.location.search || '');
+        const urlTenant = sanitizeTenantSlug(urlParams.get('colegio') || urlParams.get('institucion') || '');
+        if (urlTenant) {
+          if (!this.meta.tenants.includes(urlTenant)) this.meta.tenants.push(urlTenant);
+          this.meta.activeTenantId = urlTenant;
+          saveMeta(this.meta);
+        }
+      } catch (_) {}
       this.state = loadTenantState(this.meta.activeTenantId);
       this.listeners = new Set();
       this.channel = null;
@@ -409,11 +425,8 @@
     }
 
     switchTenant(newTenantId) {
-      const clean = String(newTenantId || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9-_]/g, '-')
-        .replace(/^-+|-+$/g, '');
-      if (!clean) throw new Error('El tenant_id no es válido.');
+      const clean = sanitizeTenantSlug(newTenantId);
+      if (!clean) throw new Error('El identificador no es válido.');
 
       if (!this.meta.tenants.includes(clean)) {
         this.meta.tenants.push(clean);
