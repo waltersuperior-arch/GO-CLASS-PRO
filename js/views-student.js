@@ -76,6 +76,43 @@
     const todayKey = t.getCurrentDayKey();
     const nowMin = t.getMinutesOfDay();
     const hasGemini = Boolean((db.meta.geminiApiKey || '').trim());
+    const studentNotices = db.getActiveNoticesFor('student', student.grade);
+    const unreadStudentNotices = studentNotices.filter((n) => !Array.isArray(n.ackBy) || !n.ackBy.includes(student.id)).length;
+    const noticeMeta = {
+      general: { icon: '📢', label: 'General' },
+      urgente: { icon: '🚨', label: 'Urgente' },
+      evento: { icon: '🎉', label: 'Evento' },
+      horario: { icon: '⏰', label: 'Horario' }
+    };
+    const noticesHtml = studentNotices.length > 0 ? `
+      <div class="notice-board-wrap">
+        <div class="notice-board-head">
+          <span style="font-size:0.86rem;font-weight:800;display:inline-flex;align-items:center;gap:0.35rem;">📢 Avisos ${unreadStudentNotices > 0 ? `<span class="badge badge-primary">${unreadStudentNotices} nuevo${unreadStudentNotices === 1 ? '' : 's'}</span>` : '<span class="badge badge-success">Al día</span>'}</span>
+        </div>
+        <div class="notice-strip">
+          ${studentNotices.map((n) => {
+            const nm = noticeMeta[n.category] || noticeMeta.general;
+            const acked = Array.isArray(n.ackBy) && n.ackBy.includes(student.id);
+            return `
+              <article class="notice-card is-${esc(n.category || 'general')} ${acked ? 'is-acked' : ''}">
+                <div>
+                  <div class="notice-top">
+                    <span class="notice-pill">${nm.icon} ${nm.label}</span>
+                    ${n.pinned ? '<span style="font-size:0.75rem;" title="Fijado">📌</span>' : ''}
+                  </div>
+                  <h4 class="notice-title" style="margin-top:0.4rem;">${esc(n.title)}</h4>
+                  ${n.message ? `<p class="notice-body" style="margin-top:0.22rem;">${esc(n.message)}</p>` : ''}
+                </div>
+                <div class="notice-footer">
+                  <span>${esc(n.createdBy || 'Dirección')}</span>
+                  <button type="button" class="notice-ack-btn ${acked ? 'is-done' : ''}" data-st-ack-notice="${esc(n.id)}" ${acked ? 'disabled' : ''}>${acked ? '✓ Visto' : '✓ Enterado'}</button>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
     let studentTabHtml = '';
 
     if (studentTab === 'horario') {
@@ -261,8 +298,20 @@
         <button type="button" class="tc-tab-btn ${studentTab === 'carne' ? 'is-active' : ''}" data-st-tab="carne">${ico('sparkles', 15)} Carné y Tutor</button>
       </div>
 
+      ${noticesHtml}
+
       ${studentTabHtml}
     `;
+
+    container.querySelectorAll('[data-st-ack-notice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (db.acknowledgeNotice(btn.dataset.stAckNotice, student.id)) {
+          if (ctx.sound) ctx.sound.success();
+          ctx.toast('Confirmación enviada.');
+          ctx.render();
+        }
+      });
+    });
 
     container.querySelectorAll('[data-st-tab]').forEach((b) => {
       b.addEventListener('click', () => {

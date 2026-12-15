@@ -54,6 +54,20 @@
     const needsInitialAcademicSetup =
       (state.subjects || []).length === 0 || state.teachers.length === 0 || state.schedules.length === 0;
     const hasRooms = (state.rooms || []).length > 0;
+    const activeNotices = db.getActiveNoticesFor('director');
+    const knownDirGrades = getKnownGradeSections(state).grades;
+    const noticeMeta = {
+      general: { icon: '📢', label: 'General' },
+      urgente: { icon: '🚨', label: 'Urgente' },
+      evento: { icon: '🎉', label: 'Evento' },
+      horario: { icon: '⏰', label: 'Horario' }
+    };
+    const audienceLabel = (aud) => {
+      if (!aud || aud === 'all') return 'Todo el centro';
+      if (aud === 'teachers') return 'Solo docentes';
+      if (aud === 'students') return 'Estudiantes';
+      return aud;
+    };
 
     container.innerHTML = `
       ${needsInitialAcademicSetup ? `
@@ -271,6 +285,45 @@
         </div>
       </details>
 
+      <section class="card" style="margin-bottom:0.9rem;">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+            <h3 class="card-title">📢 Tablón de Avisos</h3>
+            <span class="badge ${activeNotices.length ? 'badge-primary' : 'badge-neutral'}">${activeNotices.length} activos</span>
+          </div>
+          <button type="button" id="dir-new-notice-btn" class="btn btn-sm btn-primary">+ Nuevo aviso</button>
+        </div>
+        ${activeNotices.length === 0 ? `
+          <div class="empty-state" style="padding:1rem;">Publica avisos importantes para docentes o estudiantes y mira quiénes ya los leyeron.</div>
+        ` : `
+          <div class="notice-strip">
+            ${activeNotices.map((n) => {
+              const nm = noticeMeta[n.category] || noticeMeta.general;
+              const ackCount = Array.isArray(n.ackBy) ? n.ackBy.length : 0;
+              return `
+                <article class="notice-card is-${esc(n.category || 'general')}">
+                  <div>
+                    <div class="notice-top">
+                      <span class="notice-pill">${nm.icon} ${nm.label}</span>
+                      <div style="display:flex;gap:0.25rem;align-items:center;">
+                        <button type="button" class="btn btn-sm" style="min-height:26px;padding:0.15rem 0.42rem;font-size:0.72rem;" data-pin-notice="${esc(n.id)}" title="${n.pinned ? 'Quitar fijado' : 'Fijar arriba'}">${n.pinned ? '📌' : '📍'}</button>
+                        <button type="button" class="btn btn-sm" style="min-height:26px;padding:0.15rem 0.42rem;font-size:0.72rem;" data-del-notice="${esc(n.id)}" title="Eliminar aviso">🗑️</button>
+                      </div>
+                    </div>
+                    <h4 class="notice-title" style="margin-top:0.45rem;">${esc(n.title)}</h4>
+                    ${n.message ? `<p class="notice-body" style="margin-top:0.25rem;">${esc(n.message)}</p>` : ''}
+                  </div>
+                  <div class="notice-footer">
+                    <span>${esc(audienceLabel(n.audience))}${n.expiresAt ? ` · Hasta ${esc(n.expiresAt)}` : ''}</span>
+                    <span class="badge badge-success" style="font-size:0.68rem;">✓ ${ackCount} enterados</span>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </section>
+
       <details class="card" ${improvementAlerts.length > 0 ? 'open' : ''}>
         <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:750;list-style:none;">
           <span>📉 Alertas de Plan de Mejora</span>
@@ -303,6 +356,97 @@
         </div>
       </details>
     `;
+
+    const newNoticeBtn = container.querySelector('#dir-new-notice-btn');
+    if (newNoticeBtn) {
+      newNoticeBtn.addEventListener('click', () => {
+        ctx.openModal(`
+          <div class="card-header" style="margin-bottom:0.75rem;">
+            <h3 class="card-title">📢 Publicar Aviso</h3>
+            <button type="button" id="close-notice-modal" class="btn btn-sm">Cerrar</button>
+          </div>
+          <form id="dir-notice-form">
+            <div class="field">
+              <label for="not-title">Título del aviso</label>
+              <input id="not-title" class="input" placeholder="ej. Mañana acto cívico a las 15:00" required />
+            </div>
+            <div class="field">
+              <label for="not-msg">Detalles (opcional)</label>
+              <textarea id="not-msg" class="input" rows="2" placeholder="Indicaciones breves para quienes reciben el aviso..."></textarea>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="not-cat">Estilo</label>
+                <select id="not-cat" class="select">
+                  <option value="general">📢 General</option>
+                  <option value="urgente">🚨 Urgente</option>
+                  <option value="evento">🎉 Evento</option>
+                  <option value="horario">⏰ Horario</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="not-aud">Dirigido a</label>
+                <select id="not-aud" class="select">
+                  <option value="all">Todo el centro</option>
+                  <option value="teachers">Solo docentes</option>
+                  <option value="students">Todos los estudiantes</option>
+                  ${knownDirGrades.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="grid-2" style="align-items:end;">
+              <div class="field">
+                <label for="not-exp">Visible hasta (opcional)</label>
+                <input id="not-exp" type="date" class="input" />
+              </div>
+              <div class="field">
+                <label style="display:flex;align-items:center;gap:0.45rem;cursor:pointer;padding:0.45rem 0;">
+                  <input id="not-pin" type="checkbox" />
+                  <span>📌 Fijar al inicio</span>
+                </label>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Publicar en el Tablón</button>
+          </form>
+        `, (modal) => {
+          modal.querySelector('#close-notice-modal').addEventListener('click', ctx.closeModal);
+          modal.querySelector('#dir-notice-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            try {
+              db.publishNotice({
+                title: modal.querySelector('#not-title').value,
+                message: modal.querySelector('#not-msg').value,
+                category: modal.querySelector('#not-cat').value,
+                audience: modal.querySelector('#not-aud').value,
+                expiresAt: modal.querySelector('#not-exp').value,
+                pinned: modal.querySelector('#not-pin').checked,
+                createdBy: 'Dirección'
+              });
+              ctx.closeModal();
+              ctx.toast('Aviso publicado en el tablón.');
+              ctx.render();
+            } catch (err) {
+              ctx.toast(err.message);
+            }
+          });
+        });
+      });
+    }
+
+    container.querySelectorAll('[data-pin-notice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        db.togglePinNotice(btn.dataset.pinNotice);
+        ctx.render();
+      });
+    });
+
+    container.querySelectorAll('[data-del-notice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        db.deleteNotice(btn.dataset.delNotice);
+        ctx.toast('Aviso eliminado.');
+        ctx.render();
+      });
+    });
 
     const wizBtn = container.querySelector('#open-setup-wizard-btn');
     if (wizBtn) {

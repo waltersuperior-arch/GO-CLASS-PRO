@@ -73,7 +73,8 @@
       studentPoints: {},
       behaviorLogs: [],
       resourceFolders: [],
-      resources: []
+      resources: [],
+      notices: []
     };
   }
 
@@ -2093,9 +2094,76 @@
       return entry;
     }
 
+    // Tablón de Avisos y Circulares
+    publishNotice({ title, message = '', category = 'general', audience = 'all', expiresAt = '', pinned = false, createdBy = 'Dirección' }) {
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle) throw new Error('Escribe un título para el aviso.');
+      if (!Array.isArray(this.state.notices)) this.state.notices = [];
+      const notice = {
+        id: `not_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        title: cleanTitle,
+        message: String(message || '').trim(),
+        category: ['general', 'urgente', 'evento', 'horario'].includes(category) ? category : 'general',
+        audience: String(audience || 'all').trim() || 'all',
+        expiresAt: String(expiresAt || '').trim(),
+        pinned: Boolean(pinned),
+        ackBy: [],
+        createdBy: String(createdBy || 'Dirección').trim(),
+        createdAt: global.GoClassTime.getCurrentDate().toISOString()
+      };
+      this.state.notices.unshift(notice);
+      this._persist('publish-notice');
+      return notice;
+    }
+
+    acknowledgeNotice(noticeId, actorKey) {
+      const key = String(actorKey || '').trim();
+      if (!key || !Array.isArray(this.state.notices)) return false;
+      const notice = this.state.notices.find((n) => n.id === noticeId);
+      if (!notice) return false;
+      if (!Array.isArray(notice.ackBy)) notice.ackBy = [];
+      if (notice.ackBy.includes(key)) return false;
+      notice.ackBy.push(key);
+      this._persist('ack-notice');
+      return true;
+    }
+
+    togglePinNotice(noticeId) {
+      if (!Array.isArray(this.state.notices)) return;
+      const notice = this.state.notices.find((n) => n.id === noticeId);
+      if (!notice) return;
+      notice.pinned = !notice.pinned;
+      this._persist('pin-notice');
+    }
+
+    deleteNotice(noticeId) {
+      if (!Array.isArray(this.state.notices)) return;
+      this.state.notices = this.state.notices.filter((n) => n.id !== noticeId);
+      this._persist('delete-notice');
+    }
+
+    getActiveNoticesFor(role, grade = '') {
+      const todayIso = global.GoClassTime.getCurrentDate().toISOString().slice(0, 10);
+      const list = Array.isArray(this.state.notices) ? this.state.notices : [];
+      return list
+        .filter((n) => {
+          if (n.expiresAt && n.expiresAt < todayIso) return false;
+          const aud = n.audience || 'all';
+          if (aud === 'all') return true;
+          if (role === 'director' || role === 'admin') return true;
+          if (role === 'teacher') return aud === 'teachers';
+          if (role === 'student') return aud === 'students' || (grade && aud === grade);
+          return false;
+        })
+        .sort((a, b) => {
+          if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
+          return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+    }
+
     // Auditoría Directa Admin Master
     replaceTableRows(tableName, rows) {
-      if (!['classSections', 'subjects', 'rooms', 'specialSpaces', 'curriculum', 'coverages', 'students', 'teachers', 'schedules', 'attendance', 'logs', 'teacherReminders', 'lessonPlans', 'gradebookActivities'].includes(tableName)) {
+      if (!['classSections', 'subjects', 'rooms', 'specialSpaces', 'curriculum', 'coverages', 'students', 'teachers', 'schedules', 'attendance', 'logs', 'teacherReminders', 'lessonPlans', 'gradebookActivities', 'notices'].includes(tableName)) {
         throw new Error('Tabla inválida.');
       }
       if (!Array.isArray(rows)) {

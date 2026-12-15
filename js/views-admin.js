@@ -30,7 +30,8 @@
       { key: 'logs', label: `Bitácora (${state.logs.length})` },
       { key: 'teacherReminders', label: `Recordatorios (${(state.teacherReminders || []).length})` },
       { key: 'lessonPlans', label: `Temas (${(state.lessonPlans || []).length})` },
-      { key: 'gradebookActivities', label: `Cuadros (${(state.gradebookActivities || []).length})` }
+      { key: 'gradebookActivities', label: `Cuadros (${(state.gradebookActivities || []).length})` },
+      { key: 'notices', label: `Avisos (${(state.notices || []).length})` }
     ];
     const knownGrades = Array.from(new Set([
       ...state.students.map((s) => s.grade),

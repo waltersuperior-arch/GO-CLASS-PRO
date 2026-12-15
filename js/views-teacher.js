@@ -215,6 +215,16 @@
       const todayReduced = t.isReducedActiveForDay(settings, todayKey);
       const todayActivitySlot = todayReduced ? t.getDisplayTimeSlots(settings, todayKey).find((sl) => sl.isActivityRow) : null;
       const heroRoom = heroBlock ? db.getResolvedRoom(heroBlock.grade, heroBlock.section, heroBlock.subject, heroBlock.room) : '';
+      const teacherNotices = activeTeacher ? db.getActiveNoticesFor('teacher') : [];
+      const unreadNotices = activeTeacher
+        ? teacherNotices.filter((n) => !Array.isArray(n.ackBy) || !n.ackBy.includes(activeTeacher.id)).length
+        : 0;
+      const noticeMeta = {
+        general: { icon: '📢', label: 'General' },
+        urgente: { icon: '🚨', label: 'Urgente' },
+        evento: { icon: '🎉', label: 'Evento' },
+        horario: { icon: '⏰', label: 'Horario' }
+      };
 
       container.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-bottom:0.75rem;">
@@ -235,6 +245,36 @@
         </div>
 
         ${activeTeacher ? `
+          ${teacherNotices.length > 0 ? `
+            <div class="notice-board-wrap">
+              <div class="notice-board-head">
+                <span style="font-size:0.86rem;font-weight:800;display:inline-flex;align-items:center;gap:0.35rem;">📢 Tablón de Avisos ${unreadNotices > 0 ? `<span class="badge badge-primary">${unreadNotices} nuevo${unreadNotices === 1 ? '' : 's'}</span>` : '<span class="badge badge-success">Al día</span>'}</span>
+              </div>
+              <div class="notice-strip">
+                ${teacherNotices.map((n) => {
+                  const nm = noticeMeta[n.category] || noticeMeta.general;
+                  const acked = Array.isArray(n.ackBy) && n.ackBy.includes(activeTeacher.id);
+                  return `
+                    <article class="notice-card is-${esc(n.category || 'general')} ${acked ? 'is-acked' : ''}">
+                      <div>
+                        <div class="notice-top">
+                          <span class="notice-pill">${nm.icon} ${nm.label}</span>
+                          ${n.pinned ? '<span style="font-size:0.75rem;" title="Fijado">📌</span>' : ''}
+                        </div>
+                        <h4 class="notice-title" style="margin-top:0.4rem;">${esc(n.title)}</h4>
+                        ${n.message ? `<p class="notice-body" style="margin-top:0.22rem;">${esc(n.message)}</p>` : ''}
+                      </div>
+                      <div class="notice-footer">
+                        <span>${esc(n.createdBy || 'Dirección')}</span>
+                        <button type="button" class="notice-ack-btn ${acked ? 'is-done' : ''}" data-tc-ack-notice="${esc(n.id)}" ${acked ? 'disabled' : ''}>${acked ? '✓ Visto' : '✓ Enterado'}</button>
+                      </div>
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
           ${heroBlock ? `
             <div class="ios-event-card ${heroState === 'soon' ? 'is-breathing-fast' : ''}" data-enter-class="${esc(heroBlock.grade)}|||${esc(heroBlock.section)}" data-enter-subject="${esc(heroBlock.subject)}" style="--duo-color:${heroColor};margin-bottom:1.1rem;">
               <div class="ios-event-banner">
@@ -333,6 +373,17 @@
           <div class="card"><div class="empty-state">Aún no hay secciones registradas en el sistema.</div></div>
         `}
       `;
+
+      container.querySelectorAll('[data-tc-ack-notice]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!activeTeacher) return;
+          if (db.acknowledgeNotice(btn.dataset.tcAckNotice, activeTeacher.id)) {
+            if (ctx.sound) ctx.sound.success();
+            ctx.toast('Confirmación enviada.');
+            ctx.render();
+          }
+        });
+      });
 
       const seeWeekLink = container.querySelector('#ios-see-week-link');
       if (seeWeekLink) seeWeekLink.addEventListener('click', () => {
