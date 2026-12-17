@@ -280,7 +280,7 @@
     document.getElementById('splash-title').textContent = branding.schoolName;
     document.getElementById('auth-school-name').textContent = branding.schoolName;
     document.getElementById('auth-school-tagline').textContent = branding.tagline;
-    document.getElementById('auth-tenant-label').textContent = tenantId;
+    document.getElementById('auth-tenant-label').textContent = isMainIbc ? 'IBC Quezaltepeque' : tenantId;
     document.getElementById('auth-oauth-domain').textContent = settings.oauthDomain ? `@${settings.oauthDomain}` : 'cuentas personales';
     document.getElementById('topbar-school-name').textContent = branding.schoolName;
   }

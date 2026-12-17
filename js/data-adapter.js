@@ -22,8 +22,8 @@
     return {
       tenantId,
       branding: {
-        schoolName: 'GO CLASS',
-        tagline: 'Plataforma Escolar Marca Blanca',
+        schoolName: tenantId === 'colegio-principal' ? 'IBC Quezaltepeque' : 'GO CLASS',
+        tagline: tenantId === 'colegio-principal' ? 'Instituto de Bachillerato en Computación' : 'Plataforma Escolar Marca Blanca',
         primaryColor: '#1d4ed8',
         accentColor: '#0ea5e9',
         logoDataUrl: tenantId === 'colegio-principal' ? './assets/ibc-logo.png' : './assets/icon.svg',
