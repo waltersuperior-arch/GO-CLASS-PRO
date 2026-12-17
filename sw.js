@@ -1,10 +1,11 @@
-const CACHE_NAME = 'go-class-v0.7-cache-19';
+const CACHE_NAME = 'go-class-v0.7-cache-21';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
   './assets/icon.svg',
+  './assets/hero-classroom.svg',
   './js/icons.js',
   './js/qr.js',
   './js/time-engine.js',

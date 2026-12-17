@@ -36,6 +36,7 @@
         reducedRecessStart: '',
         reducedRecessEnd: '',
         oauthDomain: '',
+        directorEmails: ['waltersuperior@gmail.com'],
         schoolStartTime: '13:00',
         schoolEndTime: '18:00',
         recessStartTime: '15:00',
@@ -2104,6 +2105,26 @@
       this.state.logs.unshift(entry);
       this._persist('create-log');
       return entry;
+    }
+
+    getDirectorEmails() {
+      const list = this.state?.settings?.directorEmails;
+      if (!Array.isArray(list) || list.length === 0) return ['waltersuperior@gmail.com'];
+      return Array.from(new Set(list.map((e) => String(e || '').trim().toLowerCase()).filter((e) => e.includes('@'))));
+    }
+
+    isDirectorEmail(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!clean) return false;
+      return this.getDirectorEmails().includes(clean);
+    }
+
+    setDirectorEmails(rawInput) {
+      const arr = Array.isArray(rawInput) ? rawInput : String(rawInput || '').split(/[\n,;]+/);
+      const cleaned = Array.from(new Set(arr.map((e) => String(e || '').trim().toLowerCase()).filter((e) => e.includes('@'))));
+      this.state.settings.directorEmails = cleaned.length ? cleaned : ['waltersuperior@gmail.com'];
+      this._persist('director-emails');
+      return this.state.settings.directorEmails;
     }
 
     // Tablón de Avisos y Circulares

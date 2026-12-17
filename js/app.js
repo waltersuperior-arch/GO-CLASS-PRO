@@ -522,6 +522,10 @@
       const role = btn.dataset.role;
       if (role === 'director' || role === 'teacher') {
         if (session.email) {
+          if (role === 'director' && !db.isDirectorEmail(session.email)) {
+            toast('Tu correo no está autorizado para entrar a Dirección.');
+            return;
+          }
           enterRole(role, { email: session.email, userId: session.userId });
           return;
         }
@@ -765,13 +769,14 @@
       const fullName = String(user.user_metadata?.full_name || user.user_metadata?.name || email).trim();
 
       const matchedTeacher = db.state.teachers.find((t) => (t.email || '').toLowerCase() === email);
-      if (matchedTeacher) {
+      const canBeDirector = db.isDirectorEmail(email);
+      if (matchedTeacher && !canBeDirector) {
         enterRole('teacher', { email, userId: matchedTeacher.id });
         toast(`Bienvenido, ${matchedTeacher.fullName}.`);
         return true;
       }
       const matchedStudent = db.state.students.find((s) => (s.email || '').toLowerCase() === email);
-      if (matchedStudent) {
+      if (matchedStudent && !canBeDirector && !matchedTeacher) {
         enterRole('student', { email, userId: matchedStudent.id });
         toast(`Bienvenido, ${matchedStudent.fullName}.`);
         return true;
@@ -785,16 +790,23 @@
           Cuenta verificada: <strong>${escHtml(email)}</strong>. Elige cómo deseas ingresar:
         </p>
         <div style="display:grid;gap:0.5rem;margin-top:0.85rem;">
-          <button type="button" class="btn btn-primary" data-pick-oauth-role="director">Entrar como Dirección</button>
-          <button type="button" class="btn" data-pick-oauth-role="teacher">Entrar como Docente</button>
+          ${canBeDirector ? `<button type="button" class="btn btn-primary" data-pick-oauth-role="director">Entrar como Dirección</button>` : ''}
+          <button type="button" class="btn ${!canBeDirector ? 'btn-primary' : ''}" data-pick-oauth-role="teacher">${matchedTeacher ? `Entrar como Docente (${escHtml(matchedTeacher.fullName)})` : 'Entrar como Docente'}</button>
           <button type="button" class="btn" data-pick-oauth-role="student">Entrar como Estudiante</button>
         </div>
       `, (modal) => {
         modal.querySelectorAll('[data-pick-oauth-role]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const role = btn.dataset.pickOauthRole;
+            if (role === 'director' && !canBeDirector) {
+              toast('Tu correo no está autorizado para Dirección.');
+              return;
+            }
             closeModal();
-            enterRole(role, { email });
+            enterRole(role, {
+              email,
+              userId: role === 'teacher' ? (matchedTeacher?.id || null) : role === 'student' ? (matchedStudent?.id || null) : null
+            });
             toast(`Sesión iniciada con ${email}.`);
           });
         });

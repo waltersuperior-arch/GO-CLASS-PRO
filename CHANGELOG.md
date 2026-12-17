@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Directores autorizados (solo Admin Master):** Nuevo listado en Admin Master para autorizar correos de Dirección (`waltersuperior@gmail.com` incluido por defecto); quien no esté en esa lista no puede ingresar como Director.
 - **Acceso con correo obligatorio:** Director y Docente ahora requieren iniciar sesión con Google antes de ingresar.
 - **Blindaje Supabase (RLS):** La app envía el token del usuario autenticado con Google y `supabase/schema.sql` restringe las escrituras a usuarios autenticados, manteniendo lectura pública para Estudiantes y Veyon.
 - **Integración Veyon (`?rol=estudiante&grado=...&seccion=...&veyon=1`):** Abre directo la vista de una sección en todas las PCs del laboratorio, ocultando el selector de otros compañeros y el botón de salir.

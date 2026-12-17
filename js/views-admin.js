@@ -202,6 +202,14 @@
               <button type="button" id="reset-zero-btn" class="btn btn-danger">Vaciar datos actuales</button>
             </div>
           </form>
+
+          <form id="admin-directors-form" style="border-top:1px solid var(--border);padding-top:0.8rem;margin-top:0.8rem;">
+            <div class="field">
+              <label for="admin-director-emails">Correos autorizados para Dirección (uno por línea)</label>
+              <textarea id="admin-director-emails" class="input" rows="2" placeholder="director@gmail.com">${esc(db.getDirectorEmails().join('\n'))}</textarea>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Guardar Directores Autorizados</button>
+          </form>
         </section>
       </div>
 
@@ -379,6 +387,16 @@
         } finally {
           pullBtn.disabled = false;
         }
+      });
+    }
+
+    const dirEmailsForm = container.querySelector('#admin-directors-form');
+    if (dirEmailsForm) {
+      dirEmailsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const saved = db.setDirectorEmails(container.querySelector('#admin-director-emails').value);
+        ctx.toast(`Directores autorizados actualizados (${saved.length}).`);
+        ctx.render();
       });
     }
 
