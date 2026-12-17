@@ -438,6 +438,32 @@
       this._emit('meta', 'cloud-config');
     }
 
+    async listCloudTenants() {
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return [];
+      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?select=tenant_id,payload`;
+      const res = await fetch(endpoint, { headers: this._supabaseHeaders() });
+      if (!res.ok) return [];
+      const rows = await res.json();
+      if (!Array.isArray(rows)) return [];
+      const list = [];
+      let changed = false;
+      for (const r of rows) {
+        const id = sanitizeTenantSlug(r.tenant_id);
+        if (!id) continue;
+        const p = r.payload || {};
+        const isEmptyOldTest = (id === 'test-simulacion-carga' || id === 'instituto-demo-vivo') && (!Array.isArray(p.students) || p.students.length === 0);
+        if (isEmptyOldTest) continue;
+        const schoolName = p?.branding?.schoolName || id;
+        list.push({ id, schoolName });
+        if (!this.meta.tenants.includes(id)) {
+          this.meta.tenants.push(id);
+          changed = true;
+        }
+      }
+      if (changed) saveMeta(this.meta);
+      return list;
+    }
+
     switchTenant(newTenantId) {
       const clean = sanitizeTenantSlug(newTenantId);
       if (!clean) throw new Error('El identificador no es válido.');

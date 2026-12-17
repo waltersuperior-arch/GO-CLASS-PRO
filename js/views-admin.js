@@ -10,6 +10,7 @@
   }
 
   let activeAuditTable = 'students';
+  let cloudTenantsLoadedFor = '';
 
   function csvCell(v) {
     const s = String(v ?? '').replace(/\r?\n/g, ' ');
@@ -439,6 +440,21 @@
     `;
 
     // Handlers
+    if (cloudTenantsLoadedFor !== state.tenantId && db.listCloudTenants) {
+      cloudTenantsLoadedFor = state.tenantId;
+      db.listCloudTenants().then((list) => {
+        const sel = container.querySelector('#tenant-select');
+        if (!sel || !list.length) return;
+        const current = db.state.tenantId;
+        const merged = Array.from(new Set([...db.meta.tenants, ...list.map((x) => x.id)]));
+        const nameById = new Map(list.map((x) => [x.id, x.schoolName]));
+        sel.innerHTML = merged.map((t) => {
+          const label = t === 'colegio-principal' ? 'IBC Quezaltepeque (colegio-principal)' : (nameById.get(t) && nameById.get(t) !== t ? `${nameById.get(t)} (${t})` : t);
+          return `<option value="${esc(t)}" ${t === current ? 'selected' : ''}>${esc(label)}</option>`;
+        }).join('');
+      }).catch(() => {});
+    }
+
     container.querySelector('#admin-branding-form').addEventListener('submit', (e) => {
       e.preventDefault();
       db.updateBranding({
