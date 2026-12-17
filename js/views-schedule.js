@@ -275,11 +275,11 @@
     </div>`;
   }
 
-  function blockHtml(db, sc, editable, displayStart = '', displayEnd = '') {
+  function blockHtml(db, sc, editable, displayStart = '', displayEnd = '', readOnly = false) {
     const tc = db.state.teachers.find((x) => x.id === sc.teacherId);
     const attrs = editable
       ? `data-block-id="${esc(sc.id)}" title="Toca para editar o quitar"`
-      : (!sc.isFree ? `data-cov-sched="${esc(sc.id)}" title="Toca para asignar suplente"` : '');
+      : (!readOnly && !sc.isFree ? `data-cov-sched="${esc(sc.id)}" title="Toca para asignar suplente"` : '');
     const sTime = displayStart || sc.startTime;
     const eTime = displayEnd || sc.endTime;
     if (sc.isFree) {
@@ -293,7 +293,7 @@
     const highlight = editable && brush.teacherId && sc.teacherId === brush.teacherId;
     const todayCov = !editable ? db.getTodayCoverages().find((cv) => cv.scheduleId === sc.id) : null;
     const covTc = todayCov ? db.state.teachers.find((x) => x.id === todayCov.coverTeacherId) : null;
-    return `<div class="sg-block ${highlight ? 'is-highlight' : ''}" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.13)};${!editable ? 'cursor:pointer;' : ''}" ${attrs}>
+    return `<div class="sg-block ${highlight ? 'is-highlight' : ''}" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.13)};${!editable && !readOnly ? 'cursor:pointer;' : ''}" ${attrs}>
       <div class="sg-block-title">${esc(sc.subject)}</div>
       <div class="sg-block-meta">${esc(tc ? tc.fullName : 'Docente')}</div>
       ${covTc ? `<div class="sg-block-meta" style="color:var(--warning);font-weight:800;">🔄 Suplente: ${esc(covTc.fullName)}</div>` : ''}
@@ -433,7 +433,7 @@
 
   // Cuadrícula semanal por Grado y Sección (filas = horas, columnas = días activos)
   // Compartida entre Dirección (Por Grado y Sección) y Portal Estudiante
-  function renderSectionWeekGrid(db, grade, section) {
+  function renderSectionWeekGrid(db, grade, section, options = {}) {
     const state = db.state;
     const t = global.GoClassTime;
     const P = global.GoClassPrint;
@@ -489,7 +489,7 @@
           const eff = c.effById.get(cell.sc.id);
           const bStart = eff ? eff.effectiveStart : cell.sc.startTime;
           const bEnd = eff ? eff.effectiveEnd : cell.sc.endTime;
-          html += `<td rowspan="${cell.span}" style="--span:${cell.span};">${blockHtml(db, cell.sc, false, bStart, bEnd)}</td>`;
+          html += `<td rowspan="${cell.span}" style="--span:${cell.span};">${blockHtml(db, cell.sc, false, bStart, bEnd, Boolean(options.readOnly))}</td>`;
           return;
         }
         html += '<td></td>';
@@ -2829,7 +2829,7 @@
       <div class="ios-settings-shell">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">
           <h2 style="margin:0;font-size:1.55rem;font-weight:850;letter-spacing:-0.02em;">Configuración</h2>
-          <input type="search" id="ios-cfg-search" class="input ios-search-pill" style="max-width:380px;margin-bottom:0;" placeholder="🔍 Buscar (secciones, materias, docentes, recreo...)" />
+          <input type="search" id="ios-cfg-search" class="input ios-search-pill" style="max-width:380px;margin-bottom:0;" placeholder="Buscar (secciones, materias, docentes, recreo...)" />
         </div>
 
         <!-- Tarjeta principal del establecimiento -->
@@ -2850,7 +2850,7 @@
           ${groups.map((grp) => `
             <div class="ios-settings-group" data-cfg-group>
               ${grp.map((item) => `
-                <button type="button" class="ios-settings-row" data-open-cfg="${item.id}" data-cfg-search="${esc((item.label + ' ' + item.keywords).toLowerCase())}">
+                <button type="button" class="ios-settings-row ${configSubView === item.id ? 'is-selected' : ''}" data-open-cfg="${item.id}" data-cfg-search="${esc((item.label + ' ' + item.keywords).toLowerCase())}" style="${configSubView === item.id ? 'background:var(--brand-primary-soft);' : ''}">
                   <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
                     <span class="ios-settings-icon" style="background:${item.color};">${ico(item.icon, 16)}</span>
                     <strong style="font-size:0.93rem;">${esc(item.label)}</strong>
@@ -2898,10 +2898,15 @@
   }
 
   function renderConfigOnly(container, ctx) {
-    if (!configSubView) {
+    const isDesktopMaster = window.innerWidth >= 1024;
+    if (!configSubView && !isDesktopMaster) {
       renderConfigMenu(container, ctx);
       return;
     }
+    if (!configSubView && isDesktopMaster) {
+      configSubView = 'sections';
+    }
+    const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const labels = {
       sections: 'Grados y Secciones',
       subjects: 'Materias y Períodos',
@@ -2910,57 +2915,76 @@
       hours: 'Jornada, Días y Recreo',
       schedule: 'Crear Horario'
     };
-    renderEditor(container, ctx);
 
-    // Mostrar únicamente el módulo elegido con cabecera limpia estilo iOS (← Configuración)
-    const backBar = document.createElement('div');
-    backBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-bottom:0.85rem;';
-    backBar.innerHTML = `
-      <div style="display:flex;align-items:center;gap:0.55rem;">
-        <button type="button" id="ios-cfg-back" class="btn btn-sm">← Configuración</button>
-        <strong style="font-size:1.05rem;">${esc(labels[configSubView] || 'Configuración')}</strong>
-      </div>
-      ${configSubView === 'schedule' ? `
-        <div class="tc-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:0;min-width:290px;">
-          <button type="button" class="tc-tab-btn ${scheduleCreateMode === 'auto' ? 'is-active' : ''}" data-sc-mode="auto">✨ Horario Automático</button>
-          <button type="button" class="tc-tab-btn ${scheduleCreateMode === 'manual' ? 'is-active' : ''}" data-sc-mode="manual">🗓️ Horario Manual</button>
+    const prepareDetailHost = (host, includeBackBtn) => {
+      renderEditor(host, ctx);
+      const backBar = document.createElement('div');
+      backBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-bottom:0.85rem;';
+      backBar.innerHTML = `
+        <div style="display:flex;align-items:center;gap:0.55rem;">
+          ${includeBackBtn ? `<button type="button" id="ios-cfg-back" class="btn btn-sm">${ico('chevronLeft', 15)} Configuración</button>` : ''}
+          <strong style="font-size:1.05rem;">${esc(labels[configSubView] || 'Configuración')}</strong>
         </div>
-      ` : ''}
-    `;
+        ${configSubView === 'schedule' ? `
+          <div class="tc-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:0;min-width:290px;">
+            <button type="button" class="tc-tab-btn ${scheduleCreateMode === 'auto' ? 'is-active' : ''}" data-sc-mode="auto">${ico('sparkles', 15)} Horario Automático</button>
+            <button type="button" class="tc-tab-btn ${scheduleCreateMode === 'manual' ? 'is-active' : ''}" data-sc-mode="manual">${ico('calendar', 15)} Horario Manual</button>
+          </div>
+        ` : ''}
+      `;
 
-    // Ocultar la guía superior y los demás paneles para dejar la vista 100% limpia y enfocada
-    container.querySelectorAll(':scope > details.micro-guide, :scope > .alert-banner').forEach((el) => {
-      el.style.display = 'none';
-    });
-    const targetPanel = configSubView === 'schedule'
-      ? (scheduleCreateMode === 'auto' ? 'generator' : '__builder__')
-      : configSubView;
+      host.querySelectorAll(':scope > details.micro-guide, :scope > .alert-banner').forEach((el) => {
+        el.style.display = 'none';
+      });
+      const targetPanel = configSubView === 'schedule'
+        ? (scheduleCreateMode === 'auto' ? 'generator' : '__builder__')
+        : configSubView;
 
-    container.querySelectorAll(':scope > details[data-panel-id]').forEach((det) => {
-      if (det.dataset.panelId === targetPanel) {
-        det.open = true;
-      } else {
-        det.style.display = 'none';
+      host.querySelectorAll(':scope > details[data-panel-id]').forEach((det) => {
+        if (det.dataset.panelId === targetPanel) {
+          det.open = true;
+        } else {
+          det.style.display = 'none';
+        }
+      });
+      const builderCard = host.querySelector('#schedule-builder-card');
+      if (builderCard) {
+        builderCard.style.display = targetPanel === '__builder__' ? '' : 'none';
       }
-    });
-    const builderCard = container.querySelector('#schedule-builder-card');
-    if (builderCard) {
-      builderCard.style.display = targetPanel === '__builder__' ? '' : 'none';
+
+      host.prepend(backBar);
+      const backBtn = backBar.querySelector('#ios-cfg-back');
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          if (ctx.sound) ctx.sound.tap();
+          configSubView = '';
+          ctx.render();
+        });
+      }
+      backBar.querySelectorAll('[data-sc-mode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (ctx.sound) ctx.sound.tap();
+          scheduleCreateMode = b.dataset.scMode;
+          ctx.render();
+        });
+      });
+    };
+
+    if (isDesktopMaster) {
+      container.innerHTML = `
+        <div class="ios-settings-master">
+          <aside class="ios-settings-master-nav"></aside>
+          <div class="ios-settings-master-detail"></div>
+        </div>
+      `;
+      const navAside = container.querySelector('.ios-settings-master-nav');
+      const detailBox = container.querySelector('.ios-settings-master-detail');
+      renderConfigMenu(navAside, ctx);
+      prepareDetailHost(detailBox, false);
+      return;
     }
 
-    container.prepend(backBar);
-    backBar.querySelector('#ios-cfg-back').addEventListener('click', () => {
-      if (ctx.sound) ctx.sound.tap();
-      configSubView = '';
-      ctx.render();
-    });
-    backBar.querySelectorAll('[data-sc-mode]').forEach((b) => {
-      b.addEventListener('click', () => {
-        if (ctx.sound) ctx.sound.tap();
-        scheduleCreateMode = b.dataset.scMode;
-        ctx.render();
-      });
-    });
+    prepareDetailHost(container, true);
   }
 
   global.GoClassScheduleViews = {

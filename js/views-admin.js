@@ -196,6 +196,9 @@
               <button type="submit" class="btn btn-primary">Guardar Conexión</button>
               <button type="button" id="cloud-push-now-btn" class="btn">Subir a la nube</button>
               <button type="button" id="cloud-pull-now-btn" class="btn">Traer de la nube</button>
+              <button type="button" id="export-backup-btn" class="btn">Exportar respaldo</button>
+              <button type="button" id="import-backup-btn" class="btn">Importar respaldo</button>
+              <input type="file" id="import-backup-file" accept=".json,application/json" style="display:none;" />
               <button type="button" id="reset-zero-btn" class="btn btn-danger">Vaciar datos actuales</button>
             </div>
           </form>
@@ -376,6 +379,50 @@
         } finally {
           pullBtn.disabled = false;
         }
+      });
+    }
+
+    const expBackupBtn = container.querySelector('#export-backup-btn');
+    if (expBackupBtn) {
+      expBackupBtn.addEventListener('click', () => {
+        const snapshot = JSON.stringify(db.state, null, 2);
+        const blob = new Blob([snapshot], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `goclass-respaldo-${db.state.tenantId}-${dateTag}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        ctx.toast('Respaldo JSON descargado.');
+      });
+    }
+
+    const impBackupBtn = container.querySelector('#import-backup-btn');
+    const impBackupFile = container.querySelector('#import-backup-file');
+    if (impBackupBtn && impBackupFile) {
+      impBackupBtn.addEventListener('click', () => impBackupFile.click());
+      impBackupFile.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.students)) {
+              throw new Error('El archivo no es un respaldo válido de GO CLASS.');
+            }
+            db.state = { ...db.state, ...parsed, tenantId: db.state.tenantId };
+            db._persist('import-backup');
+            ctx.applyBranding();
+            ctx.render();
+            ctx.toast('Respaldo restaurado correctamente.');
+          } catch (err) {
+            ctx.toast(err.message || 'No se pudo leer el respaldo.');
+          }
+        };
+        reader.readAsText(file);
+        impBackupFile.value = '';
       });
     }
 

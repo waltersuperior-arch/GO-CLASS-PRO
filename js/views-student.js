@@ -18,18 +18,33 @@
   function renderStudentView(container, ctx) {
     const db = global.GoClassDB;
     const state = db.state;
-    const students = state.students;
+    const isVeyon = Boolean(ctx.session.veyon);
+    const lockedGrade = (ctx.session.lockedGrade || '').trim();
+    const lockedSection = (ctx.session.lockedSection || '').trim();
+    const allStudents = state.students || [];
+    const scopedStudents = (lockedGrade || lockedSection)
+      ? allStudents.filter((s) =>
+          (!lockedGrade || s.grade.toLowerCase() === lockedGrade.toLowerCase()) &&
+          (!lockedSection || s.section.toLowerCase() === lockedSection.toLowerCase())
+        )
+      : allStudents;
+    const students = scopedStudents.length ? scopedStudents : allStudents;
 
     if (!selectedStudentId || !students.some((s) => s.id === selectedStudentId)) {
-      selectedStudentId = ctx.session.userId || students[0]?.id || '';
+      selectedStudentId = ctx.session.userId && students.some((s) => s.id === ctx.session.userId)
+        ? ctx.session.userId
+        : (students[0]?.id || '');
     }
 
     const student = students.find((s) => s.id === selectedStudentId) || null;
+    if (isVeyon && studentTab === 'carne') studentTab = 'horario';
 
     if (!student) {
+      const scn = (name, size = 104) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
       container.innerHTML = `
         <div class="card">
           <div class="empty-state">
+            ${scn('empty-schedule', 104)}
             <h3 style="margin-top:0;">Aún no hay estudiantes registrados</h3>
             <p>Cuando Dirección registre a los estudiantes, aquí verás tu carné QR, tu horario y tus tareas.</p>
           </div>
@@ -69,25 +84,29 @@
     const myRoom = db.getSectionRoom(student.grade, student.section);
     const hasRooms = (state.rooms || []).length > 0;
     const fbUrl = (state.branding.facebookPageUrl || '').trim();
-    const levelLabel = metrics.streak >= 20 ? '🏆 Leyenda' : metrics.streak >= 10 ? '🌟 Constante' : metrics.streak >= 3 ? '⚡ En Racha' : '🌱 Iniciando';
+    const levelLabel = metrics.streak >= 20 ? 'Leyenda' : metrics.streak >= 10 ? 'Constante' : metrics.streak >= 3 ? 'En Racha' : 'Iniciando';
     const todayIso = t.getCurrentDate().toISOString().slice(0, 10);
 
+    const myResources = (state.resources || []).filter(
+      (r) => r.grade === student.grade && (!r.targetSection || r.targetSection === student.section)
+    );
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
+    const scn = (name, size = 96) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
     const todayKey = t.getCurrentDayKey();
     const nowMin = t.getMinutesOfDay();
     const hasGemini = Boolean((db.meta.geminiApiKey || '').trim());
     const studentNotices = db.getActiveNoticesFor('student', student.grade);
     const unreadStudentNotices = studentNotices.filter((n) => !Array.isArray(n.ackBy) || !n.ackBy.includes(student.id)).length;
     const noticeMeta = {
-      general: { icon: '📢', label: 'General' },
-      urgente: { icon: '🚨', label: 'Urgente' },
-      evento: { icon: '🎉', label: 'Evento' },
-      horario: { icon: '⏰', label: 'Horario' }
+      general: { icon: ico('megaphone', 13), label: 'General' },
+      urgente: { icon: ico('alert', 13), label: 'Urgente' },
+      evento: { icon: ico('sparkles', 13), label: 'Evento' },
+      horario: { icon: ico('clock', 13), label: 'Horario' }
     };
     const noticesHtml = studentNotices.length > 0 ? `
       <div class="notice-board-wrap">
         <div class="notice-board-head">
-          <span style="font-size:0.86rem;font-weight:800;display:inline-flex;align-items:center;gap:0.35rem;">📢 Avisos ${unreadStudentNotices > 0 ? `<span class="badge badge-primary">${unreadStudentNotices} nuevo${unreadStudentNotices === 1 ? '' : 's'}</span>` : '<span class="badge badge-success">Al día</span>'}</span>
+          <span style="font-size:0.86rem;font-weight:800;display:inline-flex;align-items:center;gap:0.35rem;">${ico('megaphone', 16)} Avisos ${unreadStudentNotices > 0 ? `<span class="badge badge-primary">${unreadStudentNotices} nuevo${unreadStudentNotices === 1 ? '' : 's'}</span>` : '<span class="badge badge-success">Al día</span>'}</span>
         </div>
         <div class="notice-strip">
           ${studentNotices.map((n) => {
@@ -98,7 +117,7 @@
                 <div>
                   <div class="notice-top">
                     <span class="notice-pill">${nm.icon} ${nm.label}</span>
-                    ${n.pinned ? '<span style="font-size:0.75rem;" title="Fijado">📌</span>' : ''}
+                    ${n.pinned ? `<span style="color:var(--text-muted);" title="Fijado">${ico('pin', 13)}</span>` : ''}
                   </div>
                   <h4 class="notice-title" style="margin-top:0.4rem;">${esc(n.title)}</h4>
                   ${n.message ? `<p class="notice-body" style="margin-top:0.22rem;">${esc(n.message)}</p>` : ''}
@@ -117,35 +136,37 @@
 
     if (studentTab === 'horario') {
       studentTabHtml = `
-        <div class="grid-3 kpi-strip">
-          <div class="card kpi-card" style="--kpi-accent:#f97316;">
-            <div class="kpi-top">
-              <span class="stat-label">${levelLabel}</span>
-              <span class="kpi-dot" style="background:rgba(249,115,22,0.14);color:#ea580c;">🔥</span>
+        ${!isVeyon ? `
+          <div class="grid-3 kpi-strip">
+            <div class="card kpi-card" style="--kpi-accent:#f97316;">
+              <div class="kpi-top">
+                <span class="stat-label">${levelLabel}</span>
+                <span class="kpi-dot" style="background:rgba(249,115,22,0.14);color:#ea580c;">${ico('flame', 14)}</span>
+              </div>
+              <div class="stat-value">${metrics.streak}d</div>
             </div>
-            <div class="stat-value">${metrics.streak}d</div>
-          </div>
-          <div class="card kpi-card" style="--kpi-accent:#eab308;">
-            <div class="kpi-top">
-              <span class="stat-label">Participación</span>
-              <span class="kpi-dot" style="background:rgba(234,179,8,0.16);color:#ca8a04;">⭐</span>
+            <div class="card kpi-card" style="--kpi-accent:#eab308;">
+              <div class="kpi-top">
+                <span class="stat-label">Participación</span>
+                <span class="kpi-dot" style="background:rgba(234,179,8,0.16);color:#ca8a04;">${ico('star', 14)}</span>
+              </div>
+              <div class="stat-value">${db.getStudentPoints(student.id)}</div>
             </div>
-            <div class="stat-value">${db.getStudentPoints(student.id)}</div>
-          </div>
-          <div class="card kpi-card" style="--kpi-accent:${metrics.attendanceAvg >= 80 ? '#16a34a' : '#dc2626'};">
-            <div class="kpi-top">
-              <span class="stat-label">Asistencia</span>
-              <span class="kpi-dot" style="background:${metrics.attendanceAvg >= 80 ? 'rgba(22,163,74,0.14)' : 'rgba(220,38,38,0.14)'};color:${metrics.attendanceAvg >= 80 ? '#16a34a' : '#dc2626'};">✓</span>
+            <div class="card kpi-card" style="--kpi-accent:${metrics.attendanceAvg >= 80 ? '#16a34a' : '#dc2626'};">
+              <div class="kpi-top">
+                <span class="stat-label">Asistencia</span>
+                <span class="kpi-dot" style="background:${metrics.attendanceAvg >= 80 ? 'rgba(22,163,74,0.14)' : 'rgba(220,38,38,0.14)'};color:${metrics.attendanceAvg >= 80 ? '#16a34a' : '#dc2626'};">${ico('check', 14)}</span>
+              </div>
+              <div class="stat-value">${metrics.attendanceAvg}%</div>
             </div>
-            <div class="stat-value">${metrics.attendanceAvg}%</div>
           </div>
-        </div>
 
-        ${unexcused.count > 0 ? `
-          <div class="alert-banner alert-warning" style="margin-bottom:0.85rem;font-size:0.82rem;">
-            <span>📌</span>
-            <div>Tienes <strong>${unexcused.count} falta(s) sin permiso</strong> (${esc(unexcused.dates.slice(0, 3).join(', '))}).</div>
-          </div>
+          ${unexcused.count > 0 ? `
+            <div class="alert-banner alert-warning" style="margin-bottom:0.85rem;font-size:0.82rem;">
+              <span>${ico('alert', 16)}</span>
+              <div>Tienes <strong>${unexcused.count} falta(s) sin permiso</strong> (${esc(unexcused.dates.slice(0, 3).join(', '))}).</div>
+            </div>
+          ` : ''}
         ` : ''}
 
         <section class="card grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">
@@ -156,8 +177,8 @@
             </div>
             <div style="display:flex;gap:0.35rem;align-items:center;flex-wrap:wrap;">
               <button type="button" id="student-week-toggle" class="btn btn-sm">${showFullWeek ? 'Solo hoy' : 'Semana'}</button>
-              <button type="button" id="student-print-schedule" class="btn btn-sm">🖨️ Imprimir</button>
-              <button type="button" id="student-csv-schedule" class="btn btn-sm">⬇️ Excel</button>
+              <button type="button" id="student-print-schedule" class="btn btn-sm">${ico('printer', 14)} Imprimir</button>
+              <button type="button" id="student-csv-schedule" class="btn btn-sm">${ico('download', 14)} Excel</button>
             </div>
           </div>
           ${!showFullWeek ? `
@@ -190,7 +211,7 @@
                 }).join('')}
               </div>
             `}
-          ` : (global.GoClassScheduleViews?.renderSectionWeekGrid ? global.GoClassScheduleViews.renderSectionWeekGrid(db, student.grade, student.section) : '')}
+          ` : (global.GoClassScheduleViews?.renderSectionWeekGrid ? global.GoClassScheduleViews.renderSectionWeekGrid(db, student.grade, student.section, { readOnly: true }) : '')}
         </section>
       `;
     } else if (studentTab === 'tareas') {
@@ -201,7 +222,7 @@
             <span class="badge badge-neutral">${myLogs.length}</span>
           </div>
           ${myLogs.length === 0 ? `
-            <div class="empty-state">No tienes tareas pendientes publicadas.</div>
+            <div class="empty-state">${scn('empty-tasks', 88)}No tienes tareas pendientes publicadas.</div>
           ` : `
             <div class="task-timeline">
               ${myLogs.map((log) => {
@@ -226,6 +247,32 @@
                   </div>
                 </div>`;
               }).join('')}
+            </div>
+          `}
+        </section>
+
+        <section class="card" style="margin-bottom:0.9rem;">
+          <div class="card-header">
+            <h3 class="card-title">${ico('folder', 17)} Formatos y Recursos de Clase</h3>
+            <span class="badge badge-neutral">${myResources.length}</span>
+          </div>
+          ${myResources.length === 0 ? `
+            <div class="empty-state" style="padding:0.95rem;">Cuando tu docente comparta guías, formatos o enlaces de clase, aparecerán aquí para descargar.</div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:0.45rem;">
+              ${myResources.map((r) => `
+                <div class="student-row">
+                  <div style="min-width:0;flex:1;">
+                    <strong>${esc(r.title)}</strong>
+                    <div style="font-size:0.76rem;color:var(--text-muted);">${esc(r.subject)}${r.fileName ? ` · ${esc(r.fileName)}` : ''}</div>
+                  </div>
+                  ${r.externalUrl ? `
+                    <a href="${esc(r.externalUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="text-decoration:none;">${ico('link', 13)} Abrir</a>
+                  ` : r.blobId ? `
+                    <button type="button" class="btn btn-sm btn-primary" data-st-dl-res="${esc(r.id)}">${ico('download', 13)} Descargar</button>
+                  ` : ''}
+                </div>
+              `).join('')}
             </div>
           `}
         </section>
@@ -257,7 +304,7 @@
 
           <section class="card">
             <div class="card-header">
-              <h3 class="card-title">🤖 Tutor IA</h3>
+              <h3 class="card-title">${ico('bot', 18)} Tutor IA</h3>
               <span class="badge ${hasGemini ? 'badge-primary' : 'badge-neutral'}">${hasGemini ? 'Disponible' : 'Inactivo'}</span>
             </div>
             ${hasGemini ? `
@@ -286,16 +333,23 @@
 
     container.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-bottom:0.8rem;">
-        <select id="student-switcher" class="select" style="width:auto;min-width:210px;font-weight:800;">
-          ${students.map((s) => `<option value="${esc(s.id)}" ${s.id === student.id ? 'selected' : ''}>${esc(s.fullName)} · ${esc(s.grade)}</option>`).join('')}
-        </select>
-        <button type="button" id="student-manual-refresh" class="btn btn-sm">↻ Actualizar</button>
+        ${isVeyon ? `
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">${esc(student.grade)} · ${esc(student.section)}</span>
+            ${myRoom ? `<span style="font-size:0.82rem;color:var(--text-muted);">${ico('mapPin', 14)} ${esc(myRoom)}</span>` : ''}
+          </div>
+        ` : `
+          <select id="student-switcher" class="select" style="width:auto;min-width:210px;font-weight:800;">
+            ${students.map((s) => `<option value="${esc(s.id)}" ${s.id === student.id ? 'selected' : ''}>${esc(s.fullName)} · ${esc(s.grade)}</option>`).join('')}
+          </select>
+        `}
+        <button type="button" id="student-manual-refresh" class="btn btn-sm">${ico('refresh', 14)} Actualizar</button>
       </div>
 
-      <div class="tc-tabs" style="grid-template-columns:repeat(3,1fr);">
+      <div class="tc-tabs" style="grid-template-columns:repeat(${isVeyon ? 2 : 3},1fr);">
         <button type="button" class="tc-tab-btn ${studentTab === 'horario' ? 'is-active' : ''}" data-st-tab="horario">${ico('calendar', 15)} Horario</button>
-        <button type="button" class="tc-tab-btn ${studentTab === 'tareas' ? 'is-active' : ''}" data-st-tab="tareas">${ico('book', 15)} Tareas ${myLogs.length ? `<span class="badge badge-primary" style="font-size:0.66rem;padding:0 0.35rem;">${myLogs.length}</span>` : ''}</button>
-        <button type="button" class="tc-tab-btn ${studentTab === 'carne' ? 'is-active' : ''}" data-st-tab="carne">${ico('sparkles', 15)} Carné y Tutor</button>
+        <button type="button" class="tc-tab-btn ${studentTab === 'tareas' ? 'is-active' : ''}" data-st-tab="tareas">${ico('book', 15)} Tareas y Formatos ${(myLogs.length + myResources.length) ? `<span class="badge badge-primary" style="font-size:0.66rem;padding:0 0.35rem;">${myLogs.length + myResources.length}</span>` : ''}</button>
+        ${!isVeyon ? `<button type="button" class="tc-tab-btn ${studentTab === 'carne' ? 'is-active' : ''}" data-st-tab="carne">${ico('sparkles', 15)} Carné y Tutor</button>` : ''}
       </div>
 
       ${noticesHtml}
@@ -321,9 +375,37 @@
       });
     });
 
-    container.querySelector('#student-switcher').addEventListener('change', (e) => {
-      selectedStudentId = e.target.value;
-      ctx.render();
+    const switcher = container.querySelector('#student-switcher');
+    if (switcher) {
+      switcher.addEventListener('change', (e) => {
+        selectedStudentId = e.target.value;
+        ctx.render();
+      });
+    }
+
+    container.querySelectorAll('[data-st-dl-res]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const res = myResources.find((x) => x.id === btn.dataset.stDlRes);
+        if (!res || !res.blobId || !global.GoClassFiles?.getFileBlob) {
+          ctx.toast('Archivo disponible solo en el dispositivo donde fue cargado.');
+          return;
+        }
+        try {
+          const rec = await global.GoClassFiles.getFileBlob(res.blobId);
+          if (!rec || !rec.blob) {
+            ctx.toast('Para compartir entre PCs, usa un enlace de Google Drive o archivo en la nube.');
+            return;
+          }
+          const url = URL.createObjectURL(rec.blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = res.fileName || res.title || 'recurso';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+        } catch (_) {
+          ctx.toast('No se pudo descargar el archivo.');
+        }
+      });
     });
 
     const wkToggle = container.querySelector('#student-week-toggle');

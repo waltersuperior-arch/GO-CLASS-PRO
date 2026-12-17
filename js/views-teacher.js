@@ -220,10 +220,10 @@
         ? teacherNotices.filter((n) => !Array.isArray(n.ackBy) || !n.ackBy.includes(activeTeacher.id)).length
         : 0;
       const noticeMeta = {
-        general: { icon: '📢', label: 'General' },
-        urgente: { icon: '🚨', label: 'Urgente' },
-        evento: { icon: '🎉', label: 'Evento' },
-        horario: { icon: '⏰', label: 'Horario' }
+        general: { icon: ico('megaphone', 13), label: 'General' },
+        urgente: { icon: ico('alert', 13), label: 'Urgente' },
+        evento: { icon: ico('sparkles', 13), label: 'Evento' },
+        horario: { icon: ico('clock', 13), label: 'Horario' }
       };
 
       container.innerHTML = `
@@ -248,7 +248,7 @@
           ${teacherNotices.length > 0 ? `
             <div class="notice-board-wrap">
               <div class="notice-board-head">
-                <span style="font-size:0.86rem;font-weight:800;display:inline-flex;align-items:center;gap:0.35rem;">📢 Tablón de Avisos ${unreadNotices > 0 ? `<span class="badge badge-primary">${unreadNotices} nuevo${unreadNotices === 1 ? '' : 's'}</span>` : '<span class="badge badge-success">Al día</span>'}</span>
+                <span style="font-size:0.86rem;font-weight:800;display:inline-flex;align-items:center;gap:0.35rem;">${ico('megaphone', 16)} Tablón de Avisos ${unreadNotices > 0 ? `<span class="badge badge-primary">${unreadNotices} nuevo${unreadNotices === 1 ? '' : 's'}</span>` : '<span class="badge badge-success">Al día</span>'}</span>
               </div>
               <div class="notice-strip">
                 ${teacherNotices.map((n) => {
@@ -259,7 +259,7 @@
                       <div>
                         <div class="notice-top">
                           <span class="notice-pill">${nm.icon} ${nm.label}</span>
-                          ${n.pinned ? '<span style="font-size:0.75rem;" title="Fijado">📌</span>' : ''}
+                          ${n.pinned ? `<span style="color:var(--text-muted);" title="Fijado">${ico('pin', 13)}</span>` : ''}
                         </div>
                         <h4 class="notice-title" style="margin-top:0.4rem;">${esc(n.title)}</h4>
                         ${n.message ? `<p class="notice-body" style="margin-top:0.22rem;">${esc(n.message)}</p>` : ''}

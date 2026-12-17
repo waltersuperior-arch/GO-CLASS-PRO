@@ -101,7 +101,10 @@
     role: null, // 'director' | 'teacher' | 'student' | 'admin'
     activeTab: null,
     userId: null,
-    email: null
+    email: null,
+    veyon: false,
+    lockedGrade: '',
+    lockedSection: ''
   };
 
   function saveSession() {
@@ -322,9 +325,15 @@
     session.role = role;
     session.userId = extra.userId || null;
     session.email = extra.email || null;
+    session.veyon = Boolean(extra.veyon);
+    session.lockedGrade = extra.lockedGrade || '';
+    session.lockedSection = extra.lockedSection || '';
     const tabs = getTabsForRole(role);
     session.activeTab = tabs[0]?.id || null;
     saveSession();
+
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) logoutBtn.style.display = session.veyon ? 'none' : '';
 
     db.configureRoleSync(role === 'admin' ? 'director' : role);
 
@@ -338,6 +347,9 @@
     session.activeTab = null;
     session.userId = null;
     session.email = null;
+    session.veyon = false;
+    session.lockedGrade = '';
+    session.lockedSection = '';
     saveSession();
     db.configureRoleSync(null);
     appShell.classList.add('hidden');
@@ -503,10 +515,33 @@
     }
   });
 
-  // Selector de roles
+  // Selector de roles (Director y Docente requieren correo)
   document.querySelectorAll('.role-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      enterRole(btn.dataset.role);
+      const role = btn.dataset.role;
+      if (role === 'director' || role === 'teacher') {
+        if (session.email) {
+          enterRole(role, { email: session.email, userId: session.userId });
+          return;
+        }
+        openModal(`
+          <h3 style="margin-top:0;">Acceso con correo requerido</h3>
+          <p style="font-size:0.86rem;color:var(--text-muted);">
+            Para proteger la información de tus estudiantes, inicia sesión con tu correo de Google para entrar como <strong>${role === 'director' ? 'Director / Coordinador' : 'Docente'}</strong>.
+          </p>
+          <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn" data-close-modal>Cancelar</button>
+            <button type="button" id="role-req-google-btn" class="btn btn-primary">Ingresar con Google</button>
+          </div>
+        `, (modal) => {
+          modal.querySelector('#role-req-google-btn').addEventListener('click', () => {
+            closeModal();
+            document.getElementById('google-oauth-btn')?.click();
+          });
+        });
+        return;
+      }
+      enterRole(role);
     });
   });
 
@@ -777,12 +812,49 @@
     splashEl.classList.add('fade-out');
     const handledOAuth = await handleSupabaseOAuthCallback();
     if (handledOAuth) return;
+
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const urlRole = (params.get('rol') || '').trim().toLowerCase();
+      if (urlRole === 'estudiante' || urlRole === 'student') {
+        enterRole('student', {
+          veyon: params.get('veyon') === '1',
+          lockedGrade: params.get('grado') || '',
+          lockedSection: params.get('seccion') || ''
+        });
+        return;
+      }
+    } catch (_) {}
+
     const saved = loadSavedSession();
     if (saved && saved.role) {
       enterRole(saved.role, { userId: saved.userId, email: saved.email });
     } else {
       authView.classList.remove('hidden');
     }
+  }
+
+  function initSeasonalLayer() {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const month = new Date().getMonth(); // 11 = Diciembre
+      if (month !== 11) return;
+      const layer = document.createElement('div');
+      layer.className = 'seasonal-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 14; i++) {
+        const flake = document.createElement('span');
+        flake.className = 'seasonal-flake';
+        const size = 3 + (i % 4);
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.left = `${(i * 7.3) % 100}%`;
+        flake.style.setProperty('--flake-dur', `${10 + (i % 7) * 2}s`);
+        flake.style.setProperty('--flake-delay', `${-(i * 1.4)}s`);
+        layer.appendChild(flake);
+      }
+      document.body.appendChild(layer);
+    } catch (_) {}
   }
 
   splashEl.addEventListener('click', hideSplash);
@@ -797,4 +869,5 @@
 
   applyBranding();
   syncLabUI();
+  initSeasonalLayer();
 })(window);

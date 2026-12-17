@@ -53,14 +53,16 @@
     const reduced = state.settings.reducedPeriodMinutes;
     const needsInitialAcademicSetup =
       (state.subjects || []).length === 0 || state.teachers.length === 0 || state.schedules.length === 0;
+    const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
+    const scn = (name, size = 84) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
     const hasRooms = (state.rooms || []).length > 0;
     const activeNotices = db.getActiveNoticesFor('director');
     const knownDirGrades = getKnownGradeSections(state).grades;
     const noticeMeta = {
-      general: { icon: '📢', label: 'General' },
-      urgente: { icon: '🚨', label: 'Urgente' },
-      evento: { icon: '🎉', label: 'Evento' },
-      horario: { icon: '⏰', label: 'Horario' }
+      general: { icon: ico('megaphone', 13), label: 'General' },
+      urgente: { icon: ico('alert', 13), label: 'Urgente' },
+      evento: { icon: ico('sparkles', 13), label: 'Evento' },
+      horario: { icon: ico('clock', 13), label: 'Horario' }
     };
     const audienceLabel = (aud) => {
       if (!aud || aud === 'all') return 'Todo el centro';
@@ -86,21 +88,21 @@
         <div class="card kpi-card" style="--kpi-accent:#3b82f6;">
           <div class="kpi-top">
             <span class="stat-label">Estudiantes</span>
-            <span class="kpi-dot" style="background:rgba(59,130,246,0.14);color:#2563eb;">👥</span>
+            <span class="kpi-dot" style="background:rgba(59,130,246,0.14);color:#2563eb;">${ico('users', 14)}</span>
           </div>
           <div class="stat-value">${state.students.length}</div>
         </div>
         <div class="card kpi-card" style="--kpi-accent:#8b5cf6;">
           <div class="kpi-top">
             <span class="stat-label">Docentes · Horarios</span>
-            <span class="kpi-dot" style="background:rgba(139,92,246,0.14);color:#7c3aed;">📅</span>
+            <span class="kpi-dot" style="background:rgba(139,92,246,0.14);color:#7c3aed;">${ico('calendar', 14)}</span>
           </div>
           <div class="stat-value">${state.teachers.length} <span style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">/ ${state.schedules.length}</span></div>
         </div>
         <div class="card kpi-card" style="--kpi-accent:${improvementAlerts.length ? '#dc2626' : '#16a34a'};">
           <div class="kpi-top">
             <span class="stat-label">Plan de Mejora</span>
-            <span class="kpi-dot" style="background:${improvementAlerts.length ? 'rgba(220,38,38,0.14)' : 'rgba(22,163,74,0.14)'};color:${improvementAlerts.length ? '#dc2626' : '#16a34a'};">${improvementAlerts.length ? '⚠️' : '✓'}</span>
+            <span class="kpi-dot" style="background:${improvementAlerts.length ? 'rgba(220,38,38,0.14)' : 'rgba(22,163,74,0.14)'};color:${improvementAlerts.length ? '#dc2626' : '#16a34a'};">${improvementAlerts.length ? ico('alert', 14) : ico('check', 14)}</span>
           </div>
           <div class="stat-value" style="color:${improvementAlerts.length ? 'var(--danger)' : 'var(--success)'};">${improvementAlerts.length}</div>
         </div>
@@ -288,13 +290,13 @@
       <section class="card" style="margin-bottom:0.9rem;">
         <div class="card-header">
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-            <h3 class="card-title">📢 Tablón de Avisos</h3>
+            <h3 class="card-title">${ico('megaphone', 18)} Tablón de Avisos</h3>
             <span class="badge ${activeNotices.length ? 'badge-primary' : 'badge-neutral'}">${activeNotices.length} activos</span>
           </div>
           <button type="button" id="dir-new-notice-btn" class="btn btn-sm btn-primary">+ Nuevo aviso</button>
         </div>
         ${activeNotices.length === 0 ? `
-          <div class="empty-state" style="padding:1rem;">Publica avisos importantes para docentes o estudiantes y mira quiénes ya los leyeron.</div>
+          <div class="empty-state" style="padding:1rem;">${scn('empty-notices', 84)}Publica avisos importantes para docentes o estudiantes y mira quiénes ya los leyeron.</div>
         ` : `
           <div class="notice-strip">
             ${activeNotices.map((n) => {
@@ -306,8 +308,8 @@
                     <div class="notice-top">
                       <span class="notice-pill">${nm.icon} ${nm.label}</span>
                       <div style="display:flex;gap:0.25rem;align-items:center;">
-                        <button type="button" class="btn btn-sm" style="min-height:26px;padding:0.15rem 0.42rem;font-size:0.72rem;" data-pin-notice="${esc(n.id)}" title="${n.pinned ? 'Quitar fijado' : 'Fijar arriba'}">${n.pinned ? '📌' : '📍'}</button>
-                        <button type="button" class="btn btn-sm" style="min-height:26px;padding:0.15rem 0.42rem;font-size:0.72rem;" data-del-notice="${esc(n.id)}" title="Eliminar aviso">🗑️</button>
+                        <button type="button" class="btn btn-sm" style="min-height:26px;padding:0.15rem 0.42rem;font-size:0.72rem;${n.pinned ? 'color:var(--brand-primary);' : ''}" data-pin-notice="${esc(n.id)}" title="${n.pinned ? 'Quitar fijado' : 'Fijar arriba'}">${ico('pin', 13)}</button>
+                        <button type="button" class="btn btn-sm" style="min-height:26px;padding:0.15rem 0.42rem;font-size:0.72rem;color:var(--danger);" data-del-notice="${esc(n.id)}" title="Eliminar aviso">${ico('trash', 13)}</button>
                       </div>
                     </div>
                     <h4 class="notice-title" style="margin-top:0.45rem;">${esc(n.title)}</h4>
@@ -326,12 +328,13 @@
 
       <details class="card" ${improvementAlerts.length > 0 ? 'open' : ''}>
         <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:750;list-style:none;">
-          <span>📉 Alertas de Plan de Mejora</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;">${ico('chart', 17)} Alertas de Plan de Mejora</span>
           <span class="badge ${improvementAlerts.length ? 'badge-danger' : 'badge-success'}">${improvementAlerts.length ? `${improvementAlerts.length} alertas` : 'Sin alertas'}</span>
         </summary>
         <div style="margin-top:0.85rem;border-top:1px solid var(--border);padding-top:0.85rem;">
         ${improvementAlerts.length === 0 ? `
           <div class="empty-state">
+            ${scn('empty-alerts', 84)}
             ${state.students.length === 0 ? 'Sin estudiantes registrados todavía.' : 'Todos los estudiantes están al día.'}
           </div>
         ` : `
