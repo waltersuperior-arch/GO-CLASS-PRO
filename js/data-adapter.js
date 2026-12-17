@@ -341,6 +341,74 @@
       } catch (_) {}
     }
 
+    setGoogleDriveToken(token) {
+      try {
+        const clean = String(token || '').trim();
+        if (clean) localStorage.setItem('goclass_google_provider_token_v1', clean);
+        else localStorage.removeItem('goclass_google_provider_token_v1');
+      } catch (_) {}
+    }
+
+    getGoogleDriveToken() {
+      try { return localStorage.getItem('goclass_google_provider_token_v1') || ''; } catch (_) { return ''; }
+    }
+
+    async saveFileToGoogleDrive({ fileName, mimeType = 'text/csv;charset=utf-8', content }) {
+      const token = this.getGoogleDriveToken();
+      if (!token) {
+        const err = new Error('NEED_DRIVE_AUTH');
+        err.code = 'NEED_DRIVE_AUTH';
+        throw err;
+      }
+      const authH = { Authorization: `Bearer ${token}` };
+
+      // 1. Buscar o crear carpeta "GO CLASS"
+      const q = encodeURIComponent("name='GO CLASS' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+      const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, { headers: authH });
+      if (searchRes.status === 401 || searchRes.status === 403) {
+        this.setGoogleDriveToken('');
+        const err = new Error('NEED_DRIVE_AUTH');
+        err.code = 'NEED_DRIVE_AUTH';
+        throw err;
+      }
+      if (!searchRes.ok) throw new Error('No se pudo conectar con Google Drive.');
+      const searchData = await searchRes.json();
+      let folderId = searchData.files?.[0]?.id || '';
+
+      if (!folderId) {
+        const createFolderRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+          method: 'POST',
+          headers: { ...authH, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'GO CLASS', mimeType: 'application/vnd.google-apps.folder' })
+        });
+        if (!createFolderRes.ok) throw new Error('No se pudo crear la carpeta GO CLASS en Drive.');
+        const folderObj = await createFolderRes.json();
+        folderId = folderObj.id;
+      }
+
+      // 2. Subir archivo dentro de la carpeta "GO CLASS"
+      const boundary = `-------goclass_${Date.now()}`;
+      const metadata = { name: fileName, parents: [folderId] };
+      const bodyParts = [
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`,
+        `--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n${content}\r\n`,
+        `--${boundary}--`
+      ];
+      const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', {
+        method: 'POST',
+        headers: { ...authH, 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body: new Blob(bodyParts, { type: `multipart/related; boundary=${boundary}` })
+      });
+      if (uploadRes.status === 401 || uploadRes.status === 403) {
+        this.setGoogleDriveToken('');
+        const err = new Error('NEED_DRIVE_AUTH');
+        err.code = 'NEED_DRIVE_AUTH';
+        throw err;
+      }
+      if (!uploadRes.ok) throw new Error('No se pudo guardar el archivo en Google Drive.');
+      return uploadRes.json();
+    }
+
     _supabaseHeaders(extra = {}) {
       const key = String(this.meta.supabaseAnonKey || '').trim();
       const headers = { apikey: key, ...extra };

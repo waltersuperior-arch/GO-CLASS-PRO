@@ -121,7 +121,7 @@
     return `<strong>${esc(label)}</strong>`;
   }
 
-  function exportTableExcelCsv(state, tableName) {
+  function buildTableExcelCsv(state, tableName) {
     const rows = state[tableName] || [];
     let headers = [];
     let matrix = [];
@@ -180,13 +180,51 @@
       matrix = rows.map((r) => headers.map((h) => typeof r[h] === 'object' && r[h] !== null ? JSON.stringify(r[h]) : (r[h] ?? '')));
     }
     const csvLines = [headers.map(csvCell).join(';'), ...matrix.map((row) => row.map(csvCell).join(';'))];
-    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    return {
+      fileName: `goclass-${state.tenantId}-${tableName}-${new Date().toISOString().slice(0, 10)}.csv`,
+      csvContent: '\uFEFF' + csvLines.join('\r\n')
+    };
+  }
+
+  function exportTableExcelCsv(state, tableName) {
+    const { fileName, csvContent } = buildTableExcelCsv(state, tableName);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `goclass-${state.tenantId}-${tableName}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = fileName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  async function saveToGoogleDriveOrPrompt(db, ctx, { fileName, mimeType, content }) {
+    try {
+      const saved = await db.saveFileToGoogleDrive({ fileName, mimeType, content });
+      if (ctx.sound) ctx.sound.success();
+      ctx.toast(`Guardado en Drive (carpeta GO CLASS): ${saved.name || fileName}`);
+    } catch (err) {
+      if (err && err.code === 'NEED_DRIVE_AUTH') {
+        ctx.openModal(`
+          <h3 style="margin-top:0;">Conectar Google Drive</h3>
+          <p style="font-size:0.86rem;color:var(--text-muted);">
+            Para guardar archivos en tu carpeta <strong>GO CLASS</strong> de Google Drive, inicia sesión con Google y acepta el permiso de Drive.
+          </p>
+          <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn" data-close-modal>Cancelar</button>
+            <button type="button" id="drive-auth-go-btn" class="btn btn-primary">Conectar con Google</button>
+          </div>
+        `, (modal) => {
+          modal.querySelector('#drive-auth-go-btn').addEventListener('click', () => {
+            ctx.closeModal();
+            const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname);
+            const scopes = encodeURIComponent('https://www.googleapis.com/auth/drive.file');
+            window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&scopes=${scopes}&redirect_to=${redirectTo}`;
+          });
+        });
+        return;
+      }
+      ctx.toast(err.message || 'No se pudo guardar en Google Drive.');
+    }
   }
 
   function renderAdminMasterView(container, ctx) {
@@ -376,6 +414,7 @@
               <button type="button" id="cloud-push-now-btn" class="btn">Subir a la nube</button>
               <button type="button" id="cloud-pull-now-btn" class="btn">Traer de la nube</button>
               <button type="button" id="export-backup-btn" class="btn">Exportar respaldo</button>
+              <button type="button" id="backup-drive-btn" class="btn">Respaldo en Drive</button>
               <button type="button" id="import-backup-btn" class="btn">Importar respaldo</button>
               <input type="file" id="import-backup-file" accept=".json,application/json" style="display:none;" />
               <button type="button" id="reset-zero-btn" class="btn btn-danger">Vaciar datos actuales</button>
@@ -398,6 +437,7 @@
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
             ${tables.map((t) => `<button type="button" class="btn btn-sm ${t.key === activeAuditTable ? 'btn-primary' : ''}" data-audit-tab="${t.key}">${esc(t.label)}</button>`).join('')}
             <button type="button" id="audit-export-csv-btn" class="btn btn-sm btn-primary">Descargar Excel</button>
+            <button type="button" id="audit-drive-csv-btn" class="btn btn-sm">Guardar en Drive</button>
             ${['students', 'teachers', 'subjects'].includes(activeAuditTable) ? `
               <button type="button" id="audit-import-csv-btn" class="btn btn-sm">Subir Excel</button>
               <input type="file" id="audit-import-csv-file" accept=".csv,text/csv" style="display:none;" />
@@ -619,6 +659,23 @@
       });
     }
 
+    const backupDriveBtn = container.querySelector('#backup-drive-btn');
+    if (backupDriveBtn) {
+      backupDriveBtn.addEventListener('click', async () => {
+        backupDriveBtn.disabled = true;
+        try {
+          const dateTag = new Date().toISOString().slice(0, 10);
+          await saveToGoogleDriveOrPrompt(db, ctx, {
+            fileName: `goclass-respaldo-${db.state.tenantId}-${dateTag}.json`,
+            mimeType: 'application/json;charset=utf-8',
+            content: JSON.stringify(db.state, null, 2)
+          });
+        } finally {
+          backupDriveBtn.disabled = false;
+        }
+      });
+    }
+
     const impBackupBtn = container.querySelector('#import-backup-btn');
     const impBackupFile = container.querySelector('#import-backup-file');
     if (impBackupBtn && impBackupFile) {
@@ -666,6 +723,23 @@
       csvExportBtn.addEventListener('click', () => {
         exportTableExcelCsv(state, activeAuditTable);
         ctx.toast(`Excel (${activeAuditTable}) descargado.`);
+      });
+    }
+
+    const csvDriveBtn = container.querySelector('#audit-drive-csv-btn');
+    if (csvDriveBtn) {
+      csvDriveBtn.addEventListener('click', async () => {
+        csvDriveBtn.disabled = true;
+        try {
+          const { fileName, csvContent } = buildTableExcelCsv(state, activeAuditTable);
+          await saveToGoogleDriveOrPrompt(db, ctx, {
+            fileName,
+            mimeType: 'text/csv;charset=utf-8',
+            content: csvContent
+          });
+        } finally {
+          csvDriveBtn.disabled = false;
+        }
       });
     }
 

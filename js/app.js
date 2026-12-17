@@ -366,6 +366,7 @@
     session.lockedSection = '';
     saveSession();
     if (db.setAuthToken) db.setAuthToken('');
+    if (db.setGoogleDriveToken) db.setGoogleDriveToken('');
     db.configureRoleSync(null);
     appShell.classList.add('hidden');
     authView.classList.remove('hidden');
@@ -686,7 +687,8 @@
     const domain = (db.state.settings.oauthDomain || '').trim();
     if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
       const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname);
-      window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
+      const scopes = encodeURIComponent('https://www.googleapis.com/auth/drive.file');
+      window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&scopes=${scopes}&redirect_to=${redirectTo}`;
       return;
     }
 
@@ -897,8 +899,10 @@
       return false;
     }
     const accessToken = params.get('access_token');
+    const providerToken = params.get('provider_token');
     if (!accessToken || !db.meta.supabaseUrl || !db.meta.supabaseAnonKey) return false;
     if (db.setAuthToken) db.setAuthToken(accessToken);
+    if (providerToken && db.setGoogleDriveToken) db.setGoogleDriveToken(providerToken);
 
     try {
       await db.pullCloudNow().catch(() => {});

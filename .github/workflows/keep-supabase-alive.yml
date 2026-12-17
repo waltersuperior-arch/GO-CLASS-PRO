@@ -1,0 +1,19 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Ejecuta cada 4 días a las 14:00 UTC para evitar pausa por inactividad (7 días)
+    - cron: '0 14 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://czyiwjgdsrarmokmopuz.supabase.co/rest/v1/goclass_tenant_state?select=tenant_id&limit=1" \
+            -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN6eWl3amdkc3Jhcm1va21vcHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTY3MzIsImV4cCI6MjExMjA3MjczMn0.dRLV4rZR5pKP5rWMpFHNrAxzV-8BNJvwwhMaPMEqUYI")
+          echo "Supabase HTTP status: $STATUS"
+          test "$STATUS" -eq 200

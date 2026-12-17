@@ -2,6 +2,8 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Anti-pausa automático de Supabase (`.github/workflows/keep-supabase-alive.yml`):** Tarea automática en GitHub Actions cada 4 días para evitar que el proyecto gratuito se suspenda por inactividad en vacaciones.
+- **Guardar en Google Drive (carpeta `GO CLASS`):** Nuevos botones *Guardar en Drive* (Excel de la tabla activa) y *Respaldo en Drive* (JSON completo) en Admin Master usando el permiso seguro `drive.file`.
 - **Lista global de instituciones en Admin Master (`js/data-adapter.js`, `js/views-admin.js`):** Admin Master consulta automáticamente Supabase al abrirse y muestra en *Institución activa* todos los establecimientos creados desde cualquier dispositivo (como `Colegio Católico`).
 - **Carga continua de estudiantes (`js/views-director.js`):** El acordeón *Cargar / Agregar Estudiantes* conserva su estado abierto entre guardados para facilitar cargar varias secciones seguidas.
 - **Correcciones de prueba en vivo (`styles.css`, `app.js`, `views-schedule.js`):** Corregido el hover blanco invisible en `.btn-primary`/`.btn-danger`, corregido el menú izquierdo de Configuración maestro-detalle a 1 columna limpia, agregadas las pestañas `Estudiantes`, `Horarios` y `Configuración` en la barra de Admin Master, y ocultado el badge numérico `p/s` de carga docente en la lista de Docentes.
