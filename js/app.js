@@ -265,10 +265,17 @@
     root.style.setProperty('--brand-primary-soft', hexToRgba(branding.primaryColor, 0.12));
     root.style.setProperty('--brand-accent', branding.accentColor);
 
-    document.title = `${branding.schoolName} · GO CLASS v0.7`;
+    const isMainIbc = tenantId === 'colegio-principal';
+    const displaySchoolName = (isMainIbc && (!branding.schoolName || branding.schoolName === 'GO CLASS'))
+      ? 'IBC Quezaltepeque'
+      : (branding.schoolName || 'GO CLASS');
+    const displayTagline = (isMainIbc && (!branding.tagline || branding.tagline === 'Plataforma Escolar Marca Blanca'))
+      ? 'Instituto de Bachillerato en Computación'
+      : (branding.tagline || '');
+
+    document.title = `${displaySchoolName} · GO CLASS v0.7`;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', branding.primaryColor);
 
-    const isMainIbc = tenantId === 'colegio-principal';
     const logoSrc = (branding.logoDataUrl && !(isMainIbc && branding.logoDataUrl === './assets/icon.svg'))
       ? branding.logoDataUrl
       : (isMainIbc ? './assets/ibc-logo.png' : './assets/icon.svg');
@@ -277,12 +284,12 @@
       if (img) img.src = logoSrc;
     });
 
-    document.getElementById('splash-title').textContent = branding.schoolName;
-    document.getElementById('auth-school-name').textContent = branding.schoolName;
-    document.getElementById('auth-school-tagline').textContent = branding.tagline;
+    document.getElementById('splash-title').textContent = displaySchoolName;
+    document.getElementById('auth-school-name').textContent = displaySchoolName;
+    document.getElementById('auth-school-tagline').textContent = displayTagline;
     document.getElementById('auth-tenant-label').textContent = isMainIbc ? 'IBC Quezaltepeque' : tenantId;
     document.getElementById('auth-oauth-domain').textContent = settings.oauthDomain ? `@${settings.oauthDomain}` : 'cuentas personales';
-    document.getElementById('topbar-school-name').textContent = branding.schoolName;
+    document.getElementById('topbar-school-name').textContent = displaySchoolName;
   }
 
   function getTabsForRole(role) {
