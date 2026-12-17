@@ -2107,6 +2107,11 @@
       return entry;
     }
 
+    isMasterEmail(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      return clean === 'waltersuperior@gmail.com';
+    }
+
     getDirectorEmails() {
       const list = this.state?.settings?.directorEmails;
       if (!Array.isArray(list) || list.length === 0) return ['waltersuperior@gmail.com'];

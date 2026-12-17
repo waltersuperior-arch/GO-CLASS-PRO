@@ -386,7 +386,14 @@
     lastAnimatedTab = session.activeTab;
     mainContent.classList.remove('is-tab-entering');
 
-    document.getElementById('topbar-role-badge').textContent = roleLabel(session.role);
+    document.getElementById('topbar-role-badge').textContent =
+      (db.isMasterEmail(session.email) && session.role === 'admin') ? 'Hola Master' : roleLabel(session.role);
+    const masterSwitch = document.getElementById('master-mode-switcher');
+    if (masterSwitch) {
+      const isMaster = db.isMasterEmail(session.email) && !session.veyon;
+      masterSwitch.classList.toggle('hidden', !isMaster);
+      if (isMaster) masterSwitch.value = session.role;
+    }
     document.getElementById('topbar-sync-badge').textContent =
       db.syncMode === 'supabase-realtime-ws' ? 'Supabase WS' :
       db.syncMode.includes('polling') ? 'Polling 5m' : 'Realtime Local';
@@ -710,6 +717,20 @@
     });
   });
 
+  const masterSwitchEl = document.getElementById('master-mode-switcher');
+  if (masterSwitchEl) {
+    masterSwitchEl.addEventListener('change', () => {
+      if (!db.isMasterEmail(session.email)) return;
+      const nextRole = masterSwitchEl.value;
+      const matchedTc = db.state.teachers.find((t) => (t.email || '').toLowerCase() === session.email.toLowerCase());
+      enterRole(nextRole, {
+        email: session.email,
+        userId: nextRole === 'teacher' ? (matchedTc?.id || null) : null
+      });
+      toast(`Hola Master · ${roleLabel(nextRole)}`);
+    });
+  }
+
   document.getElementById('logout-btn').addEventListener('click', logoutToRoleSelect);
 
   // Simulador de Reloj (Modo Laboratorio)
@@ -879,7 +900,42 @@
       const fullName = String(user.user_metadata?.full_name || user.user_metadata?.name || email).trim();
 
       const matchedTeacher = db.state.teachers.find((t) => (t.email || '').toLowerCase() === email);
+      const isMaster = db.isMasterEmail(email);
       const canBeDirector = db.isDirectorEmail(email);
+      if (isMaster) {
+        const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        authView.classList.remove('hidden');
+        toast('Hola Master');
+        openModal(`
+          <h3 style="margin-top:0;">Hola Master</h3>
+          <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0.2rem;">
+            Cuenta verificada: <strong>${escHtml(email)}</strong>. Elige el modo que deseas probar:
+          </p>
+          <div style="display:grid;gap:0.5rem;margin-top:0.85rem;">
+            <button type="button" class="btn btn-primary" data-pick-master-role="admin">Consola Master (Admin)</button>
+            <button type="button" class="btn" data-pick-master-role="director">Entrar como Dirección</button>
+            <button type="button" class="btn" data-pick-master-role="teacher">${matchedTeacher ? `Entrar como Docente (${escHtml(matchedTeacher.fullName)})` : 'Entrar como Docente'}</button>
+            <button type="button" class="btn" data-pick-master-role="student">Entrar como Estudiante</button>
+          </div>
+        `, (modal) => {
+          modal.querySelectorAll('[data-pick-master-role]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const role = btn.dataset.pickMasterRole;
+              closeModal();
+              if (role === 'teacher' && !matchedTeacher) {
+                openTeacherOnboardingModal({ email, fullName });
+                return;
+              }
+              enterRole(role, {
+                email,
+                userId: role === 'teacher' ? (matchedTeacher?.id || null) : null
+              });
+              toast(`Hola Master · ${roleLabel(role)}`);
+            });
+          });
+        });
+        return true;
+      }
       if (canBeDirector && !matchedTeacher) {
         enterRole('director', { email });
         toast(`Bienvenido a Dirección, ${fullName}.`);

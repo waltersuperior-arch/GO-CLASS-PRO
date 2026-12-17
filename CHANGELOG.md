@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Modo Master exclusivo (`waltersuperior@gmail.com`):** Saludo "Hola Master", selector exclusivo en barra superior para cambiar entre Admin, Dirección, Docente y Estudiante durante pruebas, y diseño renovado en la pantalla de inicio sin emojis.
 - **Alta rápida de Director al crear institución:** Admin Master puede asignar el correo del Director en el mismo paso de crear una institución nueva, y ese correo entra directo a Dirección al autenticarse con Google.
 - **Pendiente / Recordatorio:** Definir si la vinculación de docentes nuevos y estudiantes con Google llevará código de validación del Director o aprobación manual.
 - **Primer ingreso y vinculación de Docente (`js/app.js`):** Al iniciar sesión con Google como Docente sin perfil vinculado, muestra la lista de docentes para vincular la cuenta con 1 clic o un formulario para registrarse como docente nuevo (con nombre y correo prellenados).
