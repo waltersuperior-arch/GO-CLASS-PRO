@@ -11,6 +11,122 @@
 
   let activeAuditTable = 'students';
 
+  function csvCell(v) {
+    const s = String(v ?? '').replace(/\r?\n/g, ' ');
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+
+  function parseCsvText(text) {
+    const clean = String(text || '').replace(/^\uFEFF/, '');
+    const lines = clean.split(/\r?\n/).filter((l) => l.trim() !== '');
+    if (lines.length < 2) return { headers: [], rows: [] };
+    const first = lines[0];
+    const sep = (first.split(';').length > first.split(',').length) ? ';' : ',';
+    const parseLine = (line) => {
+      const out = [];
+      let cur = '';
+      let inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === sep && !inQ) {
+          out.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    };
+    const headers = parseLine(lines[0]);
+    const rows = lines.slice(1).map((ln) => {
+      const vals = parseLine(ln);
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = vals[idx] ?? ''; });
+      return obj;
+    });
+    return { headers, rows };
+  }
+
+  function teacherScheduleStats(state, teacherId) {
+    const blocks = (state.schedules || []).filter((sc) => !sc.isFree && sc.teacherId === teacherId);
+    const periods = blocks.reduce((acc, sc) => acc + (sc.isDoublePeriod ? 2 : 1), 0);
+    const classes = Array.from(new Set(blocks.map((sc) => `${sc.subject} (${sc.grade} ${sc.section})`)));
+    return { periods, classesText: classes.join(' | ') || 'Sin clases asignadas' };
+  }
+
+  function formatAuditSummary(state, tableName, r) {
+    if (tableName === 'teachers') {
+      const st = teacherScheduleStats(state, r.id);
+      const subs = Array.isArray(r.subjects) && r.subjects.length ? r.subjects.join(', ') : 'Sin materias';
+      return `<strong>${esc(r.fullName)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.specialty || 'Docente')}${r.email ? ` · ${esc(r.email)}` : ''} · <strong>${st.periods} per./sem</strong></div><div style="font-size:0.75rem;color:var(--text-muted);">Materias: ${esc(subs)}</div>`;
+    }
+    if (tableName === 'students') {
+      return `<strong>${esc(r.fullName)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.grade)} · ${esc(r.section)}${r.email ? ` · ${esc(r.email)}` : ''}${r.guardianPhone ? ` · Tel: ${esc(r.guardianPhone)}` : ''}</div>`;
+    }
+    if (tableName === 'subjects') {
+      return `<strong>${esc(r.name)}</strong> <span class="badge badge-neutral">${esc(r.grade)}</span><div style="font-size:0.78rem;color:var(--text-muted);">${r.weeklyPeriods ? `${r.weeklyPeriods} p/s` : 'Sin períodos fijos'} · Prioridad: ${esc(r.priority || 'normal')}</div>`;
+    }
+    if (tableName === 'schedules') {
+      const tc = (state.teachers || []).find((t) => t.id === r.teacherId);
+      return `<strong>${esc(r.subject || 'Libre')}</strong> <span class="badge badge-neutral">${esc(r.grade)} ${esc(r.section)}</span><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.dayOfWeek)} ${esc(r.startTime)}–${esc(r.endTime)}${tc ? ` · ${esc(tc.fullName)}` : ''}${r.isDoublePeriod ? ' · Doble' : ''}</div>`;
+    }
+    if (tableName === 'attendance') {
+      const st = (state.students || []).find((s) => s.id === r.studentId);
+      return `<strong>${esc(st ? st.fullName : r.studentId)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.date)} · Estado: ${esc(r.status)}</div>`;
+    }
+    if (tableName === 'notices') {
+      const acks = Array.isArray(r.ackBy) ? r.ackBy.length : 0;
+      return `<strong>${esc(r.title)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.category || 'general')} · Público: ${esc(r.audience || 'all')} · ${acks} enterados</div>`;
+    }
+    if (tableName === 'logs') {
+      return `<strong>${esc(r.title)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.subject)} · ${esc(r.grade)} ${esc(r.section)}${r.dueDate ? ` · Entrega: ${esc(r.dueDate)}` : ''}</div>`;
+    }
+    const label = r.name || r.title || r.fullName || r.grade || r.id;
+    return `<strong>${esc(label)}</strong>`;
+  }
+
+  function exportTableExcelCsv(state, tableName) {
+    const rows = state[tableName] || [];
+    let headers = [];
+    let matrix = [];
+    if (tableName === 'teachers') {
+      headers = ['ID', 'Nombre Completo', 'Correo', 'Especialidad', 'Materias', 'Max Periodos Semanales', 'Periodos Reales Asignados', 'Clases Asignadas'];
+      matrix = rows.map((r) => {
+        const st = teacherScheduleStats(state, r.id);
+        return [r.id, r.fullName, r.email || '', r.specialty || 'General', (r.subjects || []).join('; '), r.maxWeeklyPeriods || '', st.periods, st.classesText];
+      });
+    } else if (tableName === 'students') {
+      headers = ['ID', 'Nombre Completo', 'Grado', 'Seccion', 'Correo', 'Telefono Encargado', 'Salud', 'Codigo QR'];
+      matrix = rows.map((r) => [r.id, r.fullName, r.grade, r.section, r.email || '', r.guardianPhone || '', r.healthStatus || '', r.qrPayload || '']);
+    } else if (tableName === 'subjects') {
+      headers = ['ID', 'Grado', 'Materia', 'Periodos Semana', 'Prioridad', 'Color'];
+      matrix = rows.map((r) => [r.id, r.grade, r.name, r.weeklyPeriods || '', r.priority || 'normal', r.color || '']);
+    } else if (tableName === 'schedules') {
+      headers = ['ID', 'Dia', 'Inicio', 'Fin', 'Grado', 'Seccion', 'Materia', 'Docente', 'Salon', 'Doble'];
+      matrix = rows.map((r) => {
+        const tc = (state.teachers || []).find((t) => t.id === r.teacherId);
+        return [r.id, r.dayOfWeek, r.startTime, r.endTime, r.grade, r.section, r.subject, tc ? tc.fullName : '', r.room || '', r.isDoublePeriod ? 'Si' : 'No'];
+      });
+    } else {
+      const keySet = new Set();
+      rows.forEach((r) => Object.keys(r || {}).forEach((k) => keySet.add(k)));
+      headers = Array.from(keySet);
+      matrix = rows.map((r) => headers.map((h) => typeof r[h] === 'object' && r[h] !== null ? JSON.stringify(r[h]) : (r[h] ?? '')));
+    }
+    const csvLines = [headers.map(csvCell).join(','), ...matrix.map((row) => row.map(csvCell).join(','))];
+    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `goclass-${state.tenantId}-${tableName}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
   function renderAdminMasterView(container, ctx) {
     const db = global.GoClassDB;
     const state = db.state;
@@ -217,9 +333,14 @@
       <section class="card">
         <div class="card-header">
           <h3 class="card-title">📋 Registros del sistema</h3>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
             ${tables.map((t) => `<button type="button" class="btn btn-sm ${t.key === activeAuditTable ? 'btn-primary' : ''}" data-audit-tab="${t.key}">${esc(t.label)}</button>`).join('')}
-            <button type="button" id="audit-edit-json-btn" class="btn btn-sm">Editar JSON</button>
+            <button type="button" id="audit-export-csv-btn" class="btn btn-sm btn-primary">Descargar Excel</button>
+            ${['students', 'teachers', 'subjects'].includes(activeAuditTable) ? `
+              <button type="button" id="audit-import-csv-btn" class="btn btn-sm">Subir Excel</button>
+              <input type="file" id="audit-import-csv-file" accept=".csv,text/csv" style="display:none;" />
+            ` : ''}
+            <button type="button" id="audit-edit-json-btn" class="btn btn-sm">JSON</button>
           </div>
         </div>
 
@@ -242,7 +363,7 @@
                 ${rows.map((r) => `
                   <tr>
                     <td><code>${esc(r.id)}</code></td>
-                    <td><code>${esc(JSON.stringify(r).slice(0, 140))}${JSON.stringify(r).length > 140 ? '…' : ''}</code></td>
+                    <td>${formatAuditSummary(state, activeAuditTable, r)}</td>
                     <td style="white-space:nowrap;">
                       <button type="button" class="btn btn-sm" data-audit-edit="${esc(r.id)}">Editar</button>
                       <button type="button" class="btn btn-sm btn-danger" data-audit-del="${esc(r.id)}">Borrar</button>
@@ -462,6 +583,160 @@
         }
       });
     });
+
+    const csvExportBtn = container.querySelector('#audit-export-csv-btn');
+    if (csvExportBtn) {
+      csvExportBtn.addEventListener('click', () => {
+        exportTableExcelCsv(state, activeAuditTable);
+        ctx.toast(`Excel (${activeAuditTable}) descargado.`);
+      });
+    }
+
+    const csvImportBtn = container.querySelector('#audit-import-csv-btn');
+    const csvImportFile = container.querySelector('#audit-import-csv-file');
+    if (csvImportBtn && csvImportFile) {
+      csvImportBtn.addEventListener('click', () => csvImportFile.click());
+      csvImportFile.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const { rows: csvRows } = parseCsvText(reader.result);
+          if (!csvRows.length) {
+            ctx.toast('El archivo CSV está vacío o no tiene filas.');
+            return;
+          }
+          const current = state[activeAuditTable] || [];
+          const byId = new Map(current.map((x) => [x.id, x]));
+          const seenIds = new Set();
+          const toAdd = [];
+          const toUpdate = [];
+          let unchangedCount = 0;
+
+          const normRow = (raw) => {
+            if (activeAuditTable === 'students') {
+              return {
+                id: (raw['ID'] || '').trim(),
+                fullName: (raw['Nombre Completo'] || raw['Nombre'] || '').trim(),
+                grade: (raw['Grado'] || '').trim(),
+                section: (raw['Seccion'] || raw['Sección'] || '').trim() || 'Sección A',
+                email: (raw['Correo'] || '').trim(),
+                guardianPhone: (raw['Telefono Encargado'] || raw['Teléfono'] || '').trim(),
+                healthStatus: (raw['Salud'] || '').trim()
+              };
+            }
+            if (activeAuditTable === 'teachers') {
+              const subsRaw = (raw['Materias'] || '').trim();
+              const maxP = Number(raw['Max Periodos Semanales'] || 0);
+              return {
+                id: (raw['ID'] || '').trim(),
+                fullName: (raw['Nombre Completo'] || raw['Nombre'] || '').trim(),
+                email: (raw['Correo'] || '').trim(),
+                specialty: (raw['Especialidad'] || 'General').trim(),
+                subjects: subsRaw ? subsRaw.split(/[;,|]+/).map((s) => s.trim()).filter(Boolean) : [],
+                maxWeeklyPeriods: maxP > 0 ? maxP : null
+              };
+            }
+            return {
+              id: (raw['ID'] || '').trim(),
+              grade: (raw['Grado'] || '').trim(),
+              name: (raw['Materia'] || '').trim(),
+              weeklyPeriods: Number(raw['Periodos Semana'] || 0) || null,
+              priority: (raw['Prioridad'] || 'normal').trim() || 'normal',
+              color: (raw['Color'] || '').trim()
+            };
+          };
+
+          csvRows.forEach((raw) => {
+            const nr = normRow(raw);
+            if ((activeAuditTable === 'subjects' && !nr.name) || (activeAuditTable !== 'subjects' && !nr.fullName)) return;
+            const existing = nr.id && byId.get(nr.id);
+            if (existing) {
+              seenIds.add(existing.id);
+              const changes = [];
+              if (activeAuditTable === 'students') {
+                if (existing.fullName !== nr.fullName) changes.push('Nombre');
+                if (existing.grade !== nr.grade) changes.push('Grado');
+                if (existing.section !== nr.section) changes.push('Sección');
+                if ((existing.email || '') !== nr.email) changes.push('Correo');
+                if ((existing.guardianPhone || '') !== nr.guardianPhone) changes.push('Teléfono');
+                if ((existing.healthStatus || '') !== nr.healthStatus) changes.push('Salud');
+              } else if (activeAuditTable === 'teachers') {
+                if (existing.fullName !== nr.fullName) changes.push('Nombre');
+                if ((existing.email || '') !== nr.email) changes.push('Correo');
+                if ((existing.specialty || 'General') !== nr.specialty) changes.push('Especialidad');
+                if ((existing.subjects || []).join('; ') !== nr.subjects.join('; ')) changes.push('Materias');
+                if ((existing.maxWeeklyPeriods || null) !== nr.maxWeeklyPeriods) changes.push('Tope');
+              } else {
+                if (existing.grade !== nr.grade) changes.push('Grado');
+                if (existing.name !== nr.name) changes.push('Materia');
+                if ((existing.weeklyPeriods || null) !== nr.weeklyPeriods) changes.push('Períodos');
+                if ((existing.priority || 'normal') !== nr.priority) changes.push('Prioridad');
+              }
+              if (changes.length) toUpdate.push({ existing, nr, changes });
+              else unchangedCount++;
+            } else {
+              toAdd.push(nr);
+            }
+          });
+
+          const toRemove = current.filter((x) => !seenIds.has(x.id));
+          if (toAdd.length === 0 && toUpdate.length === 0 && toRemove.length === 0) {
+            ctx.toast('La base de datos ya está actualizada: 0 cambios.');
+            return;
+          }
+
+          ctx.openModal(`
+            <h3 style="margin-top:0;">Comparación de Excel (${esc(activeAuditTable)})</h3>
+            <div style="display:grid;gap:0.45rem;margin:0.75rem 0;">
+              <div class="alert-banner alert-info"><strong>${toAdd.length}</strong> registro(s) nuevo(s) por agregar</div>
+              <div class="alert-banner alert-warning"><strong>${toUpdate.length}</strong> registro(s) modificado(s) por actualizar</div>
+              <div class="alert-banner" style="background:var(--surface-muted);"><strong>${toRemove.length}</strong> registro(s) actuales que no vienen en el Excel · ${unchangedCount} sin cambios</div>
+            </div>
+            ${toUpdate.length ? `
+              <div style="max-height:140px;overflow:auto;font-size:0.78rem;margin-bottom:0.65rem;padding:0.5rem;background:var(--surface-muted);border-radius:10px;">
+                ${toUpdate.slice(0, 12).map((u) => `<div>• <strong>${esc(u.nr.fullName || u.nr.name)}</strong>: ${esc(u.changes.join(', '))}</div>`).join('')}
+              </div>
+            ` : ''}
+            ${toRemove.length ? `
+              <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.82rem;margin-bottom:0.75rem;cursor:pointer;">
+                <input type="checkbox" id="csv-apply-deletes" />
+                <span>Eliminar también los ${toRemove.length} registro(s) que faltan en el Excel</span>
+              </label>
+            ` : ''}
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+              <button type="button" class="btn" data-close-modal>Cancelar</button>
+              <button type="button" id="csv-confirm-apply" class="btn btn-primary">Aplicar cambios</button>
+            </div>
+          `, (modal) => {
+            modal.querySelector('#csv-confirm-apply').addEventListener('click', () => {
+              const delMissing = Boolean(modal.querySelector('#csv-apply-deletes')?.checked);
+              if (activeAuditTable === 'students') {
+                toUpdate.forEach((u) => db.updateStudent(u.existing.id, u.nr));
+                if (toAdd.length) db.addStudentsBulkOrSingle(toAdd);
+              } else if (activeAuditTable === 'teachers') {
+                toUpdate.forEach((u) => db.updateTeacher(u.existing.id, u.nr));
+                if (toAdd.length) db.addTeachersBulkOrSingle(toAdd);
+              } else if (activeAuditTable === 'subjects') {
+                toUpdate.forEach((u) => {
+                  Object.assign(u.existing, u.nr);
+                });
+                toAdd.forEach((a) => db.addSubject({ grade: a.grade, name: a.name, weeklyPeriods: a.weeklyPeriods, priority: a.priority, color: a.color }));
+                db._persist('csv-subjects');
+              }
+              if (delMissing) {
+                toRemove.forEach((r) => db.deleteTableRow(activeAuditTable, r.id));
+              }
+              ctx.closeModal();
+              ctx.render();
+              ctx.toast(`Cambios aplicados: +${toAdd.length}, ${toUpdate.length} editados${delMissing ? `, -${toRemove.length}` : ''}.`);
+            });
+          });
+        };
+        reader.readAsText(file, 'UTF-8');
+        csvImportFile.value = '';
+      });
+    }
 
     container.querySelectorAll('[data-audit-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {

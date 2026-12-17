@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Tablas legibles y sincronización Excel en Admin Master (`js/views-admin.js`):** Vista humana en pantalla (incluyendo clases y períodos semanales por docente), botón **Descargar Excel (CSV)** por tabla y **Subir Excel (CSV)** con comparador automático de nuevos, modificados y faltantes antes de aplicar cambios.
 - **Nombre visible IBC Quezaltepeque:** La etiqueta de institución principal muestra `IBC Quezaltepeque` en lugar de `colegio-principal` manteniendo intactos los datos sincronizados en la nube.
 - **Escudo oficial del IBC y créditos de autor:** Personalización del establecimiento principal con el escudo oficial (`assets/ibc-logo.png`) y pie de página en todas las vistas con los derechos de autor (`Lic. Walter Omar Ramírez Cardona`).
 - **Modo Master exclusivo (`waltersuperior@gmail.com`):** Saludo "Hola Master", selector exclusivo en barra superior para cambiar entre Admin, Dirección, Docente y Estudiante durante pruebas, y diseño renovado en la pantalla de inicio sin emojis.
