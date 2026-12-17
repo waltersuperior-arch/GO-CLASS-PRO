@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Confirmación visual QR de 1.5s:** Pantallazo verde con check y nombre en grande si pertenece a la clase, y pantallazo rojo si el código no existe o pertenece a otra sección.
 - **Escáner QR mejorado en tablet (`js/views-teacher.js`):** Recuadro de cámara más amplio (`220px` guía), animación de confirmación de ~1.2s con nombre y estado legible, y lista en vivo de estudiantes que faltan por llegar que se va reduciendo conforme escanean.
 - **Tablas legibles y sincronización Excel en Admin Master (`js/views-admin.js`):** Vista humana en pantalla (incluyendo clases y períodos semanales por docente), botón **Descargar Excel (CSV)** por tabla y **Subir Excel (CSV)** con comparador automático de nuevos, modificados y faltantes antes de aplicar cambios.
 - **Nombre visible IBC Quezaltepeque:** La etiqueta de institución principal muestra `IBC Quezaltepeque` en lugar de `colegio-principal` manteniendo intactos los datos sincronizados en la nube.

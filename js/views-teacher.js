@@ -1702,22 +1702,22 @@
           }
           renderPendingStudents();
 
-          function showBanner(bg, color, text, cardHtml = '') {
+          function showBanner(bg, color, text, cardHtml = '', tone = 'ok') {
             bannerEl.style.display = 'block';
             bannerEl.style.background = bg;
             bannerEl.style.color = color;
             bannerEl.innerHTML = text;
             if (cardHtml && overlayEl && cardEl) {
               cardEl.innerHTML = cardHtml;
-              overlayEl.classList.remove('is-visible');
+              overlayEl.classList.remove('is-visible', 'is-ok', 'is-error');
               void overlayEl.offsetWidth;
-              overlayEl.classList.add('is-visible');
+              overlayEl.classList.add('is-visible', tone === 'error' ? 'is-error' : 'is-ok');
             }
             if (flashTimer) clearTimeout(flashTimer);
             flashTimer = setTimeout(() => {
               bannerEl.style.display = 'none';
-              if (overlayEl) overlayEl.classList.remove('is-visible');
-            }, 1300);
+              if (overlayEl) overlayEl.classList.remove('is-visible', 'is-ok', 'is-error');
+            }, 1550);
           }
 
           function handleQrCode(rawVal) {
@@ -1730,10 +1730,31 @@
             const st = db.findStudentByQr(code);
             if (!st) {
               if (ctx.sound) ctx.sound.warning();
-              showBanner('#fef2f2', '#b91c1c', `❌ Código no reconocido`);
+              showBanner(
+                '#fef2f2',
+                '#b91c1c',
+                `<div style="font-size:1.05rem;">Código no reconocido</div>`,
+                `<div style="width:54px;height:54px;border-radius:999px;background:#dc2626;color:#fff;display:grid;place-items:center;margin:0 auto 0.5rem;font-size:1.75rem;font-weight:900;">✕</div>
+                 <div style="font-size:1.3rem;font-weight:900;color:#b91c1c;">No reconocido</div>
+                 <div style="font-size:0.86rem;color:#7f1d1d;font-weight:700;margin-top:0.2rem;">Este QR no pertenece a ningún estudiante</div>`,
+                'error'
+              );
               return;
             }
             const sameSec = st.grade === activeSection.grade && st.section === activeSection.section;
+            if (!sameSec) {
+              if (ctx.sound) ctx.sound.warning();
+              showBanner(
+                '#fef2f2',
+                '#b91c1c',
+                `<div style="font-size:1.05rem;">${esc(st.fullName)} no pertenece a esta clase</div>`,
+                `<div style="width:54px;height:54px;border-radius:999px;background:#dc2626;color:#fff;display:grid;place-items:center;margin:0 auto 0.5rem;font-size:1.75rem;font-weight:900;">✕</div>
+                 <div style="font-size:1.35rem;font-weight:900;color:#0f172a;line-height:1.15;">${esc(st.fullName)}</div>
+                 <div style="font-size:0.88rem;color:#dc2626;font-weight:800;margin-top:0.3rem;">No es de esta clase (${esc(st.grade)} · ${esc(st.section)})</div>`,
+                'error'
+              );
+              return;
+            }
             const isLateDir = db.getTodayOfficeLateSet().has(st.id);
             db.setAttendanceStatus({
               studentId: st.id,
@@ -1745,25 +1766,16 @@
             });
             if (ctx.sound) ctx.sound.success();
             renderPendingStudents();
-            if (sameSec) {
-              const badgeColor = isLateDir ? '#d97706' : '#16a34a';
-              showBanner(
-                isLateDir ? '#fffbeb' : '#dcfce7',
-                isLateDir ? '#92400e' : '#166534',
-                `<div style="font-size:1.05rem;">${esc(st.fullName)} · ${isLateDir ? 'Tarde en Dirección' : 'Presente'}</div>`,
-                `<div style="width:48px;height:48px;border-radius:999px;background:${badgeColor};color:#fff;display:grid;place-items:center;margin:0 auto 0.45rem;font-size:1.5rem;font-weight:900;">✓</div>
-                 <div style="font-size:1.15rem;font-weight:900;">${esc(st.fullName)}</div>
-                 <div style="font-size:0.84rem;color:${badgeColor};font-weight:800;margin-top:0.2rem;">${isLateDir ? 'Tarde en Dirección' : 'Asistencia registrada'}</div>`
-              );
-            } else {
-              showBanner(
-                '#fffbeb',
-                '#92400e',
-                `<div style="font-size:1rem;">${esc(st.fullName)} (${esc(st.grade)} · ${esc(st.section)})</div>`,
-                `<div style="font-size:1.05rem;font-weight:900;">${esc(st.fullName)}</div>
-                 <div style="font-size:0.82rem;color:#b45309;font-weight:700;margin-top:0.2rem;">${esc(st.grade)} · ${esc(st.section)} (Presente)</div>`
-              );
-            }
+            const badgeColor = isLateDir ? '#d97706' : '#16a34a';
+            showBanner(
+              isLateDir ? '#fffbeb' : '#dcfce7',
+              isLateDir ? '#92400e' : '#166534',
+              `<div style="font-size:1.05rem;">${esc(st.fullName)} · ${isLateDir ? 'Tarde en Dirección' : 'Presente'}</div>`,
+              `<div style="width:56px;height:56px;border-radius:999px;background:${badgeColor};color:#fff;display:grid;place-items:center;margin:0 auto 0.55rem;font-size:1.85rem;font-weight:900;">✓</div>
+               <div style="font-size:1.45rem;font-weight:900;line-height:1.15;color:#0f172a;">${esc(st.fullName)}</div>
+               <div style="font-size:0.9rem;color:${badgeColor};font-weight:800;margin-top:0.3rem;">${isLateDir ? 'Tarde en Dirección' : 'Presente · Asistencia registrada'}</div>`,
+              'ok'
+            );
           }
 
           modal.querySelector('#qr-close-btn').addEventListener('click', () => {
