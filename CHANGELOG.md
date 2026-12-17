@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Excel legible de Asistencia y Suplencias (`js/views-admin.js`):** Al descargar Asistencia o Coberturas en Excel, traduce automáticamente los códigos internos a nombres reales de estudiantes, grados, secciones, docentes, hora local y estados en español (*Presente*, *Tarde en Dirección*, *Ausente*, *Permiso*).
 - **Privacidad de carga docente:** La cantidad de períodos diarios/semanales de cada docente se mantiene como cálculo interno para el orden equitativo de suplencias, pero ya no se muestra en las tarjetas ni recomendaciones visibles.
 - **Confirmación visual QR de 1.5s:** Pantallazo verde con check y nombre en grande si pertenece a la clase, y pantallazo rojo si el código no existe o pertenece a otra sección.
 - **Escáner QR mejorado en tablet (`js/views-teacher.js`):** Recuadro de cámara más amplio (`220px` guía), animación de confirmación de ~1.2s con nombre y estado legible, y lista en vivo de estudiantes que faltan por llegar que se va reduciendo conforme escanean.

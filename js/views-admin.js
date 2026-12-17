@@ -35,7 +35,37 @@
         } else if (ch === sep && !inQ) {
           out.push(cur.trim());
           cur = '';
-        } else {
+        } else if (tableName === 'attendance') {
+      const statusMap = { present: 'Presente', absent: 'Ausente', late: 'Tarde', late_office: 'Tarde en Dirección', excused: 'Permiso' };
+      const roleMap = { director: 'Dirección', teacher: 'Docente', admin: 'Admin' };
+      headers = ['Fecha', 'Hora', 'Estudiante', 'Grado', 'Seccion', 'Estado', 'Registrado por', 'Docente', 'ID'];
+      matrix = rows.map((r) => {
+        const st = (state.students || []).find((s) => s.id === r.studentId);
+        const tc = (state.teachers || []).find((t) => t.id === r.takenByTeacherId);
+        let timeStr = '';
+        try {
+          if (r.updatedAt) timeStr = new Date(r.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {}
+        return [
+          r.date || '',
+          timeStr,
+          st ? st.fullName : (r.studentId || ''),
+          st ? st.grade : '',
+          st ? st.section : '',
+          statusMap[r.status] || r.status || '',
+          roleMap[r.sourceRole] || r.sourceRole || '',
+          tc ? tc.fullName : '',
+          r.id || ''
+        ];
+      });
+    } else if (tableName === 'coverages') {
+      headers = ['Fecha', 'Dia', 'Inicio', 'Fin', 'Grado', 'Seccion', 'Materia', 'Titular', 'Suplente', 'ID'];
+      matrix = rows.map((r) => {
+        const orig = (state.teachers || []).find((t) => t.id === r.originalTeacherId);
+        const cov = (state.teachers || []).find((t) => t.id === r.coverTeacherId);
+        return [r.date || '', r.dayOfWeek || '', r.startTime || '', r.endTime || '', r.grade || '', r.section || '', r.subject || '', orig ? orig.fullName : '', cov ? cov.fullName : '', r.id || ''];
+      });
+    } else {
           cur += ch;
         }
       }
@@ -76,7 +106,8 @@
     }
     if (tableName === 'attendance') {
       const st = (state.students || []).find((s) => s.id === r.studentId);
-      return `<strong>${esc(st ? st.fullName : r.studentId)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.date)} · Estado: ${esc(r.status)}</div>`;
+      const statusMap = { present: 'Presente', absent: 'Ausente', late: 'Tarde', late_office: 'Tarde en Dirección', excused: 'Permiso' };
+      return `<strong>${esc(st ? st.fullName : r.studentId)}</strong>${st ? ` <span class="badge badge-neutral">${esc(st.grade)} ${esc(st.section)}</span>` : ''}<div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.date)} · ${esc(statusMap[r.status] || r.status)}</div>`;
     }
     if (tableName === 'notices') {
       const acks = Array.isArray(r.ackBy) ? r.ackBy.length : 0;
@@ -110,6 +141,36 @@
       matrix = rows.map((r) => {
         const tc = (state.teachers || []).find((t) => t.id === r.teacherId);
         return [r.id, r.dayOfWeek, r.startTime, r.endTime, r.grade, r.section, r.subject, tc ? tc.fullName : '', r.room || '', r.isDoublePeriod ? 'Si' : 'No'];
+      });
+    } else if (tableName === 'attendance') {
+      const statusMap = { present: 'Presente', absent: 'Ausente', late: 'Tarde', late_office: 'Tarde en Dirección', excused: 'Permiso' };
+      const roleMap = { director: 'Dirección', teacher: 'Docente', admin: 'Admin' };
+      headers = ['Fecha', 'Hora', 'Estudiante', 'Grado', 'Seccion', 'Estado', 'Registrado por', 'Docente', 'ID'];
+      matrix = rows.map((r) => {
+        const st = (state.students || []).find((s) => s.id === r.studentId);
+        const tc = (state.teachers || []).find((t) => t.id === r.takenByTeacherId);
+        let timeStr = '';
+        try {
+          if (r.updatedAt) timeStr = new Date(r.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {}
+        return [
+          r.date || '',
+          timeStr,
+          st ? st.fullName : (r.studentId || ''),
+          st ? st.grade : '',
+          st ? st.section : '',
+          statusMap[r.status] || r.status || '',
+          roleMap[r.sourceRole] || r.sourceRole || '',
+          tc ? tc.fullName : '',
+          r.id || ''
+        ];
+      });
+    } else if (tableName === 'coverages') {
+      headers = ['Fecha', 'Dia', 'Inicio', 'Fin', 'Grado', 'Seccion', 'Materia', 'Titular', 'Suplente', 'ID'];
+      matrix = rows.map((r) => {
+        const orig = (state.teachers || []).find((t) => t.id === r.originalTeacherId);
+        const cov = (state.teachers || []).find((t) => t.id === r.coverTeacherId);
+        return [r.date || '', r.dayOfWeek || '', r.startTime || '', r.endTime || '', r.grade || '', r.section || '', r.subject || '', orig ? orig.fullName : '', cov ? cov.fullName : '', r.id || ''];
       });
     } else {
       const keySet = new Set();
@@ -667,7 +728,37 @@
                 if ((existing.specialty || 'General') !== nr.specialty) changes.push('Especialidad');
                 if ((existing.subjects || []).join('; ') !== nr.subjects.join('; ')) changes.push('Materias');
                 if ((existing.maxWeeklyPeriods || null) !== nr.maxWeeklyPeriods) changes.push('Tope');
-              } else {
+              } else if (tableName === 'attendance') {
+      const statusMap = { present: 'Presente', absent: 'Ausente', late: 'Tarde', late_office: 'Tarde en Dirección', excused: 'Permiso' };
+      const roleMap = { director: 'Dirección', teacher: 'Docente', admin: 'Admin' };
+      headers = ['Fecha', 'Hora', 'Estudiante', 'Grado', 'Seccion', 'Estado', 'Registrado por', 'Docente', 'ID'];
+      matrix = rows.map((r) => {
+        const st = (state.students || []).find((s) => s.id === r.studentId);
+        const tc = (state.teachers || []).find((t) => t.id === r.takenByTeacherId);
+        let timeStr = '';
+        try {
+          if (r.updatedAt) timeStr = new Date(r.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {}
+        return [
+          r.date || '',
+          timeStr,
+          st ? st.fullName : (r.studentId || ''),
+          st ? st.grade : '',
+          st ? st.section : '',
+          statusMap[r.status] || r.status || '',
+          roleMap[r.sourceRole] || r.sourceRole || '',
+          tc ? tc.fullName : '',
+          r.id || ''
+        ];
+      });
+    } else if (tableName === 'coverages') {
+      headers = ['Fecha', 'Dia', 'Inicio', 'Fin', 'Grado', 'Seccion', 'Materia', 'Titular', 'Suplente', 'ID'];
+      matrix = rows.map((r) => {
+        const orig = (state.teachers || []).find((t) => t.id === r.originalTeacherId);
+        const cov = (state.teachers || []).find((t) => t.id === r.coverTeacherId);
+        return [r.date || '', r.dayOfWeek || '', r.startTime || '', r.endTime || '', r.grade || '', r.section || '', r.subject || '', orig ? orig.fullName : '', cov ? cov.fullName : '', r.id || ''];
+      });
+    } else {
                 if (existing.grade !== nr.grade) changes.push('Grado');
                 if (existing.name !== nr.name) changes.push('Materia');
                 if ((existing.weeklyPeriods || null) !== nr.weeklyPeriods) changes.push('Períodos');
@@ -675,7 +766,37 @@
               }
               if (changes.length) toUpdate.push({ existing, nr, changes });
               else unchangedCount++;
-            } else {
+            } else if (tableName === 'attendance') {
+      const statusMap = { present: 'Presente', absent: 'Ausente', late: 'Tarde', late_office: 'Tarde en Dirección', excused: 'Permiso' };
+      const roleMap = { director: 'Dirección', teacher: 'Docente', admin: 'Admin' };
+      headers = ['Fecha', 'Hora', 'Estudiante', 'Grado', 'Seccion', 'Estado', 'Registrado por', 'Docente', 'ID'];
+      matrix = rows.map((r) => {
+        const st = (state.students || []).find((s) => s.id === r.studentId);
+        const tc = (state.teachers || []).find((t) => t.id === r.takenByTeacherId);
+        let timeStr = '';
+        try {
+          if (r.updatedAt) timeStr = new Date(r.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {}
+        return [
+          r.date || '',
+          timeStr,
+          st ? st.fullName : (r.studentId || ''),
+          st ? st.grade : '',
+          st ? st.section : '',
+          statusMap[r.status] || r.status || '',
+          roleMap[r.sourceRole] || r.sourceRole || '',
+          tc ? tc.fullName : '',
+          r.id || ''
+        ];
+      });
+    } else if (tableName === 'coverages') {
+      headers = ['Fecha', 'Dia', 'Inicio', 'Fin', 'Grado', 'Seccion', 'Materia', 'Titular', 'Suplente', 'ID'];
+      matrix = rows.map((r) => {
+        const orig = (state.teachers || []).find((t) => t.id === r.originalTeacherId);
+        const cov = (state.teachers || []).find((t) => t.id === r.coverTeacherId);
+        return [r.date || '', r.dayOfWeek || '', r.startTime || '', r.endTime || '', r.grade || '', r.section || '', r.subject || '', orig ? orig.fullName : '', cov ? cov.fullName : '', r.id || ''];
+      });
+    } else {
               toAdd.push(nr);
             }
           });
