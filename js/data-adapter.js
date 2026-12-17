@@ -807,21 +807,16 @@
           reasons.push('Sin clases ese día');
         } else if (dayPeriods <= 2) {
           score += 16;
-          reasons.push(`Solo ${dayPeriods} per. ese día`);
         } else {
           score -= Math.min(12, dayPeriods * 2);
-          reasons.push(`${dayPeriods} per. ese día`);
         }
         if (remainingCap !== null) {
           if (remainingCap > 0) {
             score += 25 + Math.min(15, remainingCap);
-            reasons.push(`Carga ${weeklyPeriods}/${maxWeekly} (disponible)`);
+            reasons.push('Disponible');
           } else {
             score -= 20;
-            reasons.push(`En tope semanal (${weeklyPeriods}/${maxWeekly})`);
           }
-        } else {
-          reasons.push(`Carga ${weeklyPeriods} períodos/sem`);
         }
 
         if (teachesSubject) {

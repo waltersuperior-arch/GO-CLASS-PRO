@@ -1,4 +1,4 @@
-const CACHE_NAME = 'go-class-v0.7-cache-32';
+const CACHE_NAME = 'go-class-v0.7-cache-33';
 const APP_SHELL = [
   './',
   './index.html',

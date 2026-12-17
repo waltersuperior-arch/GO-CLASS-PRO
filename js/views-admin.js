@@ -60,9 +60,8 @@
 
   function formatAuditSummary(state, tableName, r) {
     if (tableName === 'teachers') {
-      const st = teacherScheduleStats(state, r.id);
       const subs = Array.isArray(r.subjects) && r.subjects.length ? r.subjects.join(', ') : 'Sin materias';
-      return `<strong>${esc(r.fullName)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.specialty || 'Docente')}${r.email ? ` · ${esc(r.email)}` : ''} · <strong>${st.periods} per./sem</strong></div><div style="font-size:0.75rem;color:var(--text-muted);">Materias: ${esc(subs)}</div>`;
+      return `<strong>${esc(r.fullName)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.specialty || 'Docente')}${r.email ? ` · ${esc(r.email)}` : ''}</div><div style="font-size:0.75rem;color:var(--text-muted);">Materias: ${esc(subs)}</div>`;
     }
     if (tableName === 'students') {
       return `<strong>${esc(r.fullName)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(r.grade)} · ${esc(r.section)}${r.email ? ` · ${esc(r.email)}` : ''}${r.guardianPhone ? ` · Tel: ${esc(r.guardianPhone)}` : ''}</div>`;
