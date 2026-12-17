@@ -2897,6 +2897,18 @@ body::after {
   color: var(--text-main);
 }
 
+.brand-logo-btn {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+.brand-logo-btn img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
 
 
 

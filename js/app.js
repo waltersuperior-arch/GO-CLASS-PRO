@@ -525,7 +525,7 @@
     clearTimeout(logoTapTimer);
     logoTapTimer = setTimeout(() => {
       logoTapCount = 0;
-    }, 2200);
+    }, 3500);
 
     if (logoTapCount >= 5) {
       logoTapCount = 0;
