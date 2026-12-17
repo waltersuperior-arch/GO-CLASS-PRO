@@ -2719,11 +2719,14 @@
     const subjects = db.state.subjects || [];
     const currentSubs = new Set((tc.subjects || []).map((s) => s.toLowerCase()));
     ctx.openModal(`
-      <h3 style="margin-top:0;">⚙️ Materias, Tope y Preferencias · ${esc(tc.fullName)}</h3>
+      <h3 style="margin-top:0;">Materias y Preferencias · ${esc(tc.fullName)}</h3>
       <form id="teacher-prefs-form">
         ${subjects.length ? `
           <div class="field">
-            <label>Materias que imparte (por grado)</label>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.3rem;">
+              <label style="margin:0;">Marca todas las materias que imparte</label>
+              <span id="tp-selected-count" class="badge badge-primary">${currentSubs.size} seleccionada(s)</span>
+            </div>
             ${renderSubjectsGroupedByGradePicker(db, { inputName: 'tp-subjects', selectedSet: currentSubs, maxHeight: '260px' })}
           </div>
         ` : ''}
@@ -2751,6 +2754,16 @@
       </form>
     `, (modal) => {
       bindSubjectPickerEvents(modal);
+      const countBadge = modal.querySelector('#tp-selected-count');
+      const updateSubCount = () => {
+        if (!countBadge) return;
+        const n = modal.querySelectorAll('input[name="tp-subjects"]:checked').length;
+        countBadge.textContent = `${n} seleccionada(s)`;
+      };
+      modal.querySelectorAll('input[name="tp-subjects"]').forEach((cb) => cb.addEventListener('change', updateSubCount));
+      modal.addEventListener('click', (ev) => {
+        if (ev.target.closest('button')) setTimeout(updateSubCount, 0);
+      });
       modal.querySelector('#teacher-prefs-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const maxVal = modal.querySelector('#tp-max').value;
