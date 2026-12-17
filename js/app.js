@@ -516,6 +516,107 @@
     }
   });
 
+  function openTeacherOnboardingModal({ email, fullName = '' }) {
+    const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const teachers = db.state.teachers || [];
+    const unlinked = teachers.filter((t) => !(t.email || '').trim());
+    const listToShow = unlinked.length > 0 ? unlinked : teachers;
+    const subjects = db.state.subjects || [];
+    const uniqueSubNames = Array.from(new Set(subjects.map((s) => s.name).filter(Boolean)));
+
+    const renderCreateForm = (modal) => {
+      modal.innerHTML = `
+        <h3 style="margin-top:0;">Registro de Docente Nuevo</h3>
+        <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
+          Completa tus datos para crear y vincular tu perfil docente.
+        </p>
+        <form id="tc-onboard-create-form">
+          <div class="field">
+            <label for="tc-ob-name">Nombre completo</label>
+            <input id="tc-ob-name" class="input" value="${escHtml(fullName)}" placeholder="Prof. Nombre Apellido" required />
+          </div>
+          <div class="field">
+            <label for="tc-ob-email">Correo de Google</label>
+            <input id="tc-ob-email" type="email" class="input" value="${escHtml(email)}" readonly />
+          </div>
+          <div class="field">
+            <label for="tc-ob-spec">Especialidad</label>
+            <input id="tc-ob-spec" class="input" placeholder="ej. Computación, Matemática, General" value="General" />
+          </div>
+          ${uniqueSubNames.length ? `
+            <div class="field">
+              <label>Materias que impartes (opcional)</label>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;max-height:140px;overflow:auto;padding:0.2rem 0;">
+                ${uniqueSubNames.map((sub) => `
+                  <label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.78rem;background:var(--surface-muted);padding:0.22rem 0.5rem;border-radius:8px;border:1px solid var(--border);cursor:pointer;">
+                    <input type="checkbox" name="tc-ob-subs" value="${escHtml(sub)}" /> ${escHtml(sub)}
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
+            ${listToShow.length ? `<button type="button" id="tc-ob-back-list" class="btn">Volver a la lista</button>` : `<button type="button" class="btn" data-close-modal>Cancelar</button>`}
+            <button type="submit" class="btn btn-primary">Guardar y entrar</button>
+          </div>
+        </form>
+      `;
+      const backBtn = modal.querySelector('#tc-ob-back-list');
+      if (backBtn) backBtn.addEventListener('click', () => openTeacherOnboardingModal({ email, fullName }));
+      modal.querySelector('#tc-onboard-create-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameVal = modal.querySelector('#tc-ob-name').value.trim();
+        if (!nameVal) return toast('Escribe tu nombre completo.');
+        const pickedSubs = Array.from(modal.querySelectorAll('input[name="tc-ob-subs"]:checked')).map((i) => i.value);
+        const [created] = db.addTeachersBulkOrSingle([{
+          fullName: nameVal,
+          email,
+          specialty: modal.querySelector('#tc-ob-spec').value.trim() || 'General',
+          subjects: pickedSubs
+        }]);
+        closeModal();
+        enterRole('teacher', { email, userId: created.id });
+        toast(`Perfil creado y vinculado: ${created.fullName}`);
+      });
+    };
+
+    if (listToShow.length === 0) {
+      openModal('<div></div>', (modal) => renderCreateForm(modal));
+      return;
+    }
+
+    openModal(`
+      <h3 style="margin-top:0;">¿Cuál docente eres?</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
+        Elige tu nombre para vincularlo con <strong>${escHtml(email)}</strong>:
+      </p>
+      <div style="display:grid;gap:0.45rem;max-height:250px;overflow:auto;margin:0.75rem 0;">
+        ${listToShow.map((tc) => `
+          <button type="button" class="btn" style="justify-content:space-between;text-align:left;" data-link-teacher="${escHtml(tc.id)}">
+            <span><strong>${escHtml(tc.fullName)}</strong><br><small style="color:var(--text-muted);font-weight:500;">${escHtml(tc.specialty || 'Docente')}${tc.email ? ` · ${escHtml(tc.email)}` : ''}</small></span>
+            <span style="color:var(--brand-primary);font-weight:700;">Vincular ›</span>
+          </button>
+        `).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:0.75rem;">
+        <button type="button" class="btn" data-close-modal>Cancelar</button>
+        <button type="button" id="tc-ob-new-btn" class="btn btn-primary">Soy docente nuevo</button>
+      </div>
+    `, (modal) => {
+      modal.querySelectorAll('[data-link-teacher]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tc = db.state.teachers.find((x) => x.id === btn.dataset.linkTeacher);
+          if (!tc) return;
+          db.updateTeacher(tc.id, { email });
+          closeModal();
+          enterRole('teacher', { email, userId: tc.id });
+          toast(`Cuenta vinculada a ${tc.fullName}.`);
+        });
+      });
+      modal.querySelector('#tc-ob-new-btn').addEventListener('click', () => renderCreateForm(modal));
+    });
+  }
+
   // Selector de roles (Director y Docente requieren correo)
   document.querySelectorAll('.role-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -524,6 +625,15 @@
         if (session.email) {
           if (role === 'director' && !db.isDirectorEmail(session.email)) {
             toast('Tu correo no está autorizado para entrar a Dirección.');
+            return;
+          }
+          if (role === 'teacher') {
+            const matchedTc = db.state.teachers.find((t) => (t.email || '').toLowerCase() === session.email.toLowerCase());
+            if (!matchedTc) {
+              openTeacherOnboardingModal({ email: session.email, fullName: session.email.split('@')[0] });
+              return;
+            }
+            enterRole('teacher', { email: session.email, userId: matchedTc.id });
             return;
           }
           enterRole(role, { email: session.email, userId: session.userId });
@@ -803,6 +913,10 @@
               return;
             }
             closeModal();
+            if (role === 'teacher' && !matchedTeacher) {
+              openTeacherOnboardingModal({ email, fullName });
+              return;
+            }
             enterRole(role, {
               email,
               userId: role === 'teacher' ? (matchedTeacher?.id || null) : role === 'student' ? (matchedStudent?.id || null) : null

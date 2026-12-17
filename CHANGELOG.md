@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Primer ingreso y vinculación de Docente (`js/app.js`):** Al iniciar sesión con Google como Docente sin perfil vinculado, muestra la lista de docentes para vincular la cuenta con 1 clic o un formulario para registrarse como docente nuevo (con nombre y correo prellenados).
 - **Escáner QR universal y selector de cámara:** Detección automática en cualquier navegador/tablet (incluyendo iPad/Safari y Chrome Android vía `jsQR` local offline) + botones para alternar entre **Cámara Trasera** y **Cámara Frontal**.
 - **Directores autorizados (solo Admin Master):** Nuevo listado en Admin Master para autorizar correos de Dirección (`waltersuperior@gmail.com` incluido por defecto); quien no esté en esa lista no puede ingresar como Director.
 - **Acceso con correo obligatorio:** Director y Docente ahora requieren iniciar sesión con Google antes de ingresar.
