@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Tipografía Lato (`index.html`, `styles.css`):** Activada la fuente educativa *Lato* (pesos 400, 700, 900) con respaldo automático al sistema en modo offline.
 - **Contraseña opcional de Dirección (`1080` en Colegio Católico):** Admin Master puede definir una contraseña de acceso directo a Dirección por institución (`1080` preconfigurada para `colegio-catolico`) además de Google OAuth.
 - **Anti-pausa automático de Supabase (`.github/workflows/keep-supabase-alive.yml`):** Tarea automática en GitHub Actions cada 4 días para evitar que el proyecto gratuito se suspenda por inactividad en vacaciones.
 - **Guardar en Google Drive (carpeta `GO CLASS`):** Nuevos botones *Guardar en Drive* (Excel de la tabla activa) y *Respaldo en Drive* (JSON completo) en Admin Master usando el permiso seguro `drive.file`.
