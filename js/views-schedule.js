@@ -757,7 +757,7 @@
       ` : ''}
 
       <div style="font-size:0.82rem;font-weight:750;margin-bottom:0.45rem;color:var(--text-muted);">
-        Docentes disponibles (priorizando quienes tienen menos períodos ese día):
+        Docentes disponibles (ordenados por disponibilidad):
       </div>
 
       ${suggestions.length === 0 ? `

@@ -831,8 +831,6 @@
           reasons.push(`Conoce ${grade}`);
         }
         score -= recentCoverages * 8;
-        if (recentCoverages === 0) reasons.push('0 coberturas previas');
-        else reasons.push(`${recentCoverages} cobertura(s)`);
 
         candidates.push({
           teacher: tc,
