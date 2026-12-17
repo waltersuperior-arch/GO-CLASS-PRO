@@ -661,16 +661,39 @@
           enterRole(role, { email: session.email, userId: session.userId });
           return;
         }
+        const dirCode = role === 'director' ? db.getDirectorAccessCode() : '';
         openModal(`
-          <h3 style="margin-top:0;">Acceso con correo requerido</h3>
+          <h3 style="margin-top:0;">${dirCode ? 'Acceso a Dirección' : 'Acceso con correo requerido'}</h3>
           <p style="font-size:0.86rem;color:var(--text-muted);">
-            Para proteger la información de tus estudiantes, inicia sesión con tu correo de Google para entrar como <strong>${role === 'director' ? 'Director / Coordinador' : 'Docente'}</strong>.
+            ${dirCode
+              ? 'Ingresa con la contraseña de Dirección o inicia sesión con tu correo de Google.'
+              : `Para proteger la información de tus estudiantes, inicia sesión con tu correo de Google para entrar como <strong>${role === 'director' ? 'Director / Coordinador' : 'Docente'}</strong>.`}
           </p>
+          ${dirCode ? `
+            <form id="dir-code-login-form" style="display:flex;gap:0.45rem;margin:0.75rem 0;">
+              <input id="dir-code-input" type="password" class="input" placeholder="Contraseña de Dirección" required />
+              <button type="submit" class="btn btn-primary">Entrar</button>
+            </form>
+          ` : ''}
           <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
             <button type="button" class="btn" data-close-modal>Cancelar</button>
-            <button type="button" id="role-req-google-btn" class="btn btn-primary">Ingresar con Google</button>
+            <button type="button" id="role-req-google-btn" class="btn ${dirCode ? '' : 'btn-primary'}">Ingresar con Google</button>
           </div>
         `, (modal) => {
+          const codeForm = modal.querySelector('#dir-code-login-form');
+          if (codeForm) {
+            codeForm.addEventListener('submit', (ev) => {
+              ev.preventDefault();
+              const val = modal.querySelector('#dir-code-input').value;
+              if (!db.verifyDirectorAccessCode(val)) {
+                toast('Contraseña incorrecta.');
+                return;
+              }
+              closeModal();
+              enterRole('director', { email: `director@${db.state.tenantId}` });
+              toast('Bienvenido a Dirección.');
+            });
+          }
           modal.querySelector('#role-req-google-btn').addEventListener('click', () => {
             closeModal();
             document.getElementById('google-oauth-btn')?.click();

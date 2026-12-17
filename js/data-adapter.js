@@ -37,6 +37,7 @@
         reducedRecessEnd: '',
         oauthDomain: '',
         directorEmails: ['waltersuperior@gmail.com'],
+        directorAccessCode: tenantId === 'colegio-catolico' ? '1080' : '',
         schoolStartTime: '13:00',
         schoolEndTime: '18:00',
         recessStartTime: '15:00',
@@ -2217,6 +2218,23 @@
       this.state.settings.directorEmails = cleaned.length ? cleaned : ['waltersuperior@gmail.com'];
       this._persist('director-emails');
       return this.state.settings.directorEmails;
+    }
+
+    getDirectorAccessCode() {
+      const saved = String(this.state?.settings?.directorAccessCode || '').trim();
+      if (saved) return saved;
+      return this.state?.tenantId === 'colegio-catolico' ? '1080' : '';
+    }
+
+    setDirectorAccessCode(code) {
+      this.state.settings.directorAccessCode = String(code || '').trim();
+      this._persist('director-code');
+      return this.state.settings.directorAccessCode;
+    }
+
+    verifyDirectorAccessCode(code) {
+      const expected = this.getDirectorAccessCode();
+      return Boolean(expected) && String(code || '').trim() === expected;
     }
 
     // Tablón de Avisos y Circulares

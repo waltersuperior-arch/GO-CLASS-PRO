@@ -426,6 +426,10 @@
               <label for="admin-director-emails">Correos autorizados para Dirección (uno por línea)</label>
               <textarea id="admin-director-emails" class="input" rows="2" placeholder="director@gmail.com">${esc(db.getDirectorEmails().join('\n'))}</textarea>
             </div>
+            <div class="field">
+              <label for="admin-director-code">Contraseña opcional de acceso directo a Dirección</label>
+              <input id="admin-director-code" type="text" class="input" value="${esc(db.getDirectorAccessCode())}" placeholder="Vacío = solo Google" />
+            </div>
             <button type="submit" class="btn btn-sm btn-primary">Guardar Directores Autorizados</button>
           </form>
         </section>
@@ -638,6 +642,8 @@
       dirEmailsForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const saved = db.setDirectorEmails(container.querySelector('#admin-director-emails').value);
+        const codeInp = container.querySelector('#admin-director-code');
+        if (codeInp) db.setDirectorAccessCode(codeInp.value);
         ctx.toast(`Directores autorizados actualizados (${saved.length}).`);
         ctx.render();
       });
