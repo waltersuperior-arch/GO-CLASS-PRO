@@ -1630,11 +1630,14 @@
         let stream = null;
         let scanning = true;
         let flashTimer = null;
+        let currentFacing = 'environment';
+        let scanTimer = null;
         const recentScans = new Map();
 
         function stopCamera() {
           scanning = false;
           if (flashTimer) clearTimeout(flashTimer);
+          if (scanTimer) clearTimeout(scanTimer);
           if (stream) {
             stream.getTracks().forEach((tr) => tr.stop());
             stream = null;
@@ -1642,13 +1645,18 @@
         }
 
         ctx.openModal(`
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
-            <h3 style="margin:0;">📷 Escáner QR · ${esc(activeSection.grade)} ${esc(activeSection.section)}</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;gap:0.5rem;">
+            <h3 style="margin:0;">Escáner QR · ${esc(activeSection.grade)} ${esc(activeSection.section)}</h3>
             <button type="button" id="qr-close-btn" class="btn btn-sm">Cerrar</button>
+          </div>
+          <div class="tc-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:0.65rem;">
+            <button type="button" class="tc-tab-btn is-active" data-qr-facing="environment">Cámara Trasera</button>
+            <button type="button" class="tc-tab-btn" data-qr-facing="user">Cámara Frontal</button>
           </div>
           <div id="qr-verify-banner" style="display:none;padding:0.9rem 1rem;border-radius:14px;text-align:center;margin-bottom:0.75rem;font-weight:800;"></div>
           <div style="position:relative;border-radius:14px;overflow:hidden;background:#0f172a;aspect-ratio:4/3;max-height:270px;display:grid;place-items:center;margin-bottom:0.75rem;">
             <video id="qr-video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;"></video>
+            <div style="position:absolute;width:160px;height:160px;border:2px solid rgba(255,255,255,0.65);border-radius:18px;box-shadow:0 0 0 999px rgba(15,23,42,0.22);pointer-events:none;"></div>
             <div id="qr-cam-status" style="position:absolute;bottom:8px;left:8px;right:8px;text-align:center;font-size:0.76rem;color:#fff;background:rgba(15,23,42,0.72);padding:0.25rem 0.5rem;border-radius:8px;">
               Iniciando cámara…
             </div>
@@ -1719,38 +1727,77 @@
             inp.value = '';
           });
 
-          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+          const canvasEl = document.createElement('canvas');
+          const canvasCtx = canvasEl.getContext('2d', { willReadFrequently: true });
+          const nativeDetector = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+
+          async function scanFrame() {
+            if (!scanning) return;
+            try {
+              if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+                let detectedValue = '';
+                if (nativeDetector) {
+                  try {
+                    const codes = await nativeDetector.detect(videoEl);
+                    if (codes.length > 0 && codes[0].rawValue) detectedValue = codes[0].rawValue;
+                  } catch (_) {}
+                }
+                if (!detectedValue && typeof global.jsQR === 'function' && canvasCtx) {
+                  const targetW = Math.min(640, videoEl.videoWidth);
+                  const targetH = Math.round((videoEl.videoHeight / videoEl.videoWidth) * targetW);
+                  if (canvasEl.width !== targetW || canvasEl.height !== targetH) {
+                    canvasEl.width = targetW;
+                    canvasEl.height = targetH;
+                  }
+                  canvasCtx.drawImage(videoEl, 0, 0, targetW, targetH);
+                  const imgData = canvasCtx.getImageData(0, 0, targetW, targetH);
+                  const qrRes = global.jsQR(imgData.data, targetW, targetH, { inversionAttempts: 'attemptBoth' });
+                  if (qrRes && qrRes.data) detectedValue = qrRes.data;
+                }
+                if (detectedValue) handleQrCode(detectedValue);
+              }
+            } catch (_) {}
+            if (scanning) scanTimer = setTimeout(scanFrame, 140);
+          }
+
+          function startCamera(facingMode) {
+            currentFacing = facingMode || 'environment';
+            if (scanTimer) clearTimeout(scanTimer);
+            if (stream) {
+              stream.getTracks().forEach((tr) => tr.stop());
+              stream = null;
+            }
+            videoEl.style.transform = currentFacing === 'user' ? 'scaleX(-1)' : 'none';
+            statusEl.textContent = `Iniciando ${currentFacing === 'user' ? 'cámara frontal' : 'cámara trasera'}…`;
+
+            if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+              statusEl.textContent = 'Cámara no disponible · usa el campo de código QR abajo';
+              return;
+            }
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: currentFacing } } })
               .then((s) => {
                 if (!scanning) { s.getTracks().forEach((tr) => tr.stop()); return; }
                 stream = s;
                 videoEl.srcObject = stream;
-                if ('BarcodeDetector' in window) {
-                  const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-                  statusEl.textContent = 'Apunta el carné QR del estudiante frente a la cámara';
-                  const tick = async () => {
-                    if (!scanning) return;
-                    try {
-                      if (videoEl.readyState >= 2) {
-                        const codes = await detector.detect(videoEl);
-                        if (codes.length > 0 && codes[0].rawValue) {
-                          handleQrCode(codes[0].rawValue);
-                        }
-                      }
-                    } catch (_) {}
-                    if (scanning) requestAnimationFrame(tick);
-                  };
-                  requestAnimationFrame(tick);
-                } else {
-                  statusEl.textContent = 'Cámara activa · usa el campo de código abajo si tu navegador no lee QR automático';
-                }
+                videoEl.play().catch(() => {});
+                statusEl.textContent = 'Apunta el carné QR del estudiante dentro del recuadro';
+                scanFrame();
               })
               .catch(() => {
-                statusEl.textContent = 'No se pudo abrir la cámara · usa el campo de código QR abajo';
+                statusEl.textContent = 'No se pudo abrir esta cámara · prueba cambiar de cámara o usa el campo abajo';
               });
-          } else {
-            statusEl.textContent = 'Cámara no disponible · usa el campo de código QR abajo';
           }
+
+          modal.querySelectorAll('[data-qr-facing]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              if (ctx.sound) ctx.sound.tap();
+              modal.querySelectorAll('[data-qr-facing]').forEach((b) => b.classList.remove('is-active'));
+              btn.classList.add('is-active');
+              startCamera(btn.dataset.qrFacing);
+            });
+          });
+
+          startCamera(currentFacing);
         });
       });
     }

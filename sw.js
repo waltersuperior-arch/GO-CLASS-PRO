@@ -1,4 +1,4 @@
-const CACHE_NAME = 'go-class-v0.7-cache-21';
+const CACHE_NAME = 'go-class-v0.7-cache-22';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const APP_SHELL = [
   './assets/hero-classroom.svg',
   './js/icons.js',
   './js/qr.js',
+  './js/jsqr.min.js',
   './js/time-engine.js',
   './js/file-store.js',
   './js/data-adapter.js',
