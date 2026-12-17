@@ -2803,6 +2803,92 @@ body::after {
   }
 }
 
+@keyframes qrScanPop {
+  0% { opacity: 0; transform: scale(0.86); }
+  18% { opacity: 1; transform: scale(1.03); }
+  30% { transform: scale(1); }
+  85% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); }
+}
+
+.qr-cam-stage {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0f172a;
+  aspect-ratio: 4 / 3;
+  min-height: 300px;
+  max-height: 410px;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.qr-guide-box {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border: 2.5px solid rgba(255, 255, 255, 0.78);
+  border-radius: 22px;
+  box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.28);
+  pointer-events: none;
+}
+
+.qr-scan-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.qr-scan-overlay.is-visible {
+  display: grid;
+  animation: qrScanPop 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.qr-scan-card {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  padding: 1rem 1.25rem;
+  border-radius: 18px;
+  text-align: center;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.32);
+  max-width: 90%;
+}
+
+.qr-pending-box {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.qr-pending-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: 112px;
+  overflow-y: auto;
+  margin-top: 0.45rem;
+}
+
+.qr-pending-chip {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+}
+
 
 
 

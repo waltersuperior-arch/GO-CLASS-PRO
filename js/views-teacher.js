@@ -1653,13 +1653,23 @@
             <button type="button" class="tc-tab-btn is-active" data-qr-facing="environment">Cámara Trasera</button>
             <button type="button" class="tc-tab-btn" data-qr-facing="user">Cámara Frontal</button>
           </div>
-          <div id="qr-verify-banner" style="display:none;padding:0.9rem 1rem;border-radius:14px;text-align:center;margin-bottom:0.75rem;font-weight:800;"></div>
-          <div style="position:relative;border-radius:14px;overflow:hidden;background:#0f172a;aspect-ratio:4/3;max-height:270px;display:grid;place-items:center;margin-bottom:0.75rem;">
+          <div id="qr-verify-banner" style="display:none;padding:0.7rem 0.9rem;border-radius:12px;text-align:center;margin-bottom:0.65rem;font-weight:800;"></div>
+          <div class="qr-cam-stage">
             <video id="qr-video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;"></video>
-            <div style="position:absolute;width:160px;height:160px;border:2px solid rgba(255,255,255,0.65);border-radius:18px;box-shadow:0 0 0 999px rgba(15,23,42,0.22);pointer-events:none;"></div>
-            <div id="qr-cam-status" style="position:absolute;bottom:8px;left:8px;right:8px;text-align:center;font-size:0.76rem;color:#fff;background:rgba(15,23,42,0.72);padding:0.25rem 0.5rem;border-radius:8px;">
+            <div class="qr-guide-box"></div>
+            <div id="qr-scan-overlay" class="qr-scan-overlay">
+              <div id="qr-scan-card" class="qr-scan-card"></div>
+            </div>
+            <div id="qr-cam-status" style="position:absolute;bottom:8px;left:8px;right:8px;text-align:center;font-size:0.78rem;color:#fff;background:rgba(15,23,42,0.74);padding:0.3rem 0.55rem;border-radius:8px;z-index:3;">
               Iniciando cámara…
             </div>
+          </div>
+          <div class="qr-pending-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+              <strong id="qr-pending-title" style="font-size:0.82rem;">Faltan por llegar</strong>
+              <span id="qr-pending-count" class="badge badge-neutral">0</span>
+            </div>
+            <div id="qr-pending-list" class="qr-pending-list"></div>
           </div>
           <form id="qr-manual-form" style="display:flex;gap:0.45rem;">
             <input id="qr-manual-input" class="input" placeholder="O ingresa el código QR del carné..." />
@@ -1669,14 +1679,45 @@
           const videoEl = modal.querySelector('#qr-video');
           const statusEl = modal.querySelector('#qr-cam-status');
           const bannerEl = modal.querySelector('#qr-verify-banner');
+          const overlayEl = modal.querySelector('#qr-scan-overlay');
+          const cardEl = modal.querySelector('#qr-scan-card');
+          const pendingTitleEl = modal.querySelector('#qr-pending-title');
+          const pendingCountEl = modal.querySelector('#qr-pending-count');
+          const pendingListEl = modal.querySelector('#qr-pending-list');
 
-          function showBanner(bg, color, text) {
+          function renderPendingStudents() {
+            const liveMap = db.getTodayAttendanceMap('daily', 'daily');
+            const missing = sectionStudents.filter((st) => {
+              const rec = liveMap.get(st.id);
+              return !rec || !rec.status;
+            });
+            pendingCountEl.textContent = String(missing.length);
+            pendingCountEl.className = `badge ${missing.length === 0 ? 'badge-success' : 'badge-warning'}`;
+            pendingTitleEl.textContent = missing.length === 0 ? 'Asistencia completa' : 'Faltan por llegar';
+            if (missing.length === 0) {
+              pendingListEl.innerHTML = '<span style="font-size:0.8rem;color:var(--success);font-weight:700;">Todos los estudiantes tienen asistencia registrada hoy.</span>';
+            } else {
+              pendingListEl.innerHTML = missing.map((st) => `<span class="qr-pending-chip">${esc(st.fullName)}</span>`).join('');
+            }
+          }
+          renderPendingStudents();
+
+          function showBanner(bg, color, text, cardHtml = '') {
             bannerEl.style.display = 'block';
             bannerEl.style.background = bg;
             bannerEl.style.color = color;
             bannerEl.innerHTML = text;
+            if (cardHtml && overlayEl && cardEl) {
+              cardEl.innerHTML = cardHtml;
+              overlayEl.classList.remove('is-visible');
+              void overlayEl.offsetWidth;
+              overlayEl.classList.add('is-visible');
+            }
             if (flashTimer) clearTimeout(flashTimer);
-            flashTimer = setTimeout(() => { bannerEl.style.display = 'none'; }, 2800);
+            flashTimer = setTimeout(() => {
+              bannerEl.style.display = 'none';
+              if (overlayEl) overlayEl.classList.remove('is-visible');
+            }, 1300);
           }
 
           function handleQrCode(rawVal) {
@@ -1703,14 +1744,25 @@
               takenByTeacherId: activeTeacher?.id || ''
             });
             if (ctx.sound) ctx.sound.success();
+            renderPendingStudents();
             if (sameSec) {
+              const badgeColor = isLateDir ? '#d97706' : '#16a34a';
               showBanner(
                 isLateDir ? '#fffbeb' : '#dcfce7',
                 isLateDir ? '#92400e' : '#166534',
-                `<div style="font-size:1.25rem;">${isLateDir ? '⚡' : '✅'} ${esc(st.fullName)}</div><div style="font-size:0.8rem;opacity:0.9;">${esc(st.grade)} · ${esc(st.section)}${isLateDir ? ' · Tarde en Dirección' : ' · Presente'}</div>`
+                `<div style="font-size:1.05rem;">${esc(st.fullName)} · ${isLateDir ? 'Tarde en Dirección' : 'Presente'}</div>`,
+                `<div style="width:48px;height:48px;border-radius:999px;background:${badgeColor};color:#fff;display:grid;place-items:center;margin:0 auto 0.45rem;font-size:1.5rem;font-weight:900;">✓</div>
+                 <div style="font-size:1.15rem;font-weight:900;">${esc(st.fullName)}</div>
+                 <div style="font-size:0.84rem;color:${badgeColor};font-weight:800;margin-top:0.2rem;">${isLateDir ? 'Tarde en Dirección' : 'Asistencia registrada'}</div>`
               );
             } else {
-              showBanner('#fffbeb', '#92400e', `<div style="font-size:1.1rem;">⚠️ ${esc(st.fullName)}</div><div style="font-size:0.8rem;">Pertenece a ${esc(st.grade)} · ${esc(st.section)} (marcado presente)</div>`);
+              showBanner(
+                '#fffbeb',
+                '#92400e',
+                `<div style="font-size:1rem;">${esc(st.fullName)} (${esc(st.grade)} · ${esc(st.section)})</div>`,
+                `<div style="font-size:1.05rem;font-weight:900;">${esc(st.fullName)}</div>
+                 <div style="font-size:0.82rem;color:#b45309;font-weight:700;margin-top:0.2rem;">${esc(st.grade)} · ${esc(st.section)} (Presente)</div>`
+              );
             }
           }
 
