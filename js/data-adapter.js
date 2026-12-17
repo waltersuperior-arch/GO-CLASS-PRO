@@ -200,16 +200,16 @@
   class GoClassDataAdapter {
     constructor() {
       this.meta = loadMeta();
+      let initialTenantId = 'colegio-principal';
       try {
         const urlParams = new URLSearchParams(window.location.search || '');
         const urlTenant = sanitizeTenantSlug(urlParams.get('colegio') || urlParams.get('institucion') || '');
         if (urlTenant) {
-          if (!this.meta.tenants.includes(urlTenant)) this.meta.tenants.push(urlTenant);
-          this.meta.activeTenantId = urlTenant;
-          saveMeta(this.meta);
+          initialTenantId = urlTenant;
         }
       } catch (_) {}
-      this.state = loadTenantState(this.meta.activeTenantId);
+      this.meta.activeTenantId = initialTenantId;
+      this.state = loadTenantState(initialTenantId);
       this.listeners = new Set();
       this.channel = null;
       this.supabaseWs = null;
@@ -519,9 +519,8 @@
       for (const r of rows) {
         const id = sanitizeTenantSlug(r.tenant_id);
         if (!id) continue;
+        if (id === 'test-simulacion-carga' || id === 'instituto-demo-vivo') continue;
         const p = r.payload || {};
-        const isEmptyOldTest = (id === 'test-simulacion-carga' || id === 'instituto-demo-vivo') && (!Array.isArray(p.students) || p.students.length === 0);
-        if (isEmptyOldTest) continue;
         const schoolName = p?.branding?.schoolName || id;
         list.push({ id, schoolName });
         if (!this.meta.tenants.includes(id)) {

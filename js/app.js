@@ -291,20 +291,6 @@
     document.getElementById('auth-school-tagline').textContent = 'Plataforma Escolar';
     document.getElementById('auth-oauth-domain').textContent = settings.oauthDomain ? `@${settings.oauthDomain}` : 'cuentas personales';
     document.getElementById('topbar-school-name').textContent = displaySchoolName;
-
-    const authTenantSel = document.getElementById('auth-tenant-select');
-    if (authTenantSel) {
-      const known = db.meta.tenants || [tenantId];
-      if (known.length > 1) {
-        authTenantSel.classList.remove('hidden');
-        authTenantSel.innerHTML = known.map((id) => {
-          const label = id === tenantId ? displaySchoolName : (id === 'colegio-principal' ? 'IBC Quezaltepeque' : id);
-          return `<option value="${id}" ${id === tenantId ? 'selected' : ''}>${label}</option>`;
-        }).join('');
-      } else {
-        authTenantSel.classList.add('hidden');
-      }
-    }
   }
 
   function getTabsForRole(role) {
@@ -912,27 +898,7 @@
   // Realtime cross-tab subscription
   db.subscribe((event) => {
     if (event.kind === 'realtime') {
-      const authTenantSelEl = document.getElementById('auth-tenant-select');
-  if (authTenantSelEl) {
-    authTenantSelEl.addEventListener('change', () => {
-      db.switchTenant(authTenantSelEl.value);
       applyBranding();
-      toast(`Establecimiento seleccionado: ${document.getElementById('topbar-school-name')?.textContent || authTenantSelEl.value}`);
-    });
-    if (db.listCloudTenants) {
-      db.listCloudTenants().then((list) => {
-        if (!list || list.length <= 1) return;
-        const current = db.state.tenantId;
-        authTenantSelEl.classList.remove('hidden');
-        authTenantSelEl.innerHTML = list.map((x) => {
-          const label = x.id === 'colegio-principal' ? 'IBC Quezaltepeque' : x.schoolName;
-          return `<option value="${x.id}" ${x.id === current ? 'selected' : ''}>${label}</option>`;
-        }).join('');
-      }).catch(() => {});
-    }
-  }
-
-  applyBranding();
       render();
       if (event.detail && event.detail.includes('late_office')) {
         GoClassSound.warning();
@@ -1129,26 +1095,6 @@
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
-  }
-
-  const authTenantSelEl = document.getElementById('auth-tenant-select');
-  if (authTenantSelEl) {
-    authTenantSelEl.addEventListener('change', () => {
-      db.switchTenant(authTenantSelEl.value);
-      applyBranding();
-      toast(`Establecimiento seleccionado: ${document.getElementById('topbar-school-name')?.textContent || authTenantSelEl.value}`);
-    });
-    if (db.listCloudTenants) {
-      db.listCloudTenants().then((list) => {
-        if (!list || list.length <= 1) return;
-        const current = db.state.tenantId;
-        authTenantSelEl.classList.remove('hidden');
-        authTenantSelEl.innerHTML = list.map((x) => {
-          const label = x.id === 'colegio-principal' ? 'IBC Quezaltepeque' : x.schoolName;
-          return `<option value="${x.id}" ${x.id === current ? 'selected' : ''}>${label}</option>`;
-        }).join('');
-      }).catch(() => {});
-    }
   }
 
   applyBranding();
