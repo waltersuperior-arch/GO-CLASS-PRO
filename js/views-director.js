@@ -13,6 +13,7 @@
   let reportPairKey = '__ALL__';
   let studentDirFilter = 'all'; // 'all' | 'plan' | 'absences'
   let studentDirSort = 'name'; // 'name' | 'att' | 'absences' | 'points'
+  let addStudentsPanelOpen = null;
 
   function getKnownGradeSections(state) {
     const grades = new Set();
@@ -873,8 +874,8 @@
         `}
       </section>
 
-      <!-- Registro / Carga Masiva (colapsado una vez que ya existen estudiantes, igual que Horarios) -->
-      <details class="card" ${students.length === 0 ? 'open' : ''}>
+      <!-- Registro / Carga Masiva (conserva estado abierto mientras agregas varias secciones) -->
+      <details id="dir-add-students-det" class="card" ${(addStudentsPanelOpen === null ? students.length === 0 : addStudentsPanelOpen) ? 'open' : ''}>
         <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:750;list-style:none;">
           <span>➕ Cargar / Agregar Estudiantes (Registro anual)</span>
           <span class="badge badge-neutral" id="bulk-line-count">${students.length === 0 ? '0 nombres detectados' : 'Abrir ▾'}</span>
@@ -1059,6 +1060,13 @@
         });
       });
     });
+
+    const addStudentsDet = container.querySelector('#dir-add-students-det');
+    if (addStudentsDet) {
+      addStudentsDet.addEventListener('toggle', () => {
+        addStudentsPanelOpen = addStudentsDet.open;
+      });
+    }
 
     const filterInput = container.querySelector('#student-filter-input');
     if (filterInput) {

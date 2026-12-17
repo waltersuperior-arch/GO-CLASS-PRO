@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Carga continua de estudiantes (`js/views-director.js`):** El acordeón *Cargar / Agregar Estudiantes* conserva su estado abierto entre guardados para facilitar cargar varias secciones seguidas.
 - **Correcciones de prueba en vivo (`styles.css`, `app.js`, `views-schedule.js`):** Corregido el hover blanco invisible en `.btn-primary`/`.btn-danger`, corregido el menú izquierdo de Configuración maestro-detalle a 1 columna limpia, agregadas las pestañas `Estudiantes`, `Horarios` y `Configuración` en la barra de Admin Master, y ocultado el badge numérico `p/s` de carga docente en la lista de Docentes.
 - **Excel legible de Asistencia y Suplencias (`js/views-admin.js`):** Al descargar Asistencia o Coberturas en Excel, traduce automáticamente los códigos internos a nombres reales de estudiantes, grados, secciones, docentes, hora local y estados en español (*Presente*, *Tarde en Dirección*, *Ausente*, *Permiso*).
 - **Privacidad de carga docente:** La cantidad de períodos diarios/semanales de cada docente se mantiene como cálculo interno para el orden equitativo de suplencias, pero ya no se muestra en las tarjetas ni recomendaciones visibles.
