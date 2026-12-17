@@ -259,22 +259,22 @@
 
   function applyBranding() {
     const { branding, settings, tenantId } = db.state;
+    const isInsideApp = Boolean(session.role);
+    const activePrimary = isInsideApp ? (branding.primaryColor || '#1d4ed8') : '#1d4ed8';
+    const activeAccent = isInsideApp ? (branding.accentColor || '#0ea5e9') : '#0ea5e9';
     const root = document.documentElement;
-    root.style.setProperty('--brand-primary', branding.primaryColor);
-    root.style.setProperty('--brand-primary-dark', branding.primaryColor);
-    root.style.setProperty('--brand-primary-soft', hexToRgba(branding.primaryColor, 0.12));
-    root.style.setProperty('--brand-accent', branding.accentColor);
+    root.style.setProperty('--brand-primary', activePrimary);
+    root.style.setProperty('--brand-primary-dark', activePrimary);
+    root.style.setProperty('--brand-primary-soft', hexToRgba(activePrimary, 0.12));
+    root.style.setProperty('--brand-accent', activeAccent);
 
     const isMainIbc = tenantId === 'colegio-principal';
     const displaySchoolName = (isMainIbc && (!branding.schoolName || branding.schoolName === 'GO CLASS'))
       ? 'IBC Quezaltepeque'
       : (branding.schoolName || 'GO CLASS');
-    const displayTagline = (isMainIbc && (!branding.tagline || branding.tagline === 'Plataforma Escolar Marca Blanca'))
-      ? 'Instituto de Bachillerato en Computación'
-      : (branding.tagline || '');
 
-    document.title = `${displaySchoolName} · GO CLASS v0.7`;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', branding.primaryColor);
+    document.title = isInsideApp ? `${displaySchoolName} · GO CLASS v0.7` : 'GO CLASS v0.7';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', activePrimary);
 
     const logoSrc = (branding.logoDataUrl && !(isMainIbc && branding.logoDataUrl === './assets/icon.svg'))
       ? branding.logoDataUrl
@@ -353,6 +353,7 @@
 
     authView.classList.add('hidden');
     appShell.classList.remove('hidden');
+    applyBranding();
     render();
   }
 
@@ -370,6 +371,7 @@
     db.configureRoleSync(null);
     appShell.classList.add('hidden');
     authView.classList.remove('hidden');
+    applyBranding();
   }
 
   function renderNav(tabs) {
