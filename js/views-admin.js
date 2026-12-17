@@ -18,7 +18,8 @@
 
   function parseCsvText(text) {
     const clean = String(text || '').replace(/^\uFEFF/, '');
-    const lines = clean.split(/\r?\n/).filter((l) => l.trim() !== '');
+    const rawLines = clean.split(/\r?\n/).filter((l) => l.trim() !== '');
+    const lines = rawLines[0] && /^sep=/i.test(rawLines[0].trim()) ? rawLines.slice(1) : rawLines;
     if (lines.length < 2) return { headers: [], rows: [] };
     const first = lines[0];
     const sep = (first.split(';').length > first.split(',').length) ? ';' : ',';
@@ -116,7 +117,7 @@
       headers = Array.from(keySet);
       matrix = rows.map((r) => headers.map((h) => typeof r[h] === 'object' && r[h] !== null ? JSON.stringify(r[h]) : (r[h] ?? '')));
     }
-    const csvLines = [headers.map(csvCell).join(','), ...matrix.map((row) => row.map(csvCell).join(','))];
+    const csvLines = [headers.map(csvCell).join(';'), ...matrix.map((row) => row.map(csvCell).join(';'))];
     const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

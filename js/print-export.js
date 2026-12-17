@@ -207,7 +207,7 @@
         })
       ]);
     });
-    return rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    return rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   }
 
   function downloadFile(filename, content, mime) {
