@@ -1,0 +1,34 @@
+# Registro de Cambios · GO CLASS PRO
+
+## v0.7 (2026-12-17)
+### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Acceso con correo obligatorio:** Director y Docente ahora requieren iniciar sesión con Google antes de ingresar.
+- **Blindaje Supabase (RLS):** La app envía el token del usuario autenticado con Google y `supabase/schema.sql` restringe las escrituras a usuarios autenticados, manteniendo lectura pública para Estudiantes y Veyon.
+- **Integración Veyon (`?rol=estudiante&grado=...&seccion=...&veyon=1`):** Abre directo la vista de una sección en todas las PCs del laboratorio, ocultando el selector de otros compañeros y el botón de salir.
+- **Formatos y Recursos de Clase en Portal Estudiante:** Nueva sección en *Tareas y Formatos* para descargar guías y abrir enlaces compartidos por los docentes.
+- **Respaldos JSON en Admin Master:** Botones *Exportar respaldo* e *Importar respaldo* para guardar y restaurar toda la institución incluso sin internet.
+
+### Identidad Visual, Liquid Glass y Ajustes
+- **Íconos e ilustraciones SVG propias (`js/icons.js`):** Reemplazo de emojis por íconos vectoriales consistentes y escenas SVG adaptadas a los colores del centro.
+- **Liquid Glass profundo y efectos:** Brillo especular en tarjetas, halos ambientales lentos en el fondo, efecto sutil de nieve en diciembre, animaciones a 60fps, respuesta táctil y números tabulares (`tabular-nums`).
+- **Maestro-detalle en Configuración (`>= 1024px`):** Lista agrupada a la izquierda y panel activo a la derecha en pantallas de escritorio.
+
+### Correcciones Visuales
+- Eliminado el tooltip `"Toca para asignar suplente"` en **Estudiante → Horario**.
+- Ajustado el ancho de la tabla semanal para que **Viernes** no se corte en pantallas de ~1280px.
+- Reubicadas las notificaciones (`toast`) en la esquina inferior para no tapar la barra superior derecha.
+- Unificado el breakpoint de escritorio (`821px`) para mantener fija la barra lateral izquierda en ~1280px.
+
+---
+
+## v0.6 (2026-12-15)
+- **Tablón de Avisos y Circulares:** Publicación por categoría (*General*, *Urgente*, *Evento*, *Horario*), público objetivo, fijado y botón **✓ Enterado** con conteo en vivo para Dirección, Docentes y Estudiantes.
+- **Enlaces directos por institución (`?colegio=...`):** Apertura directa de cada establecimiento y botón *Copiar enlace* en Admin Master.
+- **Portal Estudiante renovado:** Tarjetas KPI con acentos de color, etiqueta *En curso* en la clase activa y accesos rápidos en Tutor IA.
+- **Motor de Horarios y Suplencias:** Generador multi-intento sin huecos intermedios, semana completa con horas reales en días de período reducido, y cobertura de suplencias en 1 clic o 3 pasos.
+- **Sincronización Cloud:** Conexión automática con Supabase + Realtime y actualización Network-First en Service Worker.
+
+---
+
+## v0.5 (2026-12-05)
+- Base multi-institución (`$0/mes`), PWA instalable, Carné QR estudiantil, control de asistencia/tardanzas, Google OAuth y Tutor IA con Gemini.
