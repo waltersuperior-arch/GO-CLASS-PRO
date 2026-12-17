@@ -587,7 +587,10 @@ textarea {
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
-.btn-primary:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled),
+.btn-primary:focus-visible:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.08)), var(--brand-primary);
+  color: #fff;
   filter: brightness(1.06);
   box-shadow: 0 8px 22px rgba(29, 78, 216, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
@@ -597,17 +600,32 @@ textarea {
   border-color: var(--success);
   color: #fff;
 }
+.btn-success:hover:not(:disabled) {
+  background: var(--success);
+  color: #fff;
+  filter: brightness(1.08);
+}
 
 .btn-warning {
   background: var(--warning);
   border-color: var(--warning);
   color: #fff;
 }
+.btn-warning:hover:not(:disabled) {
+  background: var(--warning);
+  color: #fff;
+  filter: brightness(1.08);
+}
 
 .btn-danger {
   background: var(--danger);
   border-color: var(--danger);
   color: #fff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger);
+  color: #fff;
+  filter: brightness(1.08);
 }
 
 .btn-sm {
@@ -2770,6 +2788,14 @@ body::after {
   .ios-settings-master-nav {
     position: sticky;
     top: 4.75rem;
+  }
+
+  .ios-settings-master-nav .ios-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ios-settings-master-nav .ios-settings-row {
+    gap: 0.45rem;
   }
 }
 

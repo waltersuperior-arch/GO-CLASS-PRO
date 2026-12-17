@@ -1086,7 +1086,6 @@
                             <div style="min-width:0;flex:1;">
                               <div style="font-weight:800;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(tc.fullName)}</div>
                               <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap;margin-top:0.15rem;">
-                                <span class="badge ${over ? 'badge-warning' : 'badge-neutral'}" style="font-size:0.7rem;">${load}${tc.maxWeeklyPeriods ? ` / ${tc.maxWeeklyPeriods}` : ''} p/s</span>
                                 ${hasPrefs ? '<span class="badge badge-primary" style="font-size:0.7rem;">Prefs</span>' : ''}
                                 ${tcSubs.length === 0 && subjects.length > 0 ? '<span class="badge badge-warning" style="font-size:0.7rem;">Sin materias</span>' : ''}
                               </div>

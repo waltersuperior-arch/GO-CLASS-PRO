@@ -316,6 +316,9 @@
       return [
         { id: 'admin-master', icon: ico('key', 19), label: 'Admin' },
         { id: 'director-overview', icon: ico('building', 19), label: 'Dirección' },
+        { id: 'director-students', icon: ico('users', 19), label: 'Estudiantes' },
+        { id: 'director-teachers', icon: ico('calendar', 19), label: 'Horarios' },
+        { id: 'director-config', icon: ico('sliders', 19), label: 'Configuración' },
         { id: 'teacher-classroom', icon: ico('book', 19), label: 'Aula' },
         { id: 'student-portal', icon: ico('graduation', 19), label: 'Estudiante' }
       ];
