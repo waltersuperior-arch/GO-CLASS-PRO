@@ -265,10 +265,13 @@
     root.style.setProperty('--brand-primary-soft', hexToRgba(branding.primaryColor, 0.12));
     root.style.setProperty('--brand-accent', branding.accentColor);
 
-    document.title = `${branding.schoolName} · GO CLASS v0.6`;
+    document.title = `${branding.schoolName} · GO CLASS v0.7`;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', branding.primaryColor);
 
-    const logoSrc = branding.logoDataUrl || './assets/icon.svg';
+    const isMainIbc = tenantId === 'colegio-principal';
+    const logoSrc = (branding.logoDataUrl && !(isMainIbc && branding.logoDataUrl === './assets/icon.svg'))
+      ? branding.logoDataUrl
+      : (isMainIbc ? './assets/ibc-logo.png' : './assets/icon.svg');
     ['splash-logo-img', 'auth-logo-img', 'topbar-logo-img'].forEach((id) => {
       const img = document.getElementById(id);
       if (img) img.src = logoSrc;

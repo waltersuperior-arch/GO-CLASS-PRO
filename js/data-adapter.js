@@ -26,7 +26,7 @@
         tagline: 'Plataforma Escolar Marca Blanca',
         primaryColor: '#1d4ed8',
         accentColor: '#0ea5e9',
-        logoDataUrl: './assets/icon.svg',
+        logoDataUrl: tenantId === 'colegio-principal' ? './assets/ibc-logo.png' : './assets/icon.svg',
         facebookPageUrl: ''
       },
       settings: {

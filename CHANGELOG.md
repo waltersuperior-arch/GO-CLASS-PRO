@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Escudo oficial del IBC y créditos de autor:** Personalización del establecimiento principal con el escudo oficial (`assets/ibc-logo.png`) y pie de página en todas las vistas con los derechos de autor (`Lic. Walter Omar Ramírez Cardona`).
 - **Modo Master exclusivo (`waltersuperior@gmail.com`):** Saludo "Hola Master", selector exclusivo en barra superior para cambiar entre Admin, Dirección, Docente y Estudiante durante pruebas, y diseño renovado en la pantalla de inicio sin emojis.
 - **Alta rápida de Director al crear institución:** Admin Master puede asignar el correo del Director en el mismo paso de crear una institución nueva, y ese correo entra directo a Dirección al autenticarse con Google.
 - **Pendiente / Recordatorio:** Definir si la vinculación de docentes nuevos y estudiantes con Google llevará código de validación del Director o aprobación manual.
