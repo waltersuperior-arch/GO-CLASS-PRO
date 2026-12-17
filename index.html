@@ -14,10 +14,10 @@
   <!-- Splash Screen -->
   <section id="splash-screen" class="splash-screen" aria-label="Pantalla de bienvenida">
     <div id="splash-logo-wrap" class="splash-logo-wrap" title="Toca para continuar">
-      <img id="splash-logo-img" src="./assets/ibc-logo.png" alt="Logo institucional" />
+      <img id="splash-logo-img" src="./assets/icon.svg" alt="Logo GO CLASS" />
     </div>
     <h1 id="splash-title" class="splash-title">GO CLASS</h1>
-    <p id="splash-subtitle" class="splash-subtitle">Plataforma Escolar Marca Blanca · v0.7</p>
+    <p id="splash-subtitle" class="splash-subtitle">Plataforma Escolar · v0.7</p>
   </section>
 
   <!-- Modo Laboratorio: Simulador de Reloj (Opcional / Discreto) -->
@@ -54,13 +54,12 @@
   <main id="auth-view" class="auth-shell hidden">
     <div class="auth-card">
       <div class="brand-header">
-        <button id="auth-logo-btn" class="brand-logo-btn" type="button" aria-label="Logo de la institución">
-          <img id="auth-logo-img" src="./assets/ibc-logo.png" alt="Logo escolar" />
+        <button id="auth-logo-btn" class="brand-logo-btn" type="button" aria-label="Logo GO CLASS">
+          <img id="auth-logo-img" src="./assets/icon.svg" alt="Logo GO CLASS" />
         </button>
-        <span class="tenant-pill">Institución: <span id="auth-tenant-label">IBC Quezaltepeque</span></span>
-        <h1 id="auth-school-name" class="brand-name">IBC Quezaltepeque</h1>
-        <p id="auth-school-tagline" class="brand-tagline">Instituto de Bachillerato en Computación</p>
-        <img src="./assets/hero-classroom.svg" alt="Ilustración escolar GO CLASS" style="width:100%;max-width:340px;height:auto;margin:0.55rem auto 0;display:block;border-radius:14px;" />
+        <span id="auth-tenant-pill" class="tenant-pill hidden"><span id="auth-tenant-label"></span></span>
+        <h1 id="auth-school-name" class="brand-name">GO CLASS</h1>
+        <p id="auth-school-tagline" class="brand-tagline">Plataforma Escolar</p>
       </div>
 
       <div class="oauth-box" style="margin-bottom:0.85rem;">
@@ -163,6 +162,6 @@
   <script defer src="./js/views-director.js?v=0723"></script>
   <script defer src="./js/views-teacher.js?v=0732"></script>
   <script defer src="./js/views-student.js?v=0723"></script>
-  <script defer src="./js/app.js?v=0729"></script>
+  <script defer src="./js/app.js?v=0735"></script>
 </body>
 </html>

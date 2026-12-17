@@ -279,15 +279,16 @@
     const logoSrc = (branding.logoDataUrl && !(isMainIbc && branding.logoDataUrl === './assets/icon.svg'))
       ? branding.logoDataUrl
       : (isMainIbc ? './assets/ibc-logo.png' : './assets/icon.svg');
-    ['splash-logo-img', 'auth-logo-img', 'topbar-logo-img'].forEach((id) => {
+    const topbarLogo = document.getElementById('topbar-logo-img');
+    if (topbarLogo) topbarLogo.src = logoSrc;
+    ['splash-logo-img', 'auth-logo-img'].forEach((id) => {
       const img = document.getElementById(id);
-      if (img) img.src = logoSrc;
+      if (img) img.src = './assets/icon.svg';
     });
 
-    document.getElementById('splash-title').textContent = displaySchoolName;
-    document.getElementById('auth-school-name').textContent = displaySchoolName;
-    document.getElementById('auth-school-tagline').textContent = displayTagline;
-    document.getElementById('auth-tenant-label').textContent = isMainIbc ? 'IBC Quezaltepeque' : tenantId;
+    document.getElementById('splash-title').textContent = 'GO CLASS';
+    document.getElementById('auth-school-name').textContent = 'GO CLASS';
+    document.getElementById('auth-school-tagline').textContent = 'Plataforma Escolar';
     document.getElementById('auth-oauth-domain').textContent = settings.oauthDomain ? `@${settings.oauthDomain}` : 'cuentas personales';
     document.getElementById('topbar-school-name').textContent = displaySchoolName;
   }
