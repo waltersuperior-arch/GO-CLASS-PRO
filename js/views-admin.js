@@ -164,8 +164,9 @@
 
           <div class="field">
             <label for="new-tenant-input">Crear nueva institución</label>
-            <div style="display:flex;gap:0.5rem;">
-              <input id="new-tenant-input" class="input" placeholder="ej. instituto-norte" />
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <input id="new-tenant-input" class="input" style="flex:1;min-width:140px;" placeholder="ej. instituto-norte" />
+              <input id="new-tenant-director-email" type="email" class="input" style="flex:1;min-width:170px;" placeholder="Correo del Director (ej. dir@gmail.com)" />
               <button type="button" id="create-tenant-btn" class="btn btn-primary">Crear</button>
             </div>
           </div>
@@ -330,10 +331,14 @@
     container.querySelector('#create-tenant-btn').addEventListener('click', () => {
       try {
         const id = container.querySelector('#new-tenant-input').value;
+        const dirEmail = (container.querySelector('#new-tenant-director-email')?.value || '').trim().toLowerCase();
         db.switchTenant(id);
+        if (dirEmail && dirEmail.includes('@')) {
+          db.setDirectorEmails([dirEmail]);
+        }
         ctx.applyBranding();
         ctx.render();
-        ctx.toast(`Institución "${db.state.tenantId}" creada.`);
+        ctx.toast(dirEmail ? `Institución "${db.state.tenantId}" creada (Director: ${dirEmail}).` : `Institución "${db.state.tenantId}" creada.`);
       } catch (err) {
         ctx.toast(err.message);
       }

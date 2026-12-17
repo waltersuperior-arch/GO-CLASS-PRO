@@ -880,6 +880,11 @@
 
       const matchedTeacher = db.state.teachers.find((t) => (t.email || '').toLowerCase() === email);
       const canBeDirector = db.isDirectorEmail(email);
+      if (canBeDirector && !matchedTeacher) {
+        enterRole('director', { email });
+        toast(`Bienvenido a Dirección, ${fullName}.`);
+        return true;
+      }
       if (matchedTeacher && !canBeDirector) {
         enterRole('teacher', { email, userId: matchedTeacher.id });
         toast(`Bienvenido, ${matchedTeacher.fullName}.`);
