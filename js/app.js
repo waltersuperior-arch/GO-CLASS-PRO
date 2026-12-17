@@ -351,6 +351,7 @@
     session.lockedGrade = '';
     session.lockedSection = '';
     saveSession();
+    if (db.setAuthToken) db.setAuthToken('');
     db.configureRoleSync(null);
     appShell.classList.add('hidden');
     authView.classList.remove('hidden');
@@ -748,6 +749,7 @@
     }
     const accessToken = params.get('access_token');
     if (!accessToken || !db.meta.supabaseUrl || !db.meta.supabaseAnonKey) return false;
+    if (db.setAuthToken) db.setAuthToken(accessToken);
 
     try {
       await db.pullCloudNow().catch(() => {});

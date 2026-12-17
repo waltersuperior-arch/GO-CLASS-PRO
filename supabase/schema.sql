@@ -14,18 +14,22 @@ alter publication supabase_realtime add table public.goclass_tenant_state;
 -- Seguridad RLS (ajusta las políticas según tu flujo de Supabase Auth / Edge Functions)
 alter table public.goclass_tenant_state enable row level security;
 
--- Política base de lectura/escritura para pruebas iniciales (restringir por auth.jwt() en producción)
+-- Lectura pública (para Estudiantes y Veyon) y escritura solo para usuarios autenticados con Google
+drop policy if exists "tenant_state_read" on public.goclass_tenant_state;
 create policy "tenant_state_read"
   on public.goclass_tenant_state for select
   using (true);
 
+drop policy if exists "tenant_state_upsert" on public.goclass_tenant_state;
 create policy "tenant_state_upsert"
   on public.goclass_tenant_state for insert
-  with check (true);
+  with check (auth.role() = 'authenticated');
 
+drop policy if exists "tenant_state_update" on public.goclass_tenant_state;
 create policy "tenant_state_update"
   on public.goclass_tenant_state for update
-  using (true);
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
 
 -- 2. Tablas normalizadas opcionales para escalamiento futuro y auditoría SQL directa
 create table if not exists public.institutions (

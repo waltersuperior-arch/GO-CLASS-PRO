@@ -332,10 +332,22 @@
       } catch (_) {}
     }
 
+    setAuthToken(token) {
+      try {
+        const clean = String(token || '').trim();
+        if (clean) localStorage.setItem('goclass_supabase_access_token_v1', clean);
+        else localStorage.removeItem('goclass_supabase_access_token_v1');
+      } catch (_) {}
+    }
+
     _supabaseHeaders(extra = {}) {
       const key = String(this.meta.supabaseAnonKey || '').trim();
       const headers = { apikey: key, ...extra };
-      if (key && !key.startsWith('sb_publishable_')) {
+      let userToken = '';
+      try { userToken = localStorage.getItem('goclass_supabase_access_token_v1') || ''; } catch (_) {}
+      if (userToken) {
+        headers.Authorization = `Bearer ${userToken}`;
+      } else if (key && !key.startsWith('sb_publishable_')) {
         headers.Authorization = `Bearer ${key}`;
       }
       return headers;
