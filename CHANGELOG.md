@@ -2,6 +2,7 @@
 
 ## v0.7 (2026-12-17)
 ### Seguridad, Respaldos y Laboratorio (Veyon)
+- **Detección automática de colegio al entrar con Google (`js/data-adapter.js`, `js/app.js`):** Al iniciar sesión con Google sin enlace especial, la app detecta automáticamente a qué establecimiento(s) pertenece tu correo (entrando directo si es uno, o mostrándote solo tus establecimientos si tienes acceso a varios).
 - **Privacidad en pantalla de inicio:** Eliminado el selector público de establecimientos en la pantalla de login para no exponer qué instituciones usan la plataforma; la URL raíz entra al establecimiento base y cada colegio usa su enlace directo `?colegio=...`.
 - **Selector de establecimiento en pantalla de inicio (`index.html`, `js/app.js`):** Si hay múltiples establecimientos en la nube, muestra un selector limpio en la entrada para elegir a qué colegio entrar antes de iniciar sesión, y conserva `?colegio=...` al regresar de Google.
 - **Tipografía Lato (`index.html`, `styles.css`):** Activada la fuente educativa *Lato* (pesos 400, 700, 900) con respaldo automático al sistema en modo offline.

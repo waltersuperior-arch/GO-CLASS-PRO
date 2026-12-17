@@ -532,6 +532,34 @@
       return list;
     }
 
+    async findTenantsForEmail(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!clean || !this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return [];
+      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?select=tenant_id,payload`;
+      const res = await fetch(endpoint, { headers: this._supabaseHeaders() });
+      if (!res.ok) return [];
+      const rows = await res.json();
+      if (!Array.isArray(rows)) return [];
+      const isMaster = this.isMasterEmail(clean);
+      const matches = [];
+      for (const r of rows) {
+        const id = sanitizeTenantSlug(r.tenant_id);
+        if (!id || id === 'test-simulacion-carga' || id === 'instituto-demo-vivo') continue;
+        const p = r.payload || {};
+        const schoolName = id === 'colegio-principal' && (!p?.branding?.schoolName || p.branding.schoolName === 'GO CLASS')
+          ? 'IBC Quezaltepeque'
+          : (p?.branding?.schoolName || id);
+        const dirs = Array.isArray(p?.settings?.directorEmails) ? p.settings.directorEmails.map((x) => String(x || '').toLowerCase()) : ['waltersuperior@gmail.com'];
+        const isDir = dirs.includes(clean);
+        const tc = (p?.teachers || []).find((t) => String(t.email || '').toLowerCase() === clean) || null;
+        const st = (p?.students || []).find((s) => String(s.email || '').toLowerCase() === clean) || null;
+        if (isMaster || isDir || tc || st) {
+          matches.push({ id, schoolName, isDir, teacher: tc, student: st });
+        }
+      }
+      return matches;
+    }
+
     switchTenant(newTenantId) {
       const clean = sanitizeTenantSlug(newTenantId);
       if (!clean) throw new Error('El identificador no es válido.');

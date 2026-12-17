@@ -289,7 +289,7 @@
     document.getElementById('splash-title').textContent = 'GO CLASS';
     document.getElementById('auth-school-name').textContent = 'GO CLASS';
     document.getElementById('auth-school-tagline').textContent = 'Plataforma Escolar';
-    document.getElementById('auth-oauth-domain').textContent = settings.oauthDomain ? `@${settings.oauthDomain}` : 'cuentas personales';
+    document.getElementById('auth-oauth-domain').textContent = isInsideApp && settings.oauthDomain ? `@${settings.oauthDomain}` : '';
     document.getElementById('topbar-school-name').textContent = displaySchoolName;
   }
 
@@ -942,8 +942,47 @@
       const email = String(user.email || '').trim().toLowerCase();
       const fullName = String(user.user_metadata?.full_name || user.user_metadata?.name || email).trim();
 
-      const matchedTeacher = db.state.teachers.find((t) => (t.email || '').toLowerCase() === email);
       const isMaster = db.isMasterEmail(email);
+      const urlHasTenant = Boolean(new URLSearchParams(window.location.search || '').get('colegio'));
+
+      // Si no venía un ?colegio= fijo en la URL, buscar automáticamente a qué colegio(s) pertenece este correo
+      if (!urlHasTenant && db.findTenantsForEmail) {
+        const myTenants = await db.findTenantsForEmail(email).catch(() => []);
+        if (myTenants.length === 1) {
+          db.switchTenant(myTenants[0].id);
+          await db.pullCloudNow().catch(() => {});
+        } else if (myTenants.length > 1) {
+          const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          authView.classList.remove('hidden');
+          const pickedTenantId = await new Promise((resolve) => {
+            openModal(`
+              <h3 style="margin-top:0;">${isMaster ? 'Hola Master' : `Bienvenido, ${escHtml(fullName)}`}</h3>
+              <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0.2rem;">
+                Cuenta verificada: <strong>${escHtml(email)}</strong>. Elige el establecimiento al que deseas ingresar:
+              </p>
+              <div style="display:grid;gap:0.5rem;margin-top:0.85rem;">
+                ${myTenants.map((mt) => `
+                  <button type="button" class="btn ${mt.id === db.state.tenantId ? 'btn-primary' : ''}" data-pick-my-tenant="${escHtml(mt.id)}">
+                    ${escHtml(mt.schoolName)}
+                  </button>
+                `).join('')}
+              </div>
+            `, (modal) => {
+              modal.querySelectorAll('[data-pick-my-tenant]').forEach((b) => {
+                b.addEventListener('click', () => {
+                  const tid = b.dataset.pickMyTenant;
+                  closeModal();
+                  resolve(tid);
+                });
+              });
+            });
+          });
+          db.switchTenant(pickedTenantId);
+          await db.pullCloudNow().catch(() => {});
+        }
+      }
+
+      const matchedTeacher = db.state.teachers.find((t) => (t.email || '').toLowerCase() === email);
       const canBeDirector = db.isDirectorEmail(email);
       if (isMaster) {
         const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
