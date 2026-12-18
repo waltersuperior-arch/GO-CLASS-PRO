@@ -214,45 +214,57 @@
       if (!sections.length) missing.push('grados y secciones');
       if (!subjects.length) missing.push('materias');
       if (!teachers.length) missing.push('docentes');
+      const directorAction = missing.length
+        ? {
+            actionLabel: 'Abrir Asistente',
+            actionFn: () => global.GoClassWizard && global.GoClassWizard.openSetupWizard(ctx, 0)
+          }
+        : {
+            actionLabel: 'Guía rápida',
+            actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
+          };
       if (missing.length) {
         return [{
           mood: 'alert',
           title: 'Panel de Dirección',
           text: `Falta configurar ${missing.join(', ')}. Puedes completarlo en minutos con el asistente guiado.`,
-          actionLabel: 'Abrir Asistente',
-          actionFn: () => global.GoClassWizard && global.GoClassWizard.openSetupWizard(ctx, 0)
+          ...directorAction
         }];
       }
       return [
         {
           mood: 'teacher',
           title: 'Panel de Dirección',
-          text: 'Aquí supervisas el bloque en vivo, la asistencia general, las tardanzas del día y las suplencias activas.'
+          text: 'Aquí supervisas el bloque en vivo, la asistencia general, las tardanzas del día y las suplencias activas.',
+          ...directorAction
         },
         {
           mood: 'thinking',
           title: 'Consejo rápido',
-          text: 'Toca cualquier sección con docente ausente para asignar un suplente al instante sin interrumpir la jornada.'
+          text: 'Toca cualquier sección con docente ausente para asignar un suplente al instante sin interrumpir la jornada.',
+          ...directorAction
         }
       ];
     }
 
     if (tab === 'director-students') {
+      const studentsGuide = {
+        actionLabel: 'Guía rápida',
+        actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
+      };
       if (!students.length) {
         return [{
           mood: 'clipboard',
           title: 'Estudiantes y Carnés QR',
           text: 'Agrega estudiantes manualmente o importa un archivo Excel para generar sus carnés QR de asistencia.',
-          actionLabel: 'Guía rápida',
-          actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
+          ...studentsGuide
         }];
       }
       return [{
         mood: 'hello',
         title: 'Estudiantes y Carnés QR',
         text: `Tienes ${students.length} estudiante(s) registrados. Aquí buscas alumnos, imprimes carnés QR y revisas su asistencia.`,
-        actionLabel: 'Guía rápida',
-        actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
+        ...studentsGuide
       }];
     }
 
@@ -269,12 +281,18 @@
       return [{
         mood: 'clipboard',
         title: 'Tablero de Horarios',
-        text: 'Filtra el horario por sección o docente, imprímelo o toca cualquier clase para asignar un suplente.'
+        text: 'Filtra el horario por sección o docente, imprímelo o toca cualquier clase para asignar un suplente.',
+        actionLabel: 'Guía rápida',
+        actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
       }];
     }
 
     if (tab === 'director-config') {
       const sub = global.__goClassConfigSubView || '';
+      const configAction = {
+        actionLabel: 'Abrir Asistente',
+        actionFn: () => global.GoClassWizard && global.GoClassWizard.openSetupWizard(ctx, 0)
+      };
       const map = {
         sections: {
           mood: 'clipboard',
@@ -308,14 +326,13 @@
         }
       };
       if (map[sub]) {
-        return [map[sub]];
+        return [{ ...map[sub], ...configAction }];
       }
       return [{
         mood: 'teacher',
         title: 'Configuración del Centro',
         text: 'Elige un apartado para editar datos o inicia el asistente guiado paso a paso.',
-        actionLabel: 'Abrir Asistente',
-        actionFn: () => global.GoClassWizard && global.GoClassWizard.openSetupWizard(ctx, 0)
+        ...configAction
       }];
     }
 
