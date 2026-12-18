@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Corrección de desborde en resumen de jornada (iPhone) y separador de días en `.wm-table` (`styles.css`):** Corregido `#w-recess-summary` (`display: block`) y `.alert-banner` (`flex-wrap: wrap`) para que el texto de jornada/recreo nunca se salga del recuadro; ajustado `input[type="time"]` en iOS; reforzado `.wm-day-sep` a `3px` visible tanto en modo claro (`#1e293b`) como oscuro (`rgba(226,232,240,0.85)`) y hecho opaco `[data-theme="dark"] .wm-time` (`#0f172a`, `z-index: 4`) para que no se transparente el texto al deslizar.
 - **Bordes marcados en vista Semana Completa (`styles.css`):** Reforzado el contorno (`2px` sólido) y separación (`gap: 1rem`) de `.day-column` (tanto en modo claro como oscuro, y `2.5px` para el día actual) y el divisor vertical entre días en `.sg-table`, evitando confusión cuando los días aparecen juntos.
 - **Cierre y lanzamiento de v1.1:** Respaldo previo guardado en el tag `v1.0-final`. Incluye botones de ayuda fijos en todas las vistas de Dirección, nieve estacional visible en modo claro y oscuro, optimización térmica/GPU para iOS y Android, compresión de `ibc-logo.png` (-650 KB) y Service Worker híbrido *cache-first* (`go-class-v1.1-cache-1`).
 

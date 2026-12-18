@@ -707,8 +707,29 @@ textarea {
   padding: 0.8rem 1rem;
   font-size: 0.88rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.65rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+#w-recess-summary {
+  display: block;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+input[type="time"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.field {
+  min-width: 0;
 }
 
 .alert-warning {
@@ -1425,7 +1446,7 @@ th {
   line-height: 1.15;
   position: sticky;
   left: 0;
-  z-index: 2;
+  z-index: 4;
 }
 
 .wm-day {
@@ -1449,7 +1470,7 @@ th {
 }
 
 .wm-day-sep {
-  border-left: 2.5px solid #1e293b !important;
+  border-left: 3px solid #1e293b !important;
 }
 
 .wm-grade-sep {
@@ -1896,6 +1917,18 @@ body {
 [data-theme="dark"] .wm-table td,
 [data-theme="dark"] .table-wrap td {
   border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .wm-time {
+  background: #0f172a;
+}
+
+[data-theme="dark"] .wm-day-sep {
+  border-left: 3px solid rgba(226, 232, 240, 0.85) !important;
+}
+
+[data-theme="dark"] .wm-grade-sep {
+  border-left: 1.5px solid rgba(148, 163, 184, 0.52) !important;
 }
 
 [data-theme="dark"] .sg-table th,
