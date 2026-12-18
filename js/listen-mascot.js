@@ -250,7 +250,9 @@
       return [{
         mood: 'hello',
         title: 'Estudiantes y Carnés QR',
-        text: `Tienes ${students.length} estudiante(s) registrados. Aquí buscas alumnos, imprimes carnés QR y revisas su asistencia.`
+        text: `Tienes ${students.length} estudiante(s) registrados. Aquí buscas alumnos, imprimes carnés QR y revisas su asistencia.`,
+        actionLabel: 'Guía rápida',
+        actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
       }];
     }
 

@@ -495,11 +495,13 @@
     });
   }
 
-  // Gesto seguro en Configuración (móvil): deslizar → vuelve al menú, protegiendo tablas y horarios con scroll horizontal
+  // Gesto seguro en Configuración (móvil/PC): deslizar → vuelve al menú con arrastre animado, protegiendo tablas y horarios
   (() => {
     let sx = 0;
     let sy = 0;
+    let dx = 0;
     let active = false;
+    let lockedAxis = '';
     const isScrollableX = (node) => {
       let cur = node;
       while (cur && cur !== mainContent && cur !== document.body) {
@@ -508,26 +510,66 @@
       }
       return false;
     };
-    mainContent.addEventListener('touchstart', (e) => {
+    const reset = (animate = true) => {
+      if (animate) {
+        mainContent.style.transition = 'transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease';
+      }
+      mainContent.style.transform = '';
+      mainContent.style.opacity = '';
+      if (animate) setTimeout(() => { mainContent.style.transition = ''; }, 300);
+    };
+    mainContent.addEventListener('pointerdown', (e) => {
       active = false;
-      if (!e.touches || e.touches.length !== 1) return;
-      const backBtn = mainContent.querySelector('#ios-cfg-back');
-      if (!backBtn) return;
+      lockedAxis = '';
+      dx = 0;
+      if (e.button !== undefined && e.button !== 0) return;
+      if (!mainContent.querySelector('#ios-cfg-back')) return;
       if (e.target.closest('button, a, input, textarea, select, label, table, th, td, [draggable="true"], .schedule-grid, .schedule-scroll, .board-scroll, .table-wrap, .notice-strip, .tc-tabs')) return;
       if (isScrollableX(e.target)) return;
-      sx = e.touches[0].clientX;
-      sy = e.touches[0].clientY;
+      sx = e.clientX;
+      sy = e.clientY;
       active = true;
-    }, { passive: true });
-    mainContent.addEventListener('touchend', (e) => {
-      if (!active || !e.changedTouches || !e.changedTouches.length) return;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      const curDx = e.clientX - sx;
+      const curDy = e.clientY - sy;
+      if (!lockedAxis) {
+        if (Math.abs(curDx) < 8 && Math.abs(curDy) < 8) return;
+        lockedAxis = (curDx > 0 && curDx > Math.abs(curDy) * 1.2) ? 'x' : 'y';
+      }
+      if (lockedAxis !== 'x') {
+        active = false;
+        reset(true);
+        return;
+      }
+      dx = Math.max(0, Math.min(180, curDx));
+      mainContent.style.transition = 'none';
+      mainContent.style.transform = `translate3d(${dx}px, 0, 0) rotate(${(dx * 0.015).toFixed(2)}deg)`;
+      mainContent.style.opacity = Math.max(0.68, 1 - dx / 460).toFixed(2);
+    });
+    const finish = () => {
+      if (!active) return;
       active = false;
-      const dx = e.changedTouches[0].clientX - sx;
-      const dy = e.changedTouches[0].clientY - sy;
-      if (dx < 68 || dx < Math.abs(dy) * 1.5) return;
+      const finalDx = dx;
+      dx = 0;
       const backBtn = mainContent.querySelector('#ios-cfg-back');
-      if (backBtn) backBtn.click();
-    }, { passive: true });
+      if (lockedAxis !== 'x' || finalDx < 64 || !backBtn) {
+        reset(true);
+        return;
+      }
+      mainContent.style.transition = 'transform 0.16s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.16s ease';
+      mainContent.style.transform = 'translate3d(130px, 0, 0) rotate(2deg)';
+      mainContent.style.opacity = '0';
+      setTimeout(() => {
+        mainContent.style.transition = '';
+        mainContent.style.transform = '';
+        mainContent.style.opacity = '';
+        backBtn.click();
+      }, 150);
+    };
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
   })();
 
   let lastAnimatedTab = null;
