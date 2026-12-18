@@ -1854,6 +1854,8 @@
     const cleanup = () => {
       window.removeEventListener('resize', positionNow);
       window.removeEventListener('scroll', positionNow, true);
+      const resumeBar = document.getElementById('go-spot-resume-bar');
+      if (resumeBar) resumeBar.remove();
       root.remove();
       if (activeSpotlightCleanup === cleanup) activeSpotlightCleanup = null;
       if (!hadTourFlag) {
@@ -1994,7 +1996,24 @@
         if (tryBtn && currentEl) {
           tryBtn.addEventListener('click', () => {
             const target = currentEl;
-            cleanup();
+            root.style.display = 'none';
+            const prevResume = document.getElementById('go-spot-resume-bar');
+            if (prevResume) prevResume.remove();
+            const resumeBar = document.createElement('div');
+            resumeBar.id = 'go-spot-resume-bar';
+            resumeBar.className = 'go-spot-resume-bar';
+            resumeBar.innerHTML = `
+              <button type="button" class="btn btn-sm btn-primary" id="spot-resume-btn">↩ Volver al asistente</button>
+              <button type="button" class="btn btn-sm" id="spot-resume-exit" title="Salir de la guía">✕</button>
+            `;
+            document.body.appendChild(resumeBar);
+            resumeBar.querySelector('#spot-resume-btn').addEventListener('click', () => {
+              resumeBar.remove();
+              try { if (ctx && typeof ctx.closeModal === 'function') ctx.closeModal(); } catch (_) {}
+              root.style.display = '';
+              showStep(0);
+            });
+            resumeBar.querySelector('#spot-resume-exit').addEventListener('click', cleanup);
             try { target.click(); } catch (_) {}
           });
         }

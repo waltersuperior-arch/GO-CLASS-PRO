@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Regresar al asistente después de probar una herramienta (`js/views-wizard.js`, `styles.css`):** Al tocar `Probar` en Spotlight, la guía se pausa en lugar de cerrarse y muestra el botón flotante `↩ Volver al asistente` (más `✕` para salir). Al volver, cierra la herramienta y retoma exactamente el mismo paso.
 - **Íconos SVG animados bajo interacción (`js/icons.js`, `styles.css`):** Agregado `data-icon` y micro-animaciones ligeras (saltito, timbre, giro, *pop* y sacudida) que se disparan únicamente al tocar, pasar el cursor o activar una pestaña (0 KB extra, sin bucles infinitos que calienten el teléfono).
 - **Animación ligera y limpia al presionar botones (`styles.css`, `js/app.js`):** Simplificada la respuesta táctil a un hundimiento sutil (`translateY(2–3px) scale(0.96)`) con rebote corto al soltar; eliminadas la deformación 3D, `skew` y `border-radius` asimétrico para mayor elegancia y menor consumo.
 - **Deformación orgánica tipo gelatina/globo en botones (`styles.css`, `js/app.js`):** Agregada deformación asimétrica de silueta (`border-radius` de 8 valores + `skew` dinámico) combinada con la inclinación 3D: el contorno se aplana donde presionas y se abomba del lado contrario en vivo, rebotando al soltar (impacto mínimo: solo 1 botón activo por toque).
