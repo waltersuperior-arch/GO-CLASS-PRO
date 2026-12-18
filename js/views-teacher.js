@@ -136,56 +136,60 @@
       if (ctx.sound) ctx.sound.warning();
     }
 
-    // ==================== PANTALLA: MI HORARIO SEMANAL ====================
-    if (teacherScreen === 'schedule' && activeTeacher) {
+    const buildTeacherWeekTableHtml = (teacher) => {
       const days = t.getActiveSchoolDays(settings);
       const slots = t.generateTimeSlots(settings);
       const dayCols = days.map((d) => {
-        const raw = state.schedules.filter((sc) => !sc.isFree && sc.teacherId === activeTeacher.id && (sc.dayOfWeek || 'lunes') === d.key);
+        const raw = state.schedules.filter((sc) => !sc.isFree && sc.teacherId === teacher.id && (sc.dayOfWeek || 'lunes') === d.key);
         const eff = t.resolveEffectiveSchedule(raw, settings, d.key);
         const effById = new Map(eff.map((e) => [e.id, e]));
         return { day: d, raw, effById, cellMap: P.computeCellMap(raw, slots), isRed: t.isReducedActiveForDay(settings, d.key) };
       });
-
-      let tblHtml = '<div class="empty-state">Aún no tienes períodos asignados en el horario.</div>';
-      if (dayCols.some((c) => c.raw.length > 0)) {
-        tblHtml = `<div class="sg-wrap"><table class="sg-table"><thead><tr><th class="sg-time">Hora</th>${dayCols.map((c) => `<th><strong>${esc(c.day.label)}</strong>${c.isRed ? ` <span class="badge badge-warning" style="font-size:0.65rem;">${settings.reducedPeriodMinutes}m</span>` : ''}</th>`).join('')}</tr></thead><tbody>`;
-        slots.forEach((sl, i) => {
-          if (sl.isRecess) {
-            tblHtml += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}</td></tr>`;
-            return;
-          }
-          tblHtml += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td>`;
-          dayCols.forEach((c) => {
-            const cell = c.cellMap.map[i];
-            if (cell && cell.type === 'covered') return;
-            if (cell && cell.type === 'start') {
-              const sc = cell.sc;
-              const eff = c.effById.get(sc.id);
-              const col = db.getSubjectColor(sc.subject);
-              const room = db.getResolvedRoom(sc.grade, sc.section, sc.subject, sc.room);
-              tblHtml += `<td rowspan="${cell.span}" style="--span:${cell.span};">
-                <div class="sg-block" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.14)};">
-                  <div class="sg-block-title">${esc(sc.subject)}</div>
-                  <div class="sg-block-meta">${esc(sc.grade)} · ${esc(sc.section)}</div>
-                  ${room ? `<div class="sg-block-meta">📍 ${esc(room)}</div>` : ''}
-                  <div class="sg-block-meta">${esc(eff ? eff.effectiveStart : sc.startTime)}–${esc(eff ? eff.effectiveEnd : sc.endTime)}</div>
-                </div>
-              </td>`;
-            } else {
-              tblHtml += '<td></td>';
-            }
-          });
-          tblHtml += '</tr>';
-        });
-        tblHtml += '</tbody></table></div>';
+      if (!dayCols.some((c) => c.raw.length > 0)) {
+        return '<div class="empty-state">Aún no tienes períodos asignados en el horario.</div>';
       }
+      let out = `<div class="sg-wrap"><table class="sg-table"><thead><tr><th class="sg-time">Hora</th>${dayCols.map((c) => `<th><strong>${esc(c.day.label)}</strong>${c.isRed ? ` <span class="badge badge-warning" style="font-size:0.65rem;">${settings.reducedPeriodMinutes}m</span>` : ''}</th>`).join('')}</tr></thead><tbody>`;
+      slots.forEach((sl, i) => {
+        if (sl.isRecess) {
+          out += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}</td></tr>`;
+          return;
+        }
+        out += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td>`;
+        dayCols.forEach((c) => {
+          const cell = c.cellMap.map[i];
+          if (cell && cell.type === 'covered') return;
+          if (cell && cell.type === 'start') {
+            const sc = cell.sc;
+            const eff = c.effById.get(sc.id);
+            const col = db.getSubjectColor(sc.subject);
+            const room = db.getResolvedRoom(sc.grade, sc.section, sc.subject, sc.room);
+            out += `<td rowspan="${cell.span}" style="--span:${cell.span};">
+              <div class="sg-block" role="button" tabindex="0" data-enter-class="${esc(sc.grade)}|||${esc(sc.section)}" data-enter-subject="${esc(sc.subject)}" title="Abrir clase para gestionar recursos, lista y tareas" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.14)};cursor:pointer;">
+                <div class="sg-block-title">${esc(sc.subject)}</div>
+                <div class="sg-block-meta">${esc(sc.grade)} · ${esc(sc.section)}</div>
+                ${room ? `<div class="sg-block-meta">📍 ${esc(room)}</div>` : ''}
+                <div class="sg-block-meta">${esc(eff ? eff.effectiveStart : sc.startTime)}–${esc(eff ? eff.effectiveEnd : sc.endTime)}</div>
+              </div>
+            </td>`;
+          } else {
+            out += '<td></td>';
+          }
+        });
+        out += '</tr>';
+      });
+      out += '</tbody></table></div>';
+      return out;
+    };
+
+    // ==================== PANTALLA: MI HORARIO SEMANAL ====================
+    if (teacherScreen === 'schedule' && activeTeacher) {
+      const tblHtml = buildTeacherWeekTableHtml(activeTeacher);
 
       container.innerHTML = `
         <section class="card">
           <div class="card-header">
             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-              <button type="button" id="tc-back-home" class="btn btn-sm">← Hoy</button>
+              <button type="button" id="tc-back-home" class="btn btn-sm btn-primary">← Volver a Hoy</button>
               <h3 class="card-title">🗓️ Mi Horario Semanal · ${esc(activeTeacher.fullName)}</h3>
             </div>
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
@@ -193,6 +197,7 @@
               <button type="button" id="tc-csv-week" class="btn btn-sm">⬇️ Excel</button>
             </div>
           </div>
+          <p style="margin:0 0 0.65rem;font-size:0.82rem;color:var(--text-muted);">Toca cualquier período para abrir la clase y agregar archivos, tareas o pasar asistencia.</p>
           ${tblHtml}
         </section>
       `;
@@ -204,6 +209,17 @@
       });
       container.querySelector('#tc-print-week').addEventListener('click', () => P.printTeacherWeek(db, activeTeacher.id));
       container.querySelector('#tc-csv-week').addEventListener('click', () => P.downloadTeacherWeekCsv(db, activeTeacher.id));
+      container.querySelectorAll('[data-enter-class]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (ctx.sound) ctx.sound.tap();
+          selectedSectionKey = btn.dataset.enterClass;
+          selectedSubject = btn.dataset.enterSubject || '';
+          unlockAttendanceEdit = false;
+          teacherTab = 'clase';
+          teacherScreen = 'class';
+          ctx.render();
+        });
+      });
       return;
     }
 
@@ -354,6 +370,18 @@
               </div>
             </section>
           ` : ''}
+
+          <div class="ios-section-head" style="margin-top:1.1rem;">
+            <h3 class="ios-section-title">Mi horario semanal</h3>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button type="button" id="tc-home-print-week" class="btn btn-sm">🖨️ Imprimir</button>
+              <button type="button" id="tc-home-csv-week" class="btn btn-sm">⬇️ Excel</button>
+            </div>
+          </div>
+          <section class="card" style="padding:0.75rem;">
+            <p style="margin:0 0 0.6rem;font-size:0.8rem;color:var(--text-muted);">Toca cualquier período para abrir la clase y agregar archivos, tareas o asistencia.</p>
+            ${buildTeacherWeekTableHtml(activeTeacher)}
+          </section>
         ` : ''}
 
         ${sections.length > 0 ? `
@@ -391,6 +419,10 @@
         teacherScreen = 'schedule';
         ctx.render();
       });
+      const homePrintWeek = container.querySelector('#tc-home-print-week');
+      if (homePrintWeek && activeTeacher) homePrintWeek.addEventListener('click', () => P.printTeacherWeek(db, activeTeacher.id));
+      const homeCsvWeek = container.querySelector('#tc-home-csv-week');
+      if (homeCsvWeek && activeTeacher) homeCsvWeek.addEventListener('click', () => P.downloadTeacherWeekCsv(db, activeTeacher.id));
 
       const tcSel = container.querySelector('#teacher-identity-select');
       if (tcSel) {
