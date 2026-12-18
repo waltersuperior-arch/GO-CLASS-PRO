@@ -1725,6 +1725,11 @@
             <button type="button" class="btn btn-sm" id="spot-close" style="min-height:28px;padding:0.1rem 0.45rem;" title="Cerrar recorrido">✕</button>
           </div>
           <p class="go-spot-text">${esc(s.text)}</p>
+          ${Array.isArray(s.badges) && s.badges.length ? `
+            <div class="go-spot-legend">
+              ${s.badges.map((b) => `<span class="go-spot-badge"><i style="background:${esc(b.color)};"></i>${esc(b.label)}</span>`).join('')}
+            </div>
+          ` : ''}
           <div class="go-spot-actions">
             ${idx > 0 ? '<button type="button" class="btn btn-sm" id="spot-prev">← Anterior</button>' : '<span></span>'}
             <button type="button" class="btn btn-sm btn-primary" id="spot-next">${idx < steps.length - 1 ? 'Siguiente →' : '¡Listo!'}</button>
@@ -1773,6 +1778,9 @@
         selector: '[data-tc-tab="clase"]',
         title: 'Pestaña Clase (Temas y Bitácora)',
         text: 'Aquí planificas tus temas y anotas qué avance llevas en cada sección.',
+        badges: [
+          { color: '#f59e0b', label: 'Punto en Clase = Recordatorio pendiente' }
+        ],
         prepare: () => {
           if (!document.querySelector('[data-tc-tab]')) {
             document.querySelector('[data-enter-class]')?.click();
@@ -1786,6 +1794,10 @@
         selector: '[data-tc-tab="lista"]',
         title: 'Pestaña Lista (Asistencia)',
         text: 'Aquí marcas asistencia diaria o abres el escáner de carnés QR.',
+        badges: [
+          { color: '#ef4444', label: 'Punto rojo = Falta pasar asistencia' },
+          { color: '#22c55e', label: 'Sin punto = Asistencia completa' }
+        ],
         prepare: () => {
           const tab = document.querySelector('[data-tc-tab="lista"]');
           if (tab && !tab.classList.contains('is-active')) tab.click();
@@ -1795,7 +1807,11 @@
         mood: 'clipboard',
         selector: '#open-qr-scanner-btn',
         title: 'Botón Escanear QR',
-        text: 'Este botón azul abre la cámara (frontal o trasera) para pasar asistencia al instante.'
+        text: 'Este botón azul abre la cámara (frontal o trasera) para pasar asistencia al instante.',
+        badges: [
+          { color: '#22c55e', label: 'Pantalla verde = Alumno registrado' },
+          { color: '#ef4444', label: 'Pantalla roja = Código inválido o de otra sección' }
+        ]
       },
       {
         mood: 'celebrate',
@@ -1813,7 +1829,10 @@
         mood: 'teacher',
         selector: '[data-tc-tab="cuadros"], [data-tc-tab="tareas"]',
         title: 'Cuadros y Tareas',
-        text: 'Lleva tus notas en Cuadros y publica entregas con fecha límite en Tareas.'
+        text: 'Lleva tus notas en Cuadros y publica entregas con fecha límite en Tareas.',
+        badges: [
+          { color: '#f59e0b', label: 'Punto en Cuadros = Alerta de Plan de Mejora' }
+        ]
       }
     ]);
   }
@@ -1833,6 +1852,10 @@
         selector: '[data-nav-tab="director-overview"]',
         title: 'Panel de Dirección',
         text: 'Aquí supervisas el bloque en vivo, tardanzas del día, alertas y suplencias.',
+        badges: [
+          { color: '#ef4444', label: 'Rojo = Sin docente o sin asistencia' },
+          { color: '#f59e0b', label: 'Ámbar = Tardanza o dato pendiente' }
+        ],
         prepare: () => { ctx.session.activeTab = 'director-overview'; ctx.render(); }
       },
       {
@@ -1849,7 +1872,10 @@
         title: 'Tablero de Horarios',
         text: schedules.length
           ? 'Aquí filtras, imprimes el horario completo y tocas cualquier clase para asignar suplentes.'
-          : 'Aún no hay bloques de horario. Al crearlo en Configuración aparecerá aquí listo para usar.'
+          : 'Aún no hay bloques de horario. Al crearlo en Configuración aparecerá aquí listo para usar.',
+        badges: [
+          { color: '#0ea5e9', label: 'Tocar una clase = Asignar suplente' }
+        ]
       },
       {
         mood: 'teacher',
@@ -1903,6 +1929,10 @@
         selector: '[data-st-tab="horario"]',
         title: 'Tu Horario',
         text: 'Aquí ves tus clases del día y puedes cambiar entre Solo hoy y Semana completa.',
+        badges: [
+          { color: '#22c55e', label: 'Verde = Asistencia registrada' },
+          { color: '#f59e0b', label: 'Ámbar = Llegada tarde' }
+        ],
         prepare: () => document.querySelector('[data-st-tab="horario"]')?.click()
       },
       {
@@ -1915,13 +1945,20 @@
         mood: 'teacher',
         selector: '[data-st-tab="tareas"]',
         title: 'Tareas y Formatos',
-        text: 'Aquí revisas tus entregas pendientes y abres las guías o archivos de tus docentes.'
+        text: 'Aquí revisas tus entregas pendientes y abres las guías o archivos de tus docentes.',
+        badges: [
+          { color: '#0ea5e9', label: 'Número azul = Tareas o formatos activos' }
+        ]
       },
       {
         mood: 'celebrate',
         selector: '[data-st-tab="carne"]',
         title: 'Tu Carné QR y Tutor',
-        text: 'Aquí tienes tu Carné QR para pasar asistencia en clase y el acceso al Tutor.'
+        text: 'Aquí tienes tu Carné QR para pasar asistencia en clase y el acceso al Tutor.',
+        badges: [
+          { color: '#22c55e', label: 'Escaneo correcto = Presente al instante' },
+          { color: '#ef4444', label: 'Sin escaneo = Ausencia registrada' }
+        ]
       },
       {
         mood: 'hello',

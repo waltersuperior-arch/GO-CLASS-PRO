@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Leyendas de situaciones y alertas reales en Spotlight (`js/views-wizard.js`, `styles.css`):** Cada rol (**Dirección**, **Docente** y **Estudiante**) ahora ve ejemplos visuales con indicadores de color dentro del recorrido (punto rojo = falta pasar asistencia, pantalla verde/roja del escáner QR, alertas de Plan de Mejora, tardanzas y suplencias).
 - **Buscador en vivo para encontrar tu nombre (`js/views-wizard.js`, `styles.css`):** En los asistentes de **Docente** y **Estudiante** se reemplazó el desplegable simple por un buscador instantáneo (ignora tildes y mayúsculas) con lista clicable de resultados para vincular tu perfil en un toque.
 - **Recorrido Spotlight directo sin pantallas estáticas (`js/views-wizard.js`):** Al completar o tener listo el perfil de **Docente** o **Estudiante**, el asistente salta de inmediato al recorrido iluminado sobre los botones reales (recorriendo `Clase`, `Lista`, `Escanear QR`, `Herramientas`, `Recursos`, `Cuadros` y `Tareas`). Además, se agregó `startDirectorSpotlight` para guiar a **Dirección** y señalar exactamente qué apartados faltan por llenar.
 - **Motor de sonidos original estilo Neon Electric UI (`js/app.js`):** Mejorado `GoClassSound` (Web Audio API, 0 KB y 100% original) con clics eléctricos nítidos (`tap`), interruptores (`switchFlip`), apertura/cierre de paneles (`panelOpen`/`panelClose`), alertas (`warning`), error (`error`), confirmación brillante (`success`) y celebración (`celebrate`).

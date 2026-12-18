@@ -3761,6 +3761,35 @@ body::after {
   flex-shrink: 0;
 }
 
+/* Leyenda de colores y situaciones reales en Spotlight */
+.go-spot-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.72rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.go-spot-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.go-spot-badge > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
 
 
 
