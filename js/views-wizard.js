@@ -1038,16 +1038,28 @@
           ${L ? L.render({
             mood: 'teacher',
             size: 78,
-            speech: 'En la vista Hoy controlas tu clase en vivo y pasas asistencia en segundos.',
+            speech: 'Aquí tienes la ruta exacta para entrar a cada herramienta dentro de tu clase.',
             layout: 'inline'
           }) : ''}
           <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
-            <h3 style="margin:0 0 0.55rem;">Aula en Vivo y Asistencia QR</h3>
-            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
-              <li><strong>Tarjeta principal (Hoy):</strong> Muestra tu período actual o siguiente con el tiempo restante.</li>
-              <li><strong>Escáner QR (Lista → Escanear QR):</strong> Lee el carné de tus estudiantes con cámara trasera o frontal y confirma en verde/rojo al instante.</li>
-              <li><strong>Herramientas de clase:</strong> Usa el temporizador, ruleta aleatoria y formador de equipos directo en tu período.</li>
-            </ul>
+            <h3 style="margin:0 0 0.7rem;">Dónde está cada opción</h3>
+            <div class="wiz-loc-list">
+              <div class="wiz-loc-item">
+                <strong>Tu clase actual o siguiente</strong>
+                <div class="wiz-path"><span>Hoy</span><span class="wiz-arrow">›</span><span>Tarjeta principal</span></div>
+                <small>Muestra qué grado, materia y tiempo restante tienes en el período.</small>
+              </div>
+              <div class="wiz-loc-item">
+                <strong>Escáner QR de asistencia</strong>
+                <div class="wiz-path"><span>Abre una clase</span><span class="wiz-arrow">›</span><span>Pestaña Lista</span><span class="wiz-arrow">›</span><span class="wiz-pill-primary">Escanear QR</span></div>
+                <small>El botón azul está arriba de la lista de estudiantes (cámara trasera o frontal).</small>
+              </div>
+              <div class="wiz-loc-item">
+                <strong>Ruleta, Equipos, Puntos y Conducta</strong>
+                <div class="wiz-path"><span>Abre una clase</span><span class="wiz-arrow">›</span><span>Arriba a la derecha</span><span class="wiz-arrow">›</span><span class="wiz-pill-primary">Herramientas</span></div>
+                <small>Se abre sobre tu clase sin salir de la pestaña actual.</small>
+              </div>
+            </div>
           </div>
         `;
         footer = `
@@ -1059,16 +1071,28 @@
           ${L ? L.render({
             mood: 'celebrate',
             size: 78,
-            speech: '¡Todo listo! Aquí tienes dónde publicar tareas, archivos y ver tu semana.',
+            speech: '¡Todo listo! Así ubicas tus temas, recursos, tareas y horario semanal.',
             layout: 'inline'
           }) : ''}
           <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
-            <h3 style="margin:0 0 0.55rem;">Temas, Tareas, Recursos y Horario</h3>
-            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
-              <li><strong>Temas y Bitácora:</strong> Marca tu avance por sección y anota qué queda para la próxima clase.</li>
-              <li><strong>Tareas y Recursos:</strong> Comparte guías, formatos o enlaces para que tus alumnos los abran en el laboratorio.</li>
-              <li><strong>Horario semanal:</strong> Revisa toda tu semana desde la pestaña <strong>Horario</strong> e imprímela cuando la necesites.</li>
-            </ul>
+            <h3 style="margin:0 0 0.7rem;">Pestañas dentro de tu clase</h3>
+            <div class="wiz-loc-list">
+              <div class="wiz-loc-item">
+                <strong>Temas y Bitácora</strong>
+                <div class="wiz-path"><span>Abre una clase</span><span class="wiz-arrow">›</span><span>Pestaña Clase</span></div>
+                <small>Anota qué avance llevas y qué queda pendiente para la próxima sesión.</small>
+              </div>
+              <div class="wiz-loc-item">
+                <strong>Guías, Formatos y Tareas</strong>
+                <div class="wiz-path"><span>Abre una clase</span><span class="wiz-arrow">›</span><span>Pestañas Recursos · Cuadros · Tareas</span></div>
+                <small>Publica archivos para tus alumnos, lleva notas y asigna entregas.</small>
+              </div>
+              <div class="wiz-loc-item">
+                <strong>Mi Horario Semanal</strong>
+                <div class="wiz-path"><span>Hoy</span><span class="wiz-arrow">›</span><span>Arriba a la derecha</span><span class="wiz-arrow">›</span><span class="wiz-pill-primary">Horario</span></div>
+                <small>Revisa toda tu semana e imprímela cuando la necesites.</small>
+              </div>
+            </div>
           </div>
         `;
         footer = `
@@ -1327,16 +1351,23 @@
           ${L ? L.render({
             mood: 'clipboard',
             size: 78,
-            speech: 'Aquí siempre encuentras tu Carné QR y tu horario actualizado.',
+            speech: 'Así encuentras tu Carné QR y tu horario en un toque.',
             layout: 'inline'
           }) : ''}
           <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
-            <h3 style="margin:0 0 0.55rem;">Carné QR y Horario</h3>
-            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
-              <li><strong>Carné QR:</strong> Muéstralo en la entrada o a tu docente para registrar tu asistencia en un segundo.</li>
-              <li><strong>Horario (Solo hoy / Semana):</strong> Revisa qué clase toca en este momento, en qué salón es y qué sigue después.</li>
-              <li><strong>Descargar o imprimir:</strong> Puedes guardar tu horario en Excel o imprimirlo cuando quieras.</li>
-            </ul>
+            <h3 style="margin:0 0 0.7rem;">Carné QR y Horario</h3>
+            <div class="wiz-loc-list">
+              <div class="wiz-loc-item">
+                <strong>Tu Carné QR</strong>
+                <div class="wiz-path"><span>Mi Portal</span><span class="wiz-arrow">›</span><span>Pestaña Carné y Tutor</span></div>
+                <small>Muéstralo en la entrada o a tu docente para registrar tu asistencia.</small>
+              </div>
+              <div class="wiz-loc-item">
+                <strong>Clases de hoy o semana completa</strong>
+                <div class="wiz-path"><span>Mi Portal</span><span class="wiz-arrow">›</span><span>Pestaña Horario</span><span class="wiz-arrow">›</span><span class="wiz-pill-primary">Solo hoy / Semana</span></div>
+                <small>Alterna entre tu día actual y toda tu semana arriba a la derecha.</small>
+              </div>
+            </div>
           </div>
         `;
         footer = `
@@ -1348,16 +1379,23 @@
           ${L ? L.render({
             mood: 'celebrate',
             size: 78,
-            speech: '¡Listo! Ya sabes dónde ver tus tareas, avisos y archivos de clase.',
+            speech: '¡Listo! Aquí ves dónde están tus tareas, archivos y avisos.',
             layout: 'inline'
           }) : ''}
           <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
-            <h3 style="margin:0 0 0.55rem;">Tareas, Avisos y Formatos</h3>
-            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
-              <li><strong>Tareas y Formatos:</strong> Consulta tus entregas pendientes y abre las guías o archivos que suban tus docentes.</li>
-              <li><strong>Tablón de Avisos:</strong> Lee los comunicados importantes y toca <strong>✓ Enterado</strong> para confirmar.</li>
-              <li><strong>Racha de puntualidad:</strong> Llega a tiempo cada día para mantener tu racha activa.</li>
-            </ul>
+            <h3 style="margin:0 0 0.7rem;">Tareas, Formatos y Avisos</h3>
+            <div class="wiz-loc-list">
+              <div class="wiz-loc-item">
+                <strong>Tareas y Formatos de clase</strong>
+                <div class="wiz-path"><span>Mi Portal</span><span class="wiz-arrow">›</span><span>Pestaña Tareas y Formatos</span></div>
+                <small>Consulta tus entregas pendientes y descarga las guías de tus docentes.</small>
+              </div>
+              <div class="wiz-loc-item">
+                <strong>Avisos de Dirección</strong>
+                <div class="wiz-path"><span>Arriba de tu portal</span><span class="wiz-arrow">›</span><span>Avisos</span><span class="wiz-arrow">›</span><span class="wiz-pill-primary">✓ Enterado</span></div>
+                <small>Confirma cuando hayas leído un aviso importante.</small>
+              </div>
+            </div>
           </div>
         `;
         footer = `

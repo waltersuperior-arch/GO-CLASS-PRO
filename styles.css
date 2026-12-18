@@ -3573,6 +3573,66 @@ body::after {
   flex-shrink: 0;
 }
 
+/* Rutas visuales claras dentro de los asistentes Docente / Estudiante */
+.wiz-loc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.wiz-loc-item {
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.wiz-loc-item > strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text);
+  margin-bottom: 0.32rem;
+}
+
+.wiz-loc-item > small {
+  display: block;
+  margin-top: 0.32rem;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: var(--text-muted);
+}
+
+.wiz-path {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.wiz-path > span:not(.wiz-arrow) {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.52rem;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.wiz-path > span.wiz-pill-primary {
+  background: var(--brand-primary);
+  color: #ffffff;
+  border-color: var(--brand-primary);
+}
+
+.wiz-arrow {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
 
 
 
