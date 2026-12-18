@@ -495,6 +495,41 @@
     });
   }
 
+  // Gesto seguro en Configuración (móvil): deslizar → vuelve al menú, protegiendo tablas y horarios con scroll horizontal
+  (() => {
+    let sx = 0;
+    let sy = 0;
+    let active = false;
+    const isScrollableX = (node) => {
+      let cur = node;
+      while (cur && cur !== mainContent && cur !== document.body) {
+        if (cur.scrollWidth > cur.clientWidth + 4) return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+    mainContent.addEventListener('touchstart', (e) => {
+      active = false;
+      if (!e.touches || e.touches.length !== 1) return;
+      const backBtn = mainContent.querySelector('#ios-cfg-back');
+      if (!backBtn) return;
+      if (e.target.closest('button, a, input, textarea, select, label, table, th, td, [draggable="true"], .schedule-grid, .schedule-scroll, .board-scroll, .table-wrap, .notice-strip, .tc-tabs')) return;
+      if (isScrollableX(e.target)) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      active = true;
+    }, { passive: true });
+    mainContent.addEventListener('touchend', (e) => {
+      if (!active || !e.changedTouches || !e.changedTouches.length) return;
+      active = false;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (dx < 68 || dx < Math.abs(dy) * 1.5) return;
+      const backBtn = mainContent.querySelector('#ios-cfg-back');
+      if (backBtn) backBtn.click();
+    }, { passive: true });
+  })();
+
   let lastAnimatedTab = null;
   let forceNextViewAnim = false;
   document.addEventListener('click', (e) => {

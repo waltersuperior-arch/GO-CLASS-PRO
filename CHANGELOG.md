@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Gesto seguro `→` para volver en Configuración móvil (`js/app.js`):** Activado deslizar a la derecha para regresar al menú de Configuración cuando `#ios-cfg-back` está visible, bloqueándose automáticamente en tablas, horarios, filas arrastrables, inputs y cualquier contenedor con scroll horizontal.
 - **Antiduplicado interno en `GoClassSound` (`js/app.js`):** Agregado control de enfriamiento (`150 ms` en `tap()`, `130–240 ms` en alertas/efectos) directamente dentro del motor de audio para que un solo clic en **Configuración** o cualquier botón nunca reproduzca el sonido dos o tres veces seguidas.
 - **Transición de profundidad (hundimiento y rebote al frente) (`styles.css`):** Reemplazada la animación lateral de pestañas por un efecto limpio de profundidad: la vista actual se hunde suavemente hacia el fondo (`scale 0.88`) y la nueva rebota hacia el frente (`0.84 → 1.028 → 0.992 → 1.0`) escalonada a 60fps.
 - **Transición de pestañas "desarmar y rearmar" (`styles.css`, `js/app.js`):** Al cambiar de pestaña principal, las tarjetas actuales se separan y desvanecen brevemente (`125 ms`) hacia izquierda/derecha y las nuevas se arman escalonadamente desde lados alternados con ligera inclinación y rebote elástico (GPU 60fps, 0 KB).
