@@ -276,17 +276,55 @@
             </div>
             <button type="submit" class="btn btn-primary btn-sm">+ Guardar Materias</button>
           </form>
-          ${subjects.length ? `
-            <details class="duo-collapse">
-              <summary>Ver materias ya agregadas (${subjects.length}) <span>▾</span></summary>
-              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;max-height:160px;overflow-y:auto;margin-top:0.6rem;">
-                ${subjects.map((sub) => {
-                  const missG = wizardGrades.length > 0 && (sub.grades || []).length === 0;
-                  return `<span class="badge ${missG ? 'badge-warning' : 'badge-neutral'}" style="border-left:3px solid ${db.getSubjectColor(sub.name)};">${esc(sub.name)} ${(sub.grades || []).length ? `(${esc(sub.grades.join(', '))})` : ''}</span>`;
-                }).join('')}
-              </div>
-            </details>
-          ` : ''}
+          ${subjects.length ? (() => {
+            const grouped = new Map();
+            wizardGrades.forEach((g) => grouped.set(g, []));
+            const noGradeList = [];
+            subjects.forEach((sub) => {
+              const gs = Array.isArray(sub.grades) ? sub.grades.filter(Boolean) : [];
+              if (!gs.length) {
+                noGradeList.push(sub);
+                return;
+              }
+              gs.forEach((g) => {
+                if (!grouped.has(g)) grouped.set(g, []);
+                grouped.get(g).push(sub);
+              });
+            });
+            const entries = [];
+            grouped.forEach((list, gradeName) => {
+              if (!list.length) return;
+              const sorted = list.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+              entries.push({ gradeName, list: sorted, isWarn: false });
+            });
+            if (noGradeList.length) {
+              const sortedNo = noGradeList.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+              entries.push({ gradeName: 'Sin grado asignado', list: sortedNo, isWarn: wizardGrades.length > 0 });
+            }
+            return `
+              <details class="duo-collapse">
+                <summary>Ver materias ya agregadas (${subjects.length}) <span>▾</span></summary>
+                <div class="duo-sub-groups">
+                  ${entries.map((grp) => `
+                    <div class="duo-sub-group${grp.isWarn ? ' is-warn' : ''}">
+                      <div class="duo-sub-group-head">
+                        <strong>${esc(grp.gradeName)}</strong>
+                        <span>${grp.list.length} ${grp.list.length === 1 ? 'materia' : 'materias'}</span>
+                      </div>
+                      <div class="duo-sub-grid">
+                        ${grp.list.map((sub) => `
+                          <div class="duo-sub-item">
+                            <span class="duo-sub-dot" style="background:${db.getSubjectColor(sub.name)};"></span>
+                            <span>${esc(sub.name)}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </details>
+            `;
+          })() : ''}
         `;
         footerHtml = `
           <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>

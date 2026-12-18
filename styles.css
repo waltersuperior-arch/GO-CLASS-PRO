@@ -3494,6 +3494,85 @@ body::after {
   }
 }
 
+/* Lista ordenada y limpia de materias por grado en el Asistente */
+.duo-sub-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 260px;
+  overflow-y: auto;
+  margin-top: 0.65rem;
+  padding-right: 0.2rem;
+}
+
+.duo-sub-group {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.55rem 0.7rem;
+}
+
+.duo-sub-group.is-warn {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.duo-sub-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.duo-sub-group-head span {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.duo-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.65rem;
+}
+
+@media (max-width: 560px) {
+  .duo-sub-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.duo-sub-item {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text);
+  padding: 0.24rem 0.35rem;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  min-width: 0;
+}
+
+.duo-sub-item > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duo-sub-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
 
 
 
