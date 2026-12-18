@@ -3790,6 +3790,60 @@ body::after {
   flex-shrink: 0;
 }
 
+/* Transiciones fluidas de entrada/salida entre pasos del Asistente y Spotlight */
+@keyframes duoStepIn {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes duoStepOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0) scale(0.97);
+  }
+}
+
+@keyframes spotCardPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.duo-stage-inner.is-step-entering {
+  animation: duoStepIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-stage-inner.is-step-leaving {
+  animation: duoStepOut 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.go-spot-card.is-step-pop {
+  animation: spotCardPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duo-stage-inner.is-step-entering,
+  .duo-stage-inner.is-step-leaving,
+  .go-spot-card.is-step-pop {
+    animation: none !important;
+  }
+}
+
 
 
 

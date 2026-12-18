@@ -1111,7 +1111,7 @@
 
       ctx.openModal(`
         ${topHtml}
-        <div class="duo-stage-body"><div class="duo-stage-inner">${inner}</div></div>
+        <div class="duo-stage-body"><div class="duo-stage-inner is-step-entering">${inner}</div></div>
         <div class="duo-stage-bottom"><div class="duo-stage-bottom-inner">${footer}</div></div>
       `, (modal) => {
         if (L) L.bindInteractive(modal);
@@ -1119,6 +1119,7 @@
         if (start) {
           start.addEventListener('click', () => {
             if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
             setTimeout(() => {
               if (!needsInfo) {
                 db.updateSettings({ teacherWizardDismissed: true });
@@ -1456,7 +1457,7 @@
 
       ctx.openModal(`
         ${topHtml}
-        <div class="duo-stage-body"><div class="duo-stage-inner">${inner}</div></div>
+        <div class="duo-stage-body"><div class="duo-stage-inner is-step-entering">${inner}</div></div>
         <div class="duo-stage-bottom"><div class="duo-stage-bottom-inner">${footer}</div></div>
       `, (modal) => {
         if (L) L.bindInteractive(modal);
@@ -1464,6 +1465,7 @@
         if (start) {
           start.addEventListener('click', () => {
             if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
             setTimeout(() => {
               if (!needsInfo) {
                 db.updateSettings({ studentWizardDismissed: true });
@@ -1580,7 +1582,41 @@
       return;
     }
 
-    startDirectorSpotlight(ctx);
+    const L = global.GoClassListen;
+    ctx.openModal(`
+      <div class="duo-stage-top" style="display:flex;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>
+      </div>
+      <div class="duo-stage-body">
+        <div class="duo-stage-inner is-step-entering">
+          ${L ? L.render({
+            mood: 'hello',
+            size: 158,
+            speech: '¡Hola! Soy Listen. Te muestro en pantalla tus herramientas de Dirección.',
+            layout: 'center'
+          }) : ''}
+          <p style="text-align:center;font-size:0.95rem;color:var(--text-muted);margin:0.5rem auto 0;max-width:390px;">
+            Te llevaré paso a paso sobre cada botón real y te señalaré si falta configurar algún dato.
+          </p>
+        </div>
+      </div>
+      <div class="duo-stage-bottom">
+        <div class="duo-stage-bottom-inner">
+          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          <button type="button" id="dwiz-start-tour" class="btn-duo-cta">Continuar</button>
+        </div>
+      </div>
+    `, (modal) => {
+      if (L) L.bindInteractive(modal);
+      const startBtn = modal.querySelector('#dwiz-start-tour');
+      if (startBtn) {
+        startBtn.addEventListener('click', () => {
+          if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+          modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
+          setTimeout(() => startDirectorSpotlight(ctx), 260);
+        });
+      }
+    }, { fullscreen: true });
     return;
 
     renderTourModal(ctx, {
@@ -1736,6 +1772,9 @@
           </div>
         `;
         if (L) L.bindInteractive(card);
+        card.classList.remove('is-step-pop');
+        void card.offsetWidth;
+        card.classList.add('is-step-pop');
         card.querySelector('#spot-close').addEventListener('click', cleanup);
         const prevBtn = card.querySelector('#spot-prev');
         if (prevBtn) prevBtn.addEventListener('click', () => { idx--; showStep(); });

@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Bienvenida de Listen en Dirección y transiciones suaves (`js/views-wizard.js`, `styles.css`):** Restaurada la pantalla de bienvenida con **Listen** al abrir la Guía de Dirección, y agregadas animaciones de deslizamiento y aparición (`is-step-entering`, `is-step-leaving`, `is-step-pop`) al cambiar entre pasos del Asistente y del recorrido Spotlight.
 - **Leyendas de situaciones y alertas reales en Spotlight (`js/views-wizard.js`, `styles.css`):** Cada rol (**Dirección**, **Docente** y **Estudiante**) ahora ve ejemplos visuales con indicadores de color dentro del recorrido (punto rojo = falta pasar asistencia, pantalla verde/roja del escáner QR, alertas de Plan de Mejora, tardanzas y suplencias).
 - **Buscador en vivo para encontrar tu nombre (`js/views-wizard.js`, `styles.css`):** En los asistentes de **Docente** y **Estudiante** se reemplazó el desplegable simple por un buscador instantáneo (ignora tildes y mayúsculas) con lista clicable de resultados para vincular tu perfil en un toque.
 - **Recorrido Spotlight directo sin pantallas estáticas (`js/views-wizard.js`):** Al completar o tener listo el perfil de **Docente** o **Estudiante**, el asistente salta de inmediato al recorrido iluminado sobre los botones reales (recorriendo `Clase`, `Lista`, `Escanear QR`, `Herramientas`, `Recursos`, `Cuadros` y `Tareas`). Además, se agregó `startDirectorSpotlight` para guiar a **Dirección** y señalar exactamente qué apartados faltan por llenar.
