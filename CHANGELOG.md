@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Bordes marcados en vista Semana Completa (`styles.css`):** Reforzado el contorno (`2px` sólido) y separación (`gap: 1rem`) de `.day-column` (tanto en modo claro como oscuro, y `2.5px` para el día actual) y el divisor vertical entre días en `.sg-table`, evitando confusión cuando los días aparecen juntos.
 - **Cierre y lanzamiento de v1.1:** Respaldo previo guardado en el tag `v1.0-final`. Incluye botones de ayuda fijos en todas las vistas de Dirección, nieve estacional visible en modo claro y oscuro, optimización térmica/GPU para iOS y Android, compresión de `ibc-logo.png` (-650 KB) y Service Worker híbrido *cache-first* (`go-class-v1.1-cache-1`).
 
 ## v1.0 (2026-12-18)

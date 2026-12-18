@@ -906,21 +906,27 @@ th {
 .creative-board {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 0.85rem;
+  gap: 1rem;
 }
 
 .day-column {
   background: var(--surface-muted);
-  border: 1px solid var(--border);
+  border: 2px solid color-mix(in srgb, var(--text-muted) 42%, var(--border));
   border-radius: 16px;
   padding: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .day-column {
+  border-color: rgba(148, 163, 184, 0.42);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 .day-column.is-today {
-  border-color: var(--brand-primary);
+  border: 2.5px solid var(--brand-primary);
   box-shadow: 0 0 0 3px var(--brand-primary-soft);
 }
 
@@ -929,7 +935,7 @@ th {
   align-items: center;
   justify-content: space-between;
   padding-bottom: 0.45rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--text-muted) 32%, var(--border));
   font-weight: 800;
   font-size: 0.9rem;
 }
@@ -1049,7 +1055,7 @@ th {
 .sg-table th,
 .sg-table td {
   border-bottom: 1px solid var(--border);
-  border-right: 1px solid var(--border);
+  border-right: 2px solid color-mix(in srgb, var(--text-muted) 38%, var(--border));
   padding: 0.35rem;
   vertical-align: top;
   background: var(--surface);
@@ -1890,6 +1896,11 @@ body {
 [data-theme="dark"] .wm-table td,
 [data-theme="dark"] .table-wrap td {
   border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .sg-table th,
+[data-theme="dark"] .sg-table td {
+  border-right-color: rgba(148, 163, 184, 0.42);
 }
 
 /* Tarjetas, Modales y Barra Superior en Liquid Glass */
