@@ -3022,7 +3022,13 @@ body::after {
   place-items: center;
   cursor: pointer;
   user-select: none;
+  overflow: visible;
   -webkit-tap-highlight-color: transparent;
+}
+
+.listen-svg {
+  overflow: visible;
+  display: block;
 }
 
 .listen-body-group {
@@ -3066,7 +3072,8 @@ body::after {
   align-items: center;
   text-align: center;
   gap: 0.65rem;
-  padding: 1.1rem 0.5rem 0.6rem;
+  padding: 1.45rem 0.75rem 0.6rem;
+  overflow: visible;
 }
 
 .listen-inline-wrap {
@@ -3074,6 +3081,7 @@ body::after {
   align-items: center;
   gap: 0.85rem;
   margin-bottom: 0.95rem;
+  overflow: visible;
 }
 
 .listen-bubble {
@@ -3388,6 +3396,101 @@ body::after {
   }
   .duo-stage-inner label {
     font-size: 0.92rem;
+  }
+}
+
+/* Barra contextual de Listen en toda la plataforma */
+.listen-context-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(37, 99, 235, 0.05)), var(--surface);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  overflow: visible;
+}
+
+.listen-context-bar.is-minimized {
+  justify-content: flex-end;
+  padding: 0;
+  margin-bottom: 0.75rem;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.listen-context-mascot {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.listen-context-mascot .listen-center-wrap,
+.listen-context-mini .listen-center-wrap {
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+}
+
+.listen-context-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.listen-context-title {
+  font-size: 0.92rem;
+  font-weight: 850;
+  color: var(--text);
+  margin-bottom: 0.18rem;
+}
+
+.listen-context-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.42;
+  color: var(--text-muted);
+}
+
+.listen-context-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.listen-context-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  overflow: visible;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.listen-context-mini:hover {
+  transform: translateY(-1px);
+  border-color: var(--brand-primary);
+}
+
+@media (max-width: 680px) {
+  .listen-context-bar:not(.is-minimized) {
+    flex-wrap: wrap;
+    padding: 0.75rem 0.85rem;
+  }
+  .listen-context-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 

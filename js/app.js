@@ -457,6 +457,9 @@
       default:
         mainContent.innerHTML = '';
     }
+    if (global.GoClassListen && typeof global.GoClassListen.mountContextBar === 'function') {
+      global.GoClassListen.mountContextBar(mainContent, ctx);
+    }
     if (tabChanged) {
       void mainContent.offsetWidth;
       mainContent.classList.add('is-tab-entering');

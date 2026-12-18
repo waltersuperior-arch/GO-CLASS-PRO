@@ -2912,12 +2912,14 @@
   function renderConfigOnly(container, ctx) {
     const isDesktopMaster = window.innerWidth >= 1024;
     if (!configSubView && !isDesktopMaster) {
+      global.__goClassConfigSubView = '';
       renderConfigMenu(container, ctx);
       return;
     }
     if (!configSubView && isDesktopMaster) {
       configSubView = 'sections';
     }
+    global.__goClassConfigSubView = configSubView;
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const labels = {
       sections: 'Grados y Secciones',

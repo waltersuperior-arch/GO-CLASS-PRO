@@ -113,7 +113,7 @@
 
     const svg = `
       <div class="listen-stage is-mood-${esc(mood)}" ${interactive ? 'data-listen-tap title="Toca a Listen"' : ''} style="width:${size}px;height:${size}px;">
-        <svg class="listen-svg" viewBox="0 0 160 140" width="${size}" height="${size}" fill="none" aria-label="Mascota Listen">
+        <svg class="listen-svg" viewBox="-18 -34 196 184" width="${size}" height="${size}" overflow="visible" fill="none" aria-label="Mascota Listen">
           <defs>
             <radialGradient id="${uid}_body" cx="38%" cy="28%" r="72%">
               <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.96"/>
@@ -199,5 +199,242 @@
     });
   }
 
-  global.GoClassListen = { render, playListenVoice, bindInteractive, burstStars };
+  function getContextTips(ctx) {
+    const db = global.GoClassDB;
+    const state = db && db.getState ? db.getState() : {};
+    const tab = ctx?.session?.activeTab || '';
+    const sections = db && db.getAllSections ? db.getAllSections() : [];
+    const subjects = state.subjects || [];
+    const teachers = state.teachers || [];
+    const schedules = state.schedules || [];
+    const students = state.students || [];
+
+    if (tab === 'director-overview') {
+      const missing = [];
+      if (!sections.length) missing.push('grados y secciones');
+      if (!subjects.length) missing.push('materias');
+      if (!teachers.length) missing.push('docentes');
+      if (missing.length) {
+        return [{
+          mood: 'alert',
+          title: 'Panel de Dirección',
+          text: `Falta configurar ${missing.join(', ')}. Puedes completarlo en minutos con el asistente guiado.`,
+          actionLabel: 'Abrir Asistente',
+          actionFn: () => global.GoClassWizard && global.GoClassWizard.openSetupWizard(ctx, 0)
+        }];
+      }
+      return [
+        {
+          mood: 'teacher',
+          title: 'Panel de Dirección',
+          text: 'Aquí supervisas el bloque en vivo, la asistencia general, las tardanzas del día y las suplencias activas.'
+        },
+        {
+          mood: 'thinking',
+          title: 'Consejo rápido',
+          text: 'Toca cualquier sección con docente ausente para asignar un suplente al instante sin interrumpir la jornada.'
+        }
+      ];
+    }
+
+    if (tab === 'director-students') {
+      if (!students.length) {
+        return [{
+          mood: 'clipboard',
+          title: 'Estudiantes y Carnés QR',
+          text: 'Agrega estudiantes manualmente o importa un archivo Excel para generar sus carnés QR de asistencia.',
+          actionLabel: 'Guía rápida',
+          actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide('director', ctx)
+        }];
+      }
+      return [{
+        mood: 'hello',
+        title: 'Estudiantes y Carnés QR',
+        text: `Tienes ${students.length} estudiante(s) registrados. Aquí buscas alumnos, imprimes carnés QR y revisas su asistencia.`
+      }];
+    }
+
+    if (tab === 'director-teachers') {
+      if (!schedules.length) {
+        return [{
+          mood: 'thinking',
+          title: 'Tablero de Horarios',
+          text: 'Aún no hay bloques generados. Ve a Configuración para crear el horario automático o manual.',
+          actionLabel: 'Ir a Configuración',
+          actionFn: () => { ctx.session.activeTab = 'director-config'; ctx.render(); }
+        }];
+      }
+      return [{
+        mood: 'clipboard',
+        title: 'Tablero de Horarios',
+        text: 'Filtra el horario por sección o docente, imprímelo o toca cualquier clase para asignar un suplente.'
+      }];
+    }
+
+    if (tab === 'director-config') {
+      const sub = global.__goClassConfigSubView || '';
+      const map = {
+        sections: {
+          mood: 'clipboard',
+          title: 'Grados y Secciones',
+          text: 'Crea aquí los grados y sus secciones (A, B, C...) que estarán activos durante el ciclo escolar.'
+        },
+        subjects: {
+          mood: 'teacher',
+          title: 'Materias y Períodos',
+          text: 'Registra las asignaturas por grado y define cuántos períodos semanales lleva cada una.'
+        },
+        teachers: {
+          mood: 'teacher',
+          title: 'Docentes',
+          text: 'Agrega al personal docente y marca las materias que imparte cada profesor para armar el horario.'
+        },
+        rooms: {
+          mood: 'thinking',
+          title: 'Salones y Espacios',
+          text: 'Define los salones base y espacios especiales (laboratorio, cancha, etc.) para evitar choques de aula.'
+        },
+        hours: {
+          mood: 'clipboard',
+          title: 'Jornada, Días y Recreo',
+          text: 'Configura los días de clase, hora de entrada y salida, duración de cada período y horario de recreo.'
+        },
+        schedule: {
+          mood: 'celebrate',
+          title: 'Crear Horario',
+          text: 'Genera el horario completo automáticamente o ajusta bloque por bloque de forma manual.'
+        }
+      };
+      if (map[sub]) {
+        return [map[sub]];
+      }
+      return [{
+        mood: 'teacher',
+        title: 'Configuración del Centro',
+        text: 'Elige un apartado para editar datos o inicia el asistente guiado paso a paso.',
+        actionLabel: 'Abrir Asistente',
+        actionFn: () => global.GoClassWizard && global.GoClassWizard.openSetupWizard(ctx, 0)
+      }];
+    }
+
+    if (tab === 'teacher-classroom') {
+      return [
+        {
+          mood: 'teacher',
+          title: 'Tu Aula en Vivo',
+          text: 'Aquí ves tu clase actual, pasas asistencia con el escáner QR, publicas tareas y usas herramientas de clase.',
+          actionLabel: 'Guía rápida',
+          actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide('teacher', ctx)
+        },
+        {
+          mood: 'celebrate',
+          title: 'Herramientas de clase',
+          text: 'Usa el temporizador, ruleta aleatoria o equipos rápidos para dinamizar tu período sin salir de esta pantalla.'
+        }
+      ];
+    }
+
+    if (tab === 'student-portal') {
+      return [{
+        mood: 'hello',
+        title: 'Mi Portal Estudiantil',
+        text: 'Aquí tienes tu carné QR para registrar asistencia, tu horario del día y las tareas pendientes.',
+        actionLabel: 'Guía rápida',
+        actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide('student', ctx)
+      }];
+    }
+
+    if (tab === 'admin-master') {
+      return [{
+        mood: 'thinking',
+        title: 'Consola Admin Master',
+        text: 'Administra establecimientos, correos autorizados de dirección, identidad visual y respaldos Excel o JSON.'
+      }];
+    }
+
+    return [];
+  }
+
+  function mountContextBar(container, ctx) {
+    if (!container || !ctx || !ctx.session || ctx.session.veyon) return;
+    const prev = container.querySelector('#listen-context-bar');
+    if (prev) prev.remove();
+
+    const tips = getContextTips(ctx);
+    if (!tips.length) return;
+
+    const storageKey = 'goclass_listen_bar_min';
+    const isMin = (() => {
+      try { return sessionStorage.getItem(storageKey) === '1'; } catch (_) { return false; }
+    })();
+
+    let tipIdx = 0;
+    const bar = document.createElement('div');
+    bar.id = 'listen-context-bar';
+    bar.className = `listen-context-bar${isMin ? ' is-minimized' : ''}`;
+
+    const drawBar = () => {
+      const tip = tips[tipIdx % tips.length];
+      if (bar.classList.contains('is-minimized')) {
+        bar.innerHTML = `
+          <button type="button" class="listen-context-mini" data-listen-expand title="Mostrar explicación de Listen">
+            ${render({ mood: tip.mood, size: 28, interactive: false, layout: 'center' })}
+            <span>Escuchar a Listen</span>
+          </button>
+        `;
+        const expandBtn = bar.querySelector('[data-listen-expand]');
+        if (expandBtn) {
+          expandBtn.addEventListener('click', () => {
+            try { sessionStorage.setItem(storageKey, '0'); } catch (_) {}
+            bar.classList.remove('is-minimized');
+            playListenVoice();
+            drawBar();
+          });
+        }
+        return;
+      }
+
+      bar.innerHTML = `
+        <div class="listen-context-mascot">
+          ${render({ mood: tip.mood, size: 58, interactive: true, layout: 'center' })}
+        </div>
+        <div class="listen-context-body">
+          <div class="listen-context-title">${esc(tip.title)}</div>
+          <p class="listen-context-text">${esc(tip.text)}</p>
+        </div>
+        <div class="listen-context-actions">
+          ${tip.actionLabel ? `<button type="button" class="btn btn-sm btn-primary" data-listen-action>${esc(tip.actionLabel)}</button>` : ''}
+          ${tips.length > 1 ? `<button type="button" class="btn btn-sm" data-listen-next title="Ver otro consejo">Otro consejo</button>` : ''}
+          <button type="button" class="btn btn-sm listen-context-close" data-listen-min title="Ocultar aviso">Ocultar</button>
+        </div>
+      `;
+
+      bindInteractive(bar);
+
+      const actBtn = bar.querySelector('[data-listen-action]');
+      if (actBtn && typeof tip.actionFn === 'function') {
+        actBtn.addEventListener('click', () => tip.actionFn());
+      }
+      const nextBtn = bar.querySelector('[data-listen-next]');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          tipIdx = (tipIdx + 1) % tips.length;
+          drawBar();
+        });
+      }
+      const minBtn = bar.querySelector('[data-listen-min]');
+      if (minBtn) {
+        minBtn.addEventListener('click', () => {
+          try { sessionStorage.setItem(storageKey, '1'); } catch (_) {}
+          bar.classList.add('is-minimized');
+          drawBar();
+        });
+      }
+    };
+
+    drawBar();
+    container.prepend(bar);
+  }
+
+  global.GoClassListen = { render, playListenVoice, bindInteractive, burstStars, mountContextBar };
 })(window);
