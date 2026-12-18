@@ -189,11 +189,10 @@
     GoClassSound.tap();
   }, { passive: true });
 
-  // Física táctil elástica + onda expansiva visible (incluso debajo del dedo en tablets)
+  // Física táctil tipo globo (presión localizada + abombamiento opuesto + rebote)
   (() => {
     let activeBtn = null;
-    let startX = 0;
-    let startY = 0;
+    let btnRect = null;
     let pressedAt = 0;
     let releaseTimer = null;
     const spawnRipple = (x, y) => {
@@ -204,17 +203,34 @@
       document.body.appendChild(wave);
       setTimeout(() => wave.remove(), 520);
     };
+    const applyPressure = (btn, rect, clientX, clientY) => {
+      const w = Math.max(rect.width, 1);
+      const h = Math.max(rect.height, 1);
+      const nx = Math.max(-1.2, Math.min(1.2, ((clientX - rect.left) / w) * 2 - 1));
+      const ny = Math.max(-1.2, Math.min(1.2, ((clientY - rect.top) / h) * 2 - 1));
+      btn.style.setProperty('--tilt-y', `${(nx * 14).toFixed(1)}deg`);
+      btn.style.setProperty('--tilt-x', `${(-ny * 14).toFixed(1)}deg`);
+      btn.style.setProperty('--drag-x', `${(nx * -3.5).toFixed(1)}px`);
+      btn.style.setProperty('--drag-y', `${(ny * -2.5).toFixed(1)}px`);
+      btn.style.setProperty('--dent-x', `${(nx * 10).toFixed(1)}px`);
+      btn.style.setProperty('--dent-y', `${(ny * 8).toFixed(1)}px`);
+      btn.style.setProperty('--bulge-x', `${(-nx * 9).toFixed(1)}px`);
+      btn.style.setProperty('--bulge-y', `${(-ny * 7).toFixed(1)}px`);
+    };
     const clearSquish = (btn) => {
       if (!btn) return;
       btn.classList.remove('is-squished');
-      btn.style.removeProperty('--drag-x');
-      btn.style.removeProperty('--drag-y');
+      btn.classList.add('is-balloon-release');
+      ['--drag-x', '--drag-y', '--tilt-x', '--tilt-y', '--dent-x', '--dent-y', '--bulge-x', '--bulge-y']
+        .forEach((v) => btn.style.removeProperty(v));
+      setTimeout(() => btn.classList.remove('is-balloon-release'), 400);
     };
     const release = () => {
       if (!activeBtn) return;
       const btn = activeBtn;
       activeBtn = null;
-      const wait = Math.max(0, 110 - (Date.now() - pressedAt));
+      btnRect = null;
+      const wait = Math.max(0, 120 - (Date.now() - pressedAt));
       if (releaseTimer) clearTimeout(releaseTimer);
       if (wait > 0) {
         releaseTimer = setTimeout(() => { clearSquish(btn); releaseTimer = null; }, wait);
@@ -229,17 +245,15 @@
       if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
       if (activeBtn && activeBtn !== btn) clearSquish(activeBtn);
       activeBtn = btn;
+      btnRect = btn.getBoundingClientRect();
       pressedAt = Date.now();
-      startX = e.clientX;
-      startY = e.clientY;
+      btn.classList.remove('is-balloon-release');
+      applyPressure(btn, btnRect, e.clientX, e.clientY);
       btn.classList.add('is-squished');
     }, { passive: true });
     document.addEventListener('pointermove', (e) => {
-      if (!activeBtn) return;
-      const dx = Math.max(-6, Math.min(6, (e.clientX - startX) * 0.2));
-      const dy = Math.max(-5, Math.min(5, (e.clientY - startY) * 0.2));
-      activeBtn.style.setProperty('--drag-x', `${dx.toFixed(1)}px`);
-      activeBtn.style.setProperty('--drag-y', `${dy.toFixed(1)}px`);
+      if (!activeBtn || !btnRect) return;
+      applyPressure(activeBtn, btnRect, e.clientX, e.clientY);
     }, { passive: true });
     window.addEventListener('pointerup', release, { passive: true });
     window.addEventListener('pointercancel', release, { passive: true });
