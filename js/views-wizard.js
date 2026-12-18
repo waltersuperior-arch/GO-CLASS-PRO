@@ -1728,26 +1728,46 @@
       card.style.left = `${left}px`;
     };
 
-    const showStep = () => {
+    const findVisibleEl = (selectorStr) => {
+      if (!selectorStr) return null;
+      const candidates = selectorStr.split(',').map((x) => x.trim()).filter(Boolean);
+      for (const sel of candidates) {
+        const el = document.querySelector(sel);
+        if (el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0) {
+          return el;
+        }
+      }
+      return null;
+    };
+
+    const showStep = (dir = 1) => {
       const s = steps[idx];
       if (typeof s.prepare === 'function') {
         try { s.prepare(); } catch (_) {}
       }
       setTimeout(() => {
-        currentEl = null;
-        if (s.selector) {
-          const candidates = s.selector.split(',').map((x) => x.trim());
-          for (const sel of candidates) {
-            const el = document.querySelector(sel);
-            if (el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0) {
-              currentEl = el;
-              break;
-            }
+        currentEl = findVisibleEl(s.selector);
+        let usedFallback = false;
+        if (!currentEl && s.skipIfMissing) {
+          if (idx + dir >= 0 && idx + dir < steps.length) {
+            idx += dir;
+            showStep(dir);
+            return;
           }
+          if (dir > 0) {
+            cleanup();
+            return;
+          }
+        }
+        if (!currentEl && s.fallbackSelector) {
+          currentEl = findVisibleEl(s.fallbackSelector);
+          usedFallback = Boolean(currentEl);
         }
         if (currentEl) {
           try { currentEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); } catch (_) {}
         }
+        const displayText = (!currentEl || usedFallback) && s.missingText ? s.missingText : s.text;
+        const canTry = Boolean(s.tryLabel && currentEl && !usedFallback);
 
         card.innerHTML = `
           <div class="go-spot-head">
@@ -1760,7 +1780,7 @@
             </div>
             <button type="button" class="btn btn-sm" id="spot-close" style="min-height:28px;padding:0.1rem 0.45rem;" title="Cerrar recorrido">✕</button>
           </div>
-          <p class="go-spot-text">${esc(s.text)}</p>
+          <p class="go-spot-text">${esc(displayText)}</p>
           ${Array.isArray(s.badges) && s.badges.length ? `
             <div class="go-spot-legend">
               ${s.badges.map((b) => `<span class="go-spot-badge"><i style="background:${esc(b.color)};"></i>${esc(b.label)}</span>`).join('')}
@@ -1769,7 +1789,7 @@
           <div class="go-spot-actions">
             ${idx > 0 ? '<button type="button" class="btn btn-sm" id="spot-prev">← Anterior</button>' : '<span></span>'}
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;">
-              ${s.tryLabel && currentEl ? `<button type="button" class="btn btn-sm" id="spot-try">${esc(s.tryLabel)}</button>` : ''}
+              ${canTry ? `<button type="button" class="btn btn-sm" id="spot-try">${esc(s.tryLabel)}</button>` : ''}
               <button type="button" class="btn btn-sm btn-primary" id="spot-next">${idx < steps.length - 1 ? 'Siguiente →' : '¡Listo!'}</button>
             </div>
           </div>
@@ -1788,11 +1808,11 @@
           });
         }
         const prevBtn = card.querySelector('#spot-prev');
-        if (prevBtn) prevBtn.addEventListener('click', () => { idx--; showStep(); });
+        if (prevBtn) prevBtn.addEventListener('click', () => { idx--; showStep(-1); });
         card.querySelector('#spot-next').addEventListener('click', () => {
           if (idx < steps.length - 1) {
             idx++;
-            showStep();
+            showStep(1);
           } else {
             if (L) L.playListenVoice();
             cleanup();
@@ -1814,18 +1834,22 @@
       {
         mood: 'calendar',
         selector: '#open-my-week-btn',
+        fallbackSelector: '#teacher-identity-select, #main-content',
         title: 'Tu Horario Semanal',
-        text: 'Toca aquí para ver toda tu semana de clases e imprimirla en hoja carta.'
+        text: 'Toca aquí para ver toda tu semana de clases e imprimirla en hoja carta.',
+        missingText: 'Cuando tengas tu perfil docente vinculado, aquí arriba aparecerá tu botón de Horario semanal.'
       },
       {
         mood: 'teacher',
         selector: '[data-enter-class]',
+        skipIfMissing: true,
         title: 'Tus clases de hoy',
         text: 'Toca Abrir en cualquiera de tus secciones. Si aún no tienes clases, pide a Dirección que asigne tus períodos en Horarios.'
       },
       {
         mood: 'teacher',
         selector: '[data-tc-tab="clase"]',
+        skipIfMissing: true,
         title: 'Pestaña Clase (Temas y Bitácora)',
         text: 'Aquí planificas tus temas y anotas qué avance llevas en cada sección.',
         badges: [
@@ -1842,6 +1866,7 @@
       {
         mood: 'clipboard',
         selector: '[data-tc-tab="lista"]',
+        skipIfMissing: true,
         title: 'Pestaña Lista (Asistencia)',
         text: 'Aquí marcas asistencia diaria o abres el escáner de carnés QR.',
         badges: [
@@ -1856,8 +1881,10 @@
       {
         mood: 'clipboard',
         selector: '#open-qr-scanner-btn',
+        fallbackSelector: '[data-tc-tab="lista"]',
         title: 'Botón Escanear QR',
         text: 'Este botón azul abre la cámara real (frontal o trasera). Para probarlo ahora, ten un carné QR impreso o abierto en otro dispositivo.',
+        missingText: 'El botón Escanear QR aparecerá dentro de Lista en cuanto Dirección registre estudiantes en esta sección.',
         tryLabel: 'Probar escáner QR',
         badges: [
           { color: '#22c55e', label: 'Pantalla verde = Alumno registrado' },
@@ -1867,6 +1894,7 @@
       {
         mood: 'celebrate',
         selector: '#open-classroom-tools-btn',
+        skipIfMissing: true,
         title: 'Herramientas de Clase',
         text: 'Desde aquí abres la Ruleta, Equipos, Puntos y Conducta reales sin salir de tu clase.',
         tryLabel: 'Abrir Herramientas'
@@ -1874,12 +1902,14 @@
       {
         mood: 'teacher',
         selector: '[data-tc-tab="recursos"]',
+        skipIfMissing: true,
         title: 'Pestaña Recursos',
         text: 'Sube aquí guías, formatos o enlaces para que tus alumnos los abran en el laboratorio.'
       },
       {
         mood: 'teacher',
         selector: '[data-tc-tab="cuadros"], [data-tc-tab="tareas"]',
+        skipIfMissing: true,
         title: 'Cuadros y Tareas',
         text: 'Lleva tus notas en Cuadros y publica entregas con fecha límite en Tareas.',
         badges: [
@@ -1942,32 +1972,40 @@
       steps.push({
         mood: 'alert',
         selector: '[data-open-cfg="sections"]',
+        fallbackSelector: '[data-nav-tab="director-config"]',
         title: 'Falta: Grados y Secciones',
-        text: 'Toca aquí para crear tus grados y sus secciones (A, B, C...) primero.'
+        text: 'Toca aquí para crear tus grados y sus secciones (A, B, C...) primero.',
+        missingText: 'Abre Configuración y entra en Grados y Secciones para crear los grados y secciones.'
       });
     }
     if (!subjects.length) {
       steps.push({
         mood: 'alert',
         selector: '[data-open-cfg="subjects"]',
+        fallbackSelector: '[data-nav-tab="director-config"]',
         title: 'Falta: Materias y Períodos',
-        text: 'Toca aquí para registrar las materias de cada grado y sus períodos semanales.'
+        text: 'Toca aquí para registrar las materias de cada grado y sus períodos semanales.',
+        missingText: 'Abre Configuración y entra en Materias y Períodos para registrar tus asignaturas.'
       });
     }
     if (!teachers.length) {
       steps.push({
         mood: 'alert',
         selector: '[data-open-cfg="teachers"]',
+        fallbackSelector: '[data-nav-tab="director-config"]',
         title: 'Falta: Docentes',
-        text: 'Toca aquí para agregar a tu personal docente y asignarles sus materias.'
+        text: 'Toca aquí para agregar a tu personal docente y asignarles sus materias.',
+        missingText: 'Abre Configuración y entra en Docentes para agregar a tu personal.'
       });
     }
     if (!schedules.length) {
       steps.push({
         mood: 'thinking',
         selector: '[data-open-cfg="schedule"]',
+        fallbackSelector: '[data-nav-tab="director-config"]',
         title: 'Falta: Crear Horario',
-        text: 'Cuando tengas secciones, materias y docentes, entra aquí para armar el horario automático o manual.'
+        text: 'Cuando tengas secciones, materias y docentes, entra aquí para armar el horario automático o manual.',
+        missingText: 'Abre Configuración y entra en Crear Horario para armar el horario automático o manual.'
       });
     }
 
@@ -1979,6 +2017,7 @@
       {
         mood: 'clipboard',
         selector: '[data-st-tab="horario"]',
+        skipIfMissing: true,
         title: 'Tu Horario',
         text: 'Aquí ves tus clases del día y puedes cambiar entre Solo hoy y Semana completa.',
         badges: [
@@ -1990,13 +2029,16 @@
       {
         mood: 'clipboard',
         selector: '#student-week-toggle',
+        fallbackSelector: '[data-st-tab="horario"]',
         title: 'Solo hoy / Semana',
         text: 'Usa este botón para alternar rápidamente entre las clases de hoy y toda la semana.',
+        missingText: 'Este botón aparecerá dentro de tu Horario en cuanto el centro publique tus clases.',
         tryLabel: 'Probar cambio'
       },
       {
         mood: 'teacher',
         selector: '[data-st-tab="tareas"]',
+        skipIfMissing: true,
         title: 'Tareas y Formatos',
         text: 'Aquí revisas tus entregas pendientes y abres las guías o archivos de tus docentes.',
         tryLabel: 'Abrir Tareas',
@@ -2007,6 +2049,7 @@
       {
         mood: 'celebrate',
         selector: '[data-st-tab="carne"]',
+        skipIfMissing: true,
         title: 'Tu Carné QR y Tutor',
         text: 'Aquí tienes tu Carné QR real para pasar asistencia en clase y el acceso al Tutor.',
         tryLabel: 'Ver mi Carné QR',
