@@ -189,85 +189,38 @@
     GoClassSound.tap();
   }, { passive: true });
 
-  // Física táctil tipo globo (presión localizada + abombamiento opuesto + rebote)
+  // Animación táctil ligera y limpia al presionar botones
   (() => {
     let activeBtn = null;
-    let btnRect = null;
     let pressedAt = 0;
     let releaseTimer = null;
-    const spawnRipple = (x, y) => {
-      const wave = document.createElement('span');
-      wave.className = 'go-tap-ripple';
-      wave.style.left = `${x}px`;
-      wave.style.top = `${y}px`;
-      document.body.appendChild(wave);
-      setTimeout(() => wave.remove(), 520);
-    };
-    const applyPressure = (btn, rect, clientX, clientY) => {
-      const w = Math.max(rect.width, 1);
-      const h = Math.max(rect.height, 1);
-      const nx = Math.max(-1.15, Math.min(1.15, ((clientX - rect.left) / w) * 2 - 1));
-      const ny = Math.max(-1.15, Math.min(1.15, ((clientY - rect.top) / h) * 2 - 1));
-      // Esquinas orgánicas tipo gelatina/globo: se aplana donde tocas y se abomba del lado opuesto
-      const px = Math.round(Math.max(8, Math.min(92, (nx + 1) * 50)));
-      const py = Math.round(Math.max(8, Math.min(92, (ny + 1) * 50)));
-      const rTL = Math.round(Math.max(6, Math.min(44, 18 + (nx + ny) * 10)));
-      const rTR = Math.round(Math.max(6, Math.min(44, 18 + (-nx + ny) * 10)));
-      const rBR = Math.round(Math.max(6, Math.min(44, 18 + (-nx - ny) * 10)));
-      const rBL = Math.round(Math.max(6, Math.min(44, 18 + (nx - ny) * 10)));
-      const vTL = Math.round(Math.max(18, Math.min(68, 42 + (100 - px) * 0.16 + (100 - py) * 0.16)));
-      const vTR = Math.round(Math.max(18, Math.min(68, 42 + px * 0.16 + (100 - py) * 0.16)));
-      const vBR = Math.round(Math.max(18, Math.min(68, 42 + px * 0.16 + py * 0.16)));
-      const vBL = Math.round(Math.max(18, Math.min(68, 42 + (100 - px) * 0.16 + py * 0.16)));
-      btn.style.setProperty('--jelly-radius', `${rTL}px ${rTR}px ${rBR}px ${rBL}px / ${vTL}% ${vTR}% ${vBR}% ${vBL}%`);
-      btn.style.setProperty('--tilt-y', `${(nx * 11).toFixed(1)}deg`);
-      btn.style.setProperty('--tilt-x', `${(-ny * 11).toFixed(1)}deg`);
-      btn.style.setProperty('--skew-x', `${(-nx * ny * 7).toFixed(1)}deg`);
-      btn.style.setProperty('--skew-y', `${(nx * ny * 3.5).toFixed(1)}deg`);
-      btn.style.setProperty('--drag-x', `${(nx * -3).toFixed(1)}px`);
-      btn.style.setProperty('--drag-y', `${(ny * -2).toFixed(1)}px`);
-      btn.style.setProperty('--dent-x', `${(nx * 10).toFixed(1)}px`);
-      btn.style.setProperty('--dent-y', `${(ny * 8).toFixed(1)}px`);
-      btn.style.setProperty('--bulge-x', `${(-nx * 9).toFixed(1)}px`);
-      btn.style.setProperty('--bulge-y', `${(-ny * 7).toFixed(1)}px`);
-    };
-    const clearSquish = (btn) => {
+    const clearPress = (btn) => {
       if (!btn) return;
       btn.classList.remove('is-squished');
       btn.classList.add('is-balloon-release');
-      ['--jelly-radius', '--skew-x', '--skew-y', '--drag-x', '--drag-y', '--tilt-x', '--tilt-y', '--dent-x', '--dent-y', '--bulge-x', '--bulge-y']
-        .forEach((v) => btn.style.removeProperty(v));
-      setTimeout(() => btn.classList.remove('is-balloon-release'), 440);
+      setTimeout(() => btn.classList.remove('is-balloon-release'), 240);
     };
     const release = () => {
       if (!activeBtn) return;
       const btn = activeBtn;
       activeBtn = null;
-      btnRect = null;
-      const wait = Math.max(0, 120 - (Date.now() - pressedAt));
+      const wait = Math.max(0, 80 - (Date.now() - pressedAt));
       if (releaseTimer) clearTimeout(releaseTimer);
       if (wait > 0) {
-        releaseTimer = setTimeout(() => { clearSquish(btn); releaseTimer = null; }, wait);
+        releaseTimer = setTimeout(() => { clearPress(btn); releaseTimer = null; }, wait);
       } else {
-        clearSquish(btn);
+        clearPress(btn);
       }
     };
     document.addEventListener('pointerdown', (e) => {
       const btn = e.target.closest('.btn:not(:disabled), .btn-duo-cta, .duo-pill-opt, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-pill-btn, .ios-settings-row, .role-btn, .duo-choice-card, .wiz-search-item');
       if (!btn) return;
-      spawnRipple(e.clientX, e.clientY);
       if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
-      if (activeBtn && activeBtn !== btn) clearSquish(activeBtn);
+      if (activeBtn && activeBtn !== btn) clearPress(activeBtn);
       activeBtn = btn;
-      btnRect = btn.getBoundingClientRect();
       pressedAt = Date.now();
       btn.classList.remove('is-balloon-release');
-      applyPressure(btn, btnRect, e.clientX, e.clientY);
       btn.classList.add('is-squished');
-    }, { passive: true });
-    document.addEventListener('pointermove', (e) => {
-      if (!activeBtn || !btnRect) return;
-      applyPressure(activeBtn, btnRect, e.clientX, e.clientY);
     }, { passive: true });
     window.addEventListener('pointerup', release, { passive: true });
     window.addEventListener('pointercancel', release, { passive: true });
