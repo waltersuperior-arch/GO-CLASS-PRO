@@ -988,15 +988,20 @@
             }) : ''}
             ${canPickExisting ? `
               <div class="card" style="padding:0.95rem 1.1rem;margin-bottom:0.75rem;">
-                <div class="field" style="margin-bottom:0.6rem;">
-                  <label for="twiz-link-select">¿Ya apareces en la lista del centro?</label>
-                  <select id="twiz-link-select" class="select">
-                    <option value="">Selecciona tu nombre...</option>
-                    ${teachers.map((t) => `<option value="${esc(t.id)}">${esc(t.fullName)}</option>`).join('')}
-                  </select>
+                <div class="field" style="margin-bottom:0.55rem;">
+                  <label for="twiz-link-search">Busca tu nombre en la lista del centro</label>
+                  <input id="twiz-link-search" type="search" class="input" placeholder="Escribe tu nombre o apellido..." autocomplete="off" />
                 </div>
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <button type="button" id="twiz-link-btn" class="btn btn-primary btn-sm">Soy este docente</button>
+                <div id="twiz-link-results" class="wiz-search-list">
+                  ${teachers.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')).map((t) => `
+                    <button type="button" class="wiz-search-item" data-pick-twiz="${esc(t.id)}" data-search-txt="${esc(t.fullName.toLowerCase())}">
+                      <strong>${esc(t.fullName)}</strong>
+                      <span>Elegir ›</span>
+                    </button>
+                  `).join('')}
+                </div>
+                <div id="twiz-link-empty" class="hidden" style="font-size:0.84rem;color:var(--text-muted);padding:0.5rem 0;">No encontramos coincidencias. Puedes registrarte como docente nuevo.</div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem;">
                   <button type="button" id="twiz-new-mode-btn" class="btn btn-sm">Soy docente nuevo</button>
                 </div>
               </div>
@@ -1159,12 +1164,25 @@
         const backPickBtn = modal.querySelector('#twiz-back-pick');
         if (backPickBtn) backPickBtn.addEventListener('click', () => { createNewMode = false; draw(); });
 
-        const linkBtn = modal.querySelector('#twiz-link-btn');
-        if (linkBtn) {
-          linkBtn.addEventListener('click', () => {
-            const sel = modal.querySelector('#twiz-link-select');
-            const pickedId = sel ? sel.value : '';
-            if (!pickedId) { ctx.toast('Selecciona tu nombre de la lista.'); return; }
+        const twizSearch = modal.querySelector('#twiz-link-search');
+        if (twizSearch) {
+          const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          twizSearch.addEventListener('input', () => {
+            const q = norm(twizSearch.value.trim());
+            let shown = 0;
+            modal.querySelectorAll('[data-pick-twiz]').forEach((btn) => {
+              const ok = !q || norm(btn.dataset.searchTxt).includes(q);
+              btn.style.display = ok ? '' : 'none';
+              if (ok) shown++;
+            });
+            const emptyEl = modal.querySelector('#twiz-link-empty');
+            if (emptyEl) emptyEl.classList.toggle('hidden', shown > 0);
+          });
+        }
+        modal.querySelectorAll('[data-pick-twiz]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pickedId = btn.dataset.pickTwiz;
+            if (!pickedId) return;
             if (ctx.session?.email) {
               try { db.updateTeacher(pickedId, { email: ctx.session.email }); } catch (_) {}
             }
@@ -1172,7 +1190,7 @@
             ctx.toast('Perfil docente vinculado.');
             draw();
           });
-        }
+        });
 
         if (global.GoClassScheduleViews && global.GoClassScheduleViews.bindSubjectPickerEvents) {
           global.GoClassScheduleViews.bindSubjectPickerEvents(modal, 'twiz-subs');
@@ -1313,15 +1331,23 @@
             }) : ''}
             ${canPickExisting ? `
               <div class="card" style="padding:0.95rem 1.1rem;margin-bottom:0.75rem;">
-                <div class="field" style="margin-bottom:0.6rem;">
-                  <label for="swiz-link-select">Elige tu nombre</label>
-                  <select id="swiz-link-select" class="select">
-                    <option value="">Selecciona tu perfil...</option>
-                    ${students.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')).map((st) => `<option value="${esc(st.id)}">${esc(st.fullName)} (${esc(st.grade)} ${esc(st.section)})</option>`).join('')}
-                  </select>
+                <div class="field" style="margin-bottom:0.55rem;">
+                  <label for="swiz-link-search">Busca tu nombre o apellido</label>
+                  <input id="swiz-link-search" type="search" class="input" placeholder="Escribe letras para encontrarte..." autocomplete="off" />
                 </div>
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <button type="button" id="swiz-link-btn" class="btn btn-primary btn-sm">Soy este estudiante</button>
+                <div id="swiz-link-results" class="wiz-search-list">
+                  ${students.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')).map((st) => `
+                    <button type="button" class="wiz-search-item" data-pick-swiz="${esc(st.id)}" data-search-txt="${esc(`${st.fullName} ${st.grade} ${st.section}`.toLowerCase())}">
+                      <div>
+                        <strong>${esc(st.fullName)}</strong>
+                        <small>${esc(st.grade)} · Sección ${esc(st.section)}</small>
+                      </div>
+                      <span>Elegir ›</span>
+                    </button>
+                  `).join('')}
+                </div>
+                <div id="swiz-link-empty" class="hidden" style="font-size:0.84rem;color:var(--text-muted);padding:0.5rem 0;">No encontramos coincidencias. Puedes registrarte como estudiante nuevo.</div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem;">
                   ${sections.length ? '<button type="button" id="swiz-new-mode-btn" class="btn btn-sm">Soy estudiante nuevo</button>' : ''}
                 </div>
               </div>
@@ -1483,12 +1509,25 @@
         const backPickBtn = modal.querySelector('#swiz-back-pick');
         if (backPickBtn) backPickBtn.addEventListener('click', () => { createNewMode = false; draw(); });
 
-        const linkBtn = modal.querySelector('#swiz-link-btn');
-        if (linkBtn) {
-          linkBtn.addEventListener('click', () => {
-            const sel = modal.querySelector('#swiz-link-select');
-            const pickedId = sel ? sel.value : '';
-            if (!pickedId) { ctx.toast('Selecciona tu nombre de la lista.'); return; }
+        const swizSearch = modal.querySelector('#swiz-link-search');
+        if (swizSearch) {
+          const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          swizSearch.addEventListener('input', () => {
+            const q = norm(swizSearch.value.trim());
+            let shown = 0;
+            modal.querySelectorAll('[data-pick-swiz]').forEach((btn) => {
+              const ok = !q || norm(btn.dataset.searchTxt).includes(q);
+              btn.style.display = ok ? '' : 'none';
+              if (ok) shown++;
+            });
+            const emptyEl = modal.querySelector('#swiz-link-empty');
+            if (emptyEl) emptyEl.classList.toggle('hidden', shown > 0);
+          });
+        }
+        modal.querySelectorAll('[data-pick-swiz]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pickedId = btn.dataset.pickSwiz;
+            if (!pickedId) return;
             if (ctx.session?.email) {
               try { db.updateStudent(pickedId, { email: ctx.session.email }); } catch (_) {}
             }
@@ -1496,7 +1535,7 @@
             ctx.toast('Perfil estudiantil vinculado.');
             draw();
           });
-        }
+        });
 
         const form = modal.querySelector('#swiz-profile-form');
         if (form) {

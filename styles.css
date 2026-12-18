@@ -3710,6 +3710,57 @@ body::after {
   gap: 0.5rem;
 }
 
+/* Buscador en vivo de Docente / Estudiante dentro del Asistente */
+.wiz-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.wiz-search-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  text-align: left;
+  padding: 0.58rem 0.78rem;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.wiz-search-item:hover {
+  border-color: var(--brand-primary);
+  background: var(--surface);
+  transform: translateY(-1px);
+}
+
+.wiz-search-item strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.wiz-search-item small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.wiz-search-item > span {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  flex-shrink: 0;
+}
+
 
 
 
