@@ -1076,6 +1076,16 @@
     toast('Hora simulada: 15:10 (Recreo Protegido activo).');
   });
 
+  const labResetAttBtn = document.getElementById('lab-reset-att-btn');
+  if (labResetAttBtn) {
+    labResetAttBtn.addEventListener('click', () => {
+      if (!confirm('¿Restablecer toda la asistencia diaria guardada para la fecha actual del reloj?')) return;
+      const res = db.resetDailyAttendanceForCurrentDate();
+      render();
+      toast(res.removed > 0 ? `Asistencia restablecida (${res.removed} registro(s) de ${res.date}).` : `No había asistencia registrada para ${res.date}.`);
+    });
+  }
+
   // Actualización en tiempo real del reloj y Roll-over automático en Aula (cada 1s)
   let lastRenderedMinuteKey = '';
   setInterval(() => {

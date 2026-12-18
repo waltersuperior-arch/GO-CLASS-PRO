@@ -36,6 +36,7 @@
   let lastAutoHeroKey = '';
   let lastWarnedHeroKey = '';
   let unlockAttendanceEdit = false;
+  let enteredFromDayKey = '';
   let otherSectionsOpen = false;
   let activeGradebookId = '';
   let resCategory = 'contenido'; // 'contenido' | 'actividad'
@@ -164,7 +165,7 @@
             const col = db.getSubjectColor(sc.subject);
             const room = db.getResolvedRoom(sc.grade, sc.section, sc.subject, sc.room);
             out += `<td rowspan="${cell.span}" style="--span:${cell.span};">
-              <div class="sg-block" role="button" tabindex="0" data-enter-class="${esc(sc.grade)}|||${esc(sc.section)}" data-enter-subject="${esc(sc.subject)}" title="Abrir clase para gestionar recursos, lista y tareas" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.14)};cursor:pointer;">
+              <div class="sg-block" role="button" tabindex="0" data-enter-class="${esc(sc.grade)}|||${esc(sc.section)}" data-enter-subject="${esc(sc.subject)}" data-enter-day="${esc(c.day.key)}" title="Abrir clase para gestionar recursos, lista y tareas" style="--block-color:${col};--block-soft:${hexToRgba(col, 0.14)};cursor:pointer;">
                 <div class="sg-block-title">${esc(sc.subject)}</div>
                 <div class="sg-block-meta">${esc(sc.grade)} · ${esc(sc.section)}</div>
                 ${room ? `<div class="sg-block-meta">📍 ${esc(room)}</div>` : ''}
@@ -214,6 +215,7 @@
           if (ctx.sound) ctx.sound.tap();
           selectedSectionKey = btn.dataset.enterClass;
           selectedSubject = btn.dataset.enterSubject || '';
+          enteredFromDayKey = btn.dataset.enterDay || '';
           unlockAttendanceEdit = false;
           teacherTab = 'clase';
           teacherScreen = 'class';
@@ -454,6 +456,7 @@
           if (ctx.sound) ctx.sound.tap();
           selectedSectionKey = btn.dataset.enterClass;
           selectedSubject = btn.dataset.enterSubject || '';
+          enteredFromDayKey = btn.dataset.enterDay || '';
           unlockAttendanceEdit = false;
           teacherTab = 'clase';
           teacherScreen = 'class';
@@ -491,7 +494,8 @@
     const dailyAttStatus = db.getSectionDailyAttendanceStatus(activeSection.grade, activeSection.section);
     const attMap = db.getTodayAttendanceMap('daily', 'daily');
     const officeLateSet = db.getTodayOfficeLateSet();
-    const attendanceLocked = dailyAttStatus.complete && !unlockAttendanceEdit;
+    const isOtherDayPeriod = Boolean(enteredFromDayKey && enteredFromDayKey !== todayKey);
+    const attendanceLocked = isOtherDayPeriod || (dailyAttStatus.complete && !unlockAttendanceEdit);
     const todayAbsents = sectionStudents.filter((st) => {
       const s = attMap.get(st.id)?.status;
       return s === 'absent' || s === 'absent_excused';
@@ -654,11 +658,16 @@
               </span>
             </div>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-              ${(sectionStudents.length > 0 || global.__goClassTourActive) ? '<button type="button" id="open-qr-scanner-btn" class="btn btn-sm btn-primary">📷 Escanear QR</button>' : ''}
-              ${dailyAttStatus.complete ? `<button type="button" id="toggle-att-unlock" class="btn btn-sm">${unlockAttendanceEdit ? 'Bloquear' : 'Ajustar'}</button>` : ''}
+              ${!isOtherDayPeriod && (sectionStudents.length > 0 || global.__goClassTourActive) ? '<button type="button" id="open-qr-scanner-btn" class="btn btn-sm btn-primary">📷 Escanear QR</button>' : ''}
+              ${!isOtherDayPeriod && dailyAttStatus.complete ? `<button type="button" id="toggle-att-unlock" class="btn btn-sm">${unlockAttendanceEdit ? 'Bloquear' : 'Ajustar'}</button>` : ''}
             </div>
           </div>
-          ${attendanceLocked ? `
+          ${isOtherDayPeriod ? `
+            <div class="alert-banner alert-warning" style="margin-bottom:0.7rem;font-size:0.82rem;">
+              <span>🗓️</span>
+              <span>Estás viendo un período de <strong>${esc(t.getDayLabel(enteredFromDayKey))}</strong> (hoy es <strong>${esc(t.getDayLabel(todayKey))}</strong>). La asistencia solo se toma en el día actual; puedes seguir usando <strong>Clase</strong>, <strong>Recursos</strong>, <strong>Cuadros</strong> y <strong>Tareas</strong>.</span>
+            </div>
+          ` : attendanceLocked ? `
             <div class="alert-banner alert-info" style="margin-bottom:0.7rem;font-size:0.82rem;">
               <span>✅</span>
               <span>Asistencia diaria completada${dailyAttStatus.takenByName ? ` por <strong>${esc(dailyAttStatus.takenByName)}</strong>` : ''} y enviada al Cuadro Maestro de Dirección.</span>

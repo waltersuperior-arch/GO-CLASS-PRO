@@ -1803,6 +1803,17 @@
       };
     }
 
+    resetDailyAttendanceForCurrentDate() {
+      const date = todayDateStr();
+      const before = this.state.attendance.length;
+      this.state.attendance = this.state.attendance.filter(
+        (a) => !(a.date === date && (a.checkType === 'daily' || a.checkType === 'checkin' || a.checkType === 'period'))
+      );
+      const removed = before - this.state.attendance.length;
+      if (removed > 0) this._persist('reset-daily-attendance');
+      return { date, removed };
+    }
+
     getStudentUnexcusedAbsences(studentId) {
       const recs = this.state.attendance.filter((a) => a.studentId === studentId && a.status === 'absent');
       const dates = Array.from(new Set(recs.map((r) => r.date))).sort().reverse();
