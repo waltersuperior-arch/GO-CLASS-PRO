@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Nieve estacional visible en modo claro y oscuro (`styles.css`):** Los copos de `.seasonal-flake` ahora tienen tono celeste hielo con borde y halo sutil en modo claro para notarse sobre fondos blancos, manteniendo el brillo blanco puro en modo oscuro.
 - **Botones de ayuda fijos en todas las vistas de Dirección (`js/listen-mascot.js`):** Corregido estructuralmente `getContextTips` para que **Guía rápida** y **Abrir Asistente** nunca dependan de si hay datos cargados o no (`director-overview`, `director-students`, `director-teachers` y todas las sub-vistas de `director-config`). Solo el texto informativo cambia según el estado.
 - **Arrastre lateral animado en Configuración + `Guía rápida` siempre visible en Estudiantes (`js/app.js`, `js/listen-mascot.js`):** El gesto seguro `→` en Configuración ahora usa *Pointer Events* con seguimiento horizontal, inclinación y rebote elástico (mientras sigue protegiendo tablas y horarios). Además, el botón `Guía rápida` en **Dirección → Estudiantes** ahora aparece también cuando ya hay alumnos cargados.
 - **Gesto seguro `→` para volver en Configuración móvil (`js/app.js`):** Activado deslizar a la derecha para regresar al menú de Configuración cuando `#ios-cfg-back` está visible, bloqueándose automáticamente en tablas, horarios, filas arrastrables, inputs y cualquier contenedor con scroll horizontal.
