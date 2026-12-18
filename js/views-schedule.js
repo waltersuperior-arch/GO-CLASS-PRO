@@ -87,15 +87,21 @@
       if (typeof formatOpt === 'function') return formatOpt(s, selectedSubject);
       return `<option value="${esc(s.name)}" ${selectedSubject === s.name ? 'selected' : ''}>${esc(s.name)}</option>`;
     };
+    const sortAlpha = (arr) => arr.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+    const renderGrouped = (list, prefix = '') => {
+      const groups = groupSubjectsByGrade(db, list);
+      if (!groups.length) return '';
+      return groups.map((g) => `<optgroup label="${esc(prefix ? `${prefix}${g.label}` : g.label)}">${sortAlpha(g.items).map(renderOne).join('')}</optgroup>`).join('');
+    };
     const { assigned, others, teacher } = db.getSubjectsForTeacher(teacherId);
     if (assigned.length > 0) {
-      let out = `<optgroup label="★ Materias de ${esc(teacher ? teacher.fullName : 'este docente')}">${assigned.map(renderOne).join('')}</optgroup>`;
+      let out = `<optgroup label="★ Materias de ${esc(teacher ? teacher.fullName : 'este docente')}">${sortAlpha(assigned).map(renderOne).join('')}</optgroup>`;
       if (others.length > 0) {
-        out += `<optgroup label="Otras materias">${others.map(renderOne).join('')}</optgroup>`;
+        out += renderGrouped(others, 'Otras · ');
       }
       return out;
     }
-    return others.map(renderOne).join('');
+    return renderGrouped(others);
   }
 
   function groupSubjectsByGrade(db, subjectList = null) {
