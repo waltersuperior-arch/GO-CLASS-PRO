@@ -433,10 +433,18 @@
   }
 
   let lastAnimatedTab = null;
+  let forceNextViewAnim = false;
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.nav-item, .tc-tab-btn, [data-open-cfg], [data-tc-tab], [data-st-tab], [data-sc-mode], [data-enter-class], #ios-cfg-back')) {
+      forceNextViewAnim = true;
+    }
+  }, true);
+
   function render() {
     if (!session.role) return;
 
-    const tabChanged = session.activeTab !== lastAnimatedTab;
+    const tabChanged = session.activeTab !== lastAnimatedTab || forceNextViewAnim;
+    forceNextViewAnim = false;
     lastAnimatedTab = session.activeTab;
     mainContent.classList.remove('is-tab-entering');
 

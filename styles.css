@@ -2426,54 +2426,79 @@ body {
 @keyframes viewFadeUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate3d(0, 18px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes modalPopIn {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(6px);
+    transform: translate3d(0, 18px, 0) scale(0.94);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes toastSlideIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.96);
+    transform: translate3d(0, 12px, 0) scale(0.95);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-.main-content.is-tab-entering > .card,
-.main-content.is-tab-entering > .ios-settings-shell,
-.main-content.is-tab-entering > .ios-event-card,
-.main-content.is-tab-entering > .grid-3,
-.main-content.is-tab-entering > .grid-2 {
-  animation: viewFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+.main-content.is-tab-entering > * {
+  animation: viewFadeUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ios-settings-master-detail > * {
+  animation: viewFadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-card {
-  animation: modalPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .toast {
-  animation: toastSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: toastSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Micro-interacción táctil en TODOS los botones, pestañas y tarjetas interactivas */
+.btn,
+.nav-item,
+.tc-tab-btn,
+.ios-settings-row,
+.ios-pill-btn,
+.role-btn,
+.duo-choice-card,
+.btn-duo-cta,
+.wiz-search-item {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.btn:active:not(:disabled),
+.nav-item:active,
+.tc-tab-btn:active,
+.ios-settings-row:active,
+.ios-pill-btn:active,
+.role-btn:active,
+.duo-choice-card:active,
+.wiz-search-item:active {
+  transform: scale(0.94);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .main-content > *,
+  .ios-settings-master-detail > *,
   .modal-card,
   .toast,
   .ios-event-card,
