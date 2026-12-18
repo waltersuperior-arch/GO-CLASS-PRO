@@ -1664,11 +1664,53 @@
   // ==================== RECORRIDO INTERACTIVO SPOTLIGHT EN VIVO ====================
   let activeSpotlightCleanup = null;
 
+  function bindSwipeGestures(el, { onNext, onPrev } = {}) {
+    if (!el || el.dataset.swipeBound) return;
+    el.dataset.swipeBound = '1';
+    let sx = 0;
+    let sy = 0;
+    let active = false;
+    el.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      if (e.target.closest('input, textarea, select, table, .notice-strip, .wiz-search-list, .duo-sub-groups')) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      active = true;
+    }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      if (!active || !e.changedTouches || !e.changedTouches.length) return;
+      active = false;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      if (dx < 0 && typeof onNext === 'function') onNext();
+      if (dx > 0 && typeof onPrev === 'function') onPrev();
+    }, { passive: true });
+  }
+
+  // Gestos ← / → en todos los asistentes pantalla completa (móvil y tablet)
+  (() => {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    bindSwipeGestures(modalRoot, {
+      onNext: () => {
+        if (!modalRoot.classList.contains('is-fullscreen')) return;
+        modalRoot.querySelector('#wiz-next, #twiz-start, #twiz-next, #swiz-start, #swiz-next, #dwiz-start-tour')?.click();
+      },
+      onPrev: () => {
+        if (!modalRoot.classList.contains('is-fullscreen')) return;
+        modalRoot.querySelector('#wiz-prev, #twiz-prev, #swiz-prev')?.click();
+      }
+    });
+  })();
+
   function startSpotlightTour(ctx, steps) {
     if (activeSpotlightCleanup) activeSpotlightCleanup();
     if (!steps || !steps.length) return;
     ctx.closeModal();
     const L = global.GoClassListen;
+    const hadTourFlag = Boolean(global.__goClassTourActive);
+    global.__goClassTourActive = true;
 
     const root = document.createElement('div');
     root.id = 'go-spotlight-root';
@@ -1689,8 +1731,17 @@
       window.removeEventListener('scroll', positionNow, true);
       root.remove();
       if (activeSpotlightCleanup === cleanup) activeSpotlightCleanup = null;
+      if (!hadTourFlag) {
+        global.__goClassTourActive = false;
+        try { if (ctx && typeof ctx.render === 'function') ctx.render(); } catch (_) {}
+      }
     };
     activeSpotlightCleanup = cleanup;
+
+    bindSwipeGestures(card, {
+      onNext: () => card.querySelector('#spot-next')?.click(),
+      onPrev: () => card.querySelector('#spot-prev')?.click()
+    });
 
     const positionNow = () => {
       const vw = window.innerWidth;
@@ -1889,7 +1940,12 @@
         badges: [
           { color: '#22c55e', label: 'Pantalla verde = Alumno registrado' },
           { color: '#ef4444', label: 'Pantalla roja = Código inválido o de otra sección' }
-        ]
+        ],
+        prepare: () => {
+          const tab = document.querySelector('[data-tc-tab="lista"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
+          else if (!document.querySelector('#open-qr-scanner-btn') && ctx && typeof ctx.render === 'function') ctx.render();
+        }
       },
       {
         mood: 'celebrate',
@@ -2033,7 +2089,11 @@
         title: 'Solo hoy / Semana',
         text: 'Usa este botón para alternar rápidamente entre las clases de hoy y toda la semana.',
         missingText: 'Este botón aparecerá dentro de tu Horario en cuanto el centro publique tus clases.',
-        tryLabel: 'Probar cambio'
+        tryLabel: 'Probar cambio',
+        prepare: () => {
+          const tab = document.querySelector('[data-st-tab="horario"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
+        }
       },
       {
         mood: 'teacher',

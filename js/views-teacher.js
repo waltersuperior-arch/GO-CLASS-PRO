@@ -622,7 +622,7 @@
               </span>
             </div>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-              <button type="button" id="open-qr-scanner-btn" class="btn btn-sm btn-primary">Escanear QR</button>
+              ${(sectionStudents.length > 0 || global.__goClassTourActive) ? '<button type="button" id="open-qr-scanner-btn" class="btn btn-sm btn-primary">📷 Escanear QR</button>' : ''}
               ${dailyAttStatus.complete ? `<button type="button" id="toggle-att-unlock" class="btn btn-sm">${unlockAttendanceEdit ? 'Bloquear' : 'Ajustar'}</button>` : ''}
             </div>
           </div>
@@ -633,7 +633,9 @@
             </div>
           ` : ''}
           ${sectionStudents.length === 0 ? `
-            <div class="empty-state">Aún no hay estudiantes en ${esc(activeSection.grade)} · ${esc(activeSection.section)}. Puedes tocar <strong>Escanear QR</strong> arriba para probar la cámara o pedir a Dirección que cargue la lista.</div>
+            <div class="empty-state">${global.__goClassTourActive
+              ? `Vista previa de guía: cuando Dirección cargue estudiantes en ${esc(activeSection.grade)} · ${esc(activeSection.section)}, aquí verás su lista y el botón <strong>Escanear QR</strong> arriba.`
+              : `No hay estudiantes en ${esc(activeSection.grade)} · ${esc(activeSection.section)}.`}</div>
           ` : `
             <div style="display:flex;flex-direction:column;gap:0.45rem;">
               ${sectionStudents.map((st) => {
