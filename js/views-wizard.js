@@ -937,7 +937,7 @@
           </p>
         `;
         footer = `
-          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          <button type="button" id="twiz-practice-btn" class="btn btn-sm">Practicar sin riesgo</button>
           <button type="button" id="twiz-start" class="btn-duo-cta">Continuar</button>
         `;
       } else if (step === 1) {
@@ -1156,6 +1156,13 @@
           });
         }
 
+        const practiceBtn = modal.querySelector('#twiz-practice-btn');
+        if (practiceBtn) {
+          practiceBtn.addEventListener('click', () => {
+            if (L) L.playListenVoice();
+            openTeacherPractice(ctx);
+          });
+        }
         const editBtn = modal.querySelector('#twiz-edit-btn');
         if (editBtn) editBtn.addEventListener('click', () => { editMode = true; draw(); });
         const cancelEdit = modal.querySelector('#twiz-cancel-edit');
@@ -1288,7 +1295,7 @@
           </p>
         `;
         footer = `
-          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          <button type="button" id="swiz-practice-btn" class="btn btn-sm">Practicar sin riesgo</button>
           <button type="button" id="swiz-start" class="btn-duo-cta">Continuar</button>
         `;
       } else if (step === 1) {
@@ -1502,6 +1509,13 @@
           });
         }
 
+        const practiceBtn = modal.querySelector('#swiz-practice-btn');
+        if (practiceBtn) {
+          practiceBtn.addEventListener('click', () => {
+            if (L) L.playListenVoice();
+            openStudentPractice(ctx);
+          });
+        }
         const editBtn = modal.querySelector('#swiz-edit-btn');
         if (editBtn) editBtn.addEventListener('click', () => { editMode = true; draw(); });
         const cancelEdit = modal.querySelector('#swiz-cancel-edit');
@@ -2008,5 +2022,300 @@
     ]);
   }
 
-  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openRoleGuide, startTeacherSpotlight, startStudentSpotlight, startDirectorSpotlight, startSpotlightTour };
+  // ==================== MODO PRÁCTICA INTERACTIVO (SIN AFECTAR DATOS REALES) ====================
+  function openTeacherPractice(ctx) {
+    const L = global.GoClassListen;
+    const S = ctx.sound || global.GoClassSound;
+    const total = 3;
+    let step = 1;
+    let qrResult = ''; // '' | 'ok' | 'bad'
+    const sampleAtt = { a: '', b: '', c: '' };
+    const sampleStudents = [
+      { id: 'a', name: 'Ana Sofía Morales' },
+      { id: 'b', name: 'Carlos Daniel Pérez' },
+      { id: 'c', name: 'María José López' }
+    ];
+    let rouletteText = 'Toca el botón para girar';
+
+    const draw = () => {
+      const pct = Math.round((step / total) * 100);
+      let inner = '';
+      if (step === 1) {
+        inner = `
+          ${L ? L.render({
+            mood: qrResult === 'ok' ? 'celebrate' : qrResult === 'bad' ? 'alert' : 'clipboard',
+            size: 74,
+            speech: qrResult === 'ok'
+              ? '¡Excelente! Así confirma la pantalla cuando el estudiante sí es de tu clase.'
+              : qrResult === 'bad'
+                ? '¡Así te avisa en rojo si el carné no existe o es de otra sección!'
+                : 'Prueba simular cómo responde el escáner QR al pasar asistencia.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;text-align:center;">
+            <div class="wiz-practice-note">Práctica sin riesgo · No altera tus datos reales</div>
+            <div class="wiz-practice-flash ${qrResult === 'ok' ? 'is-ok' : qrResult === 'bad' ? 'is-bad' : ''}">
+              ${qrResult === 'ok'
+                ? '<strong>✓ PRESENTЕ</strong><span>Ana Sofía Morales · 4to A</span>'
+                : qrResult === 'bad'
+                  ? '<strong>✕ CÓDIGO INVÁLIDO</strong><span>Pertenece a otra sección</span>'
+                  : '<strong>Vista previa del escáner QR</strong><span>Toca uno de los botones abajo</span>'}
+            </div>
+            <div style="display:flex;gap:0.55rem;justify-content:center;flex-wrap:wrap;margin-top:0.85rem;">
+              <button type="button" id="prac-qr-ok" class="btn btn-primary btn-sm">Simular QR válido</button>
+              <button type="button" id="prac-qr-bad" class="btn btn-danger btn-sm">Simular QR inválido</button>
+            </div>
+          </div>
+        `;
+      } else if (step === 2) {
+        const doneCount = Object.values(sampleAtt).filter(Boolean).length;
+        const allDone = doneCount === sampleStudents.length;
+        inner = `
+          ${L ? L.render({
+            mood: allDone ? 'celebrate' : 'teacher',
+            size: 74,
+            speech: allDone
+              ? '¡Lista completa! El punto rojo desaparece para avisarte que ya terminaste.'
+              : 'Marca P, T o A a cada estudiante de ejemplo para ver cómo cambia el estado.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+              <strong>Lista de ejemplo</strong>
+              <span class="badge ${allDone ? 'badge-success' : 'badge-danger'}">${allDone ? 'Lista completa' : `Faltan ${sampleStudents.length - doneCount}`}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.45rem;">
+              ${sampleStudents.map((st) => `
+                <div class="wiz-practice-row">
+                  <span>${esc(st.name)}</span>
+                  <div style="display:flex;gap:0.3rem;">
+                    <button type="button" class="btn btn-sm ${sampleAtt[st.id] === 'P' ? 'btn-primary' : ''}" data-prac-att="${st.id}:P">P</button>
+                    <button type="button" class="btn btn-sm ${sampleAtt[st.id] === 'T' ? 'btn-primary' : ''}" data-prac-att="${st.id}:T">T</button>
+                    <button type="button" class="btn btn-sm ${sampleAtt[st.id] === 'A' ? 'btn-danger' : ''}" data-prac-att="${st.id}:A">A</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        inner = `
+          ${L ? L.render({
+            mood: 'celebrate',
+            size: 74,
+            speech: '¡Prueba la ruleta aleatoria! Sirve para elegir quién participa en clase.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;text-align:center;">
+            <div class="wiz-practice-note">Práctica sin riesgo · Puedes repetirla cuando quieras</div>
+            <div class="wiz-roulette-box" id="prac-roulette-out">${esc(rouletteText)}</div>
+            <button type="button" id="prac-spin-btn" class="btn btn-primary" style="margin-top:0.8rem;">Girar ruleta de prueba</button>
+          </div>
+        `;
+      }
+
+      ctx.openModal(`
+        <div class="duo-stage-top">
+          <div class="wiz-duo-head" style="margin-bottom:0;">
+            <button type="button" id="prac-back-wiz" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">←</button>
+            <div class="wiz-duo-progress"><div class="wiz-duo-bar" style="width:${pct}%;"></div></div>
+            <span style="font-size:0.8rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">Práctica ${step}/${total}</span>
+            <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
+          </div>
+        </div>
+        <div class="duo-stage-body"><div class="duo-stage-inner is-step-entering">${inner}</div></div>
+        <div class="duo-stage-bottom">
+          <div class="duo-stage-bottom-inner">
+            ${step > 1 ? '<button type="button" id="prac-prev" class="btn btn-sm">← Anterior</button>' : '<button type="button" id="prac-exit" class="btn btn-sm">Volver</button>'}
+            ${step < total
+              ? '<button type="button" id="prac-next" class="btn-duo-cta">Siguiente prueba →</button>'
+              : '<button type="button" id="prac-finish" class="btn-duo-cta">¡Ir al recorrido real!</button>'}
+          </div>
+        </div>
+      `, (modal) => {
+        if (L) L.bindInteractive(modal);
+        const backWiz = modal.querySelector('#prac-back-wiz');
+        if (backWiz) backWiz.addEventListener('click', () => (step > 1 ? (step--, draw()) : openTeacherWizard(ctx)));
+        const exitBtn = modal.querySelector('#prac-exit');
+        if (exitBtn) exitBtn.addEventListener('click', () => openTeacherWizard(ctx));
+        const prevBtn = modal.querySelector('#prac-prev');
+        if (prevBtn) prevBtn.addEventListener('click', () => { step--; draw(); });
+        const nextBtn = modal.querySelector('#prac-next');
+        if (nextBtn) nextBtn.addEventListener('click', () => { step++; draw(); });
+        const finBtn = modal.querySelector('#prac-finish');
+        if (finBtn) finBtn.addEventListener('click', () => startTeacherSpotlight(ctx));
+
+        const qrOk = modal.querySelector('#prac-qr-ok');
+        if (qrOk) qrOk.addEventListener('click', () => { qrResult = 'ok'; if (S && S.success) S.success(); draw(); });
+        const qrBad = modal.querySelector('#prac-qr-bad');
+        if (qrBad) qrBad.addEventListener('click', () => { qrResult = 'bad'; if (S && S.error) S.error(); draw(); });
+
+        modal.querySelectorAll('[data-prac-att]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const [id, st] = b.dataset.pracAtt.split(':');
+            sampleAtt[id] = st;
+            if (S && S.tap) S.tap();
+            draw();
+          });
+        });
+
+        const spinBtn = modal.querySelector('#prac-spin-btn');
+        if (spinBtn) {
+          spinBtn.addEventListener('click', () => {
+            const out = modal.querySelector('#prac-roulette-out');
+            spinBtn.disabled = true;
+            let ticks = 0;
+            const timer = setInterval(() => {
+              ticks++;
+              const pick = sampleStudents[ticks % sampleStudents.length].name;
+              if (out) out.textContent = pick;
+              if (ticks >= 10) {
+                clearInterval(timer);
+                const winner = sampleStudents[Math.floor(Math.random() * sampleStudents.length)].name;
+                rouletteText = `¡Turno de: ${winner}!`;
+                if (out) out.textContent = rouletteText;
+                if (S && S.celebrate) S.celebrate();
+                if (L) L.burstStars(modal.querySelector('.listen-stage'));
+                spinBtn.disabled = false;
+              }
+            }, 75);
+          });
+        }
+      }, { fullscreen: true });
+    };
+
+    draw();
+  }
+
+  function openStudentPractice(ctx) {
+    const L = global.GoClassListen;
+    const S = ctx.sound || global.GoClassSound;
+    const total = 3;
+    let step = 1;
+    let scanned = false;
+    let acked = false;
+    let weekView = false;
+
+    const draw = () => {
+      const pct = Math.round((step / total) * 100);
+      let inner = '';
+      if (step === 1) {
+        inner = `
+          ${L ? L.render({
+            mood: scanned ? 'celebrate' : 'hello',
+            size: 74,
+            speech: scanned
+              ? '¡Listo! Así se marca tu asistencia al instante cuando escanean tu Carné QR.'
+              : 'Simula que tu docente escanea tu Carné QR para ver qué sucede.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;text-align:center;">
+            <div class="wiz-practice-note">Práctica sin riesgo · No altera tu asistencia real</div>
+            <div class="wiz-practice-flash ${scanned ? 'is-ok' : ''}">
+              ${scanned
+                ? '<strong>✓ PRESENTE REGISTRADO</strong><span>Racha activa +1</span>'
+                : '<strong>Tu Carné QR de ejemplo</strong><span>Muéstralo al docente al llegar</span>'}
+            </div>
+            <button type="button" id="sprac-scan-btn" class="btn btn-primary btn-sm" style="margin-top:0.85rem;">${scanned ? 'Probar otra vez' : 'Simular escaneo de mi QR'}</button>
+          </div>
+        `;
+      } else if (step === 2) {
+        inner = `
+          ${L ? L.render({
+            mood: acked ? 'celebrate' : 'clipboard',
+            size: 74,
+            speech: acked
+              ? '¡Perfecto! Así Dirección sabe que ya leíste el aviso.'
+              : 'Cuando veas un aviso nuevo de Dirección, toca Enterado para confirmar.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;">
+            <div style="font-size:0.78rem;font-weight:800;color:#0284c7;margin-bottom:0.25rem;">Aviso de ejemplo · Dirección</div>
+            <div style="font-weight:800;font-size:0.96rem;margin-bottom:0.25rem;">Evaluación parcial esta semana</div>
+            <p style="margin:0 0 0.8rem;font-size:0.86rem;color:var(--text-muted);">Recuerda traer tu cuaderno y materiales completos para el período de clase.</p>
+            <button type="button" id="sprac-ack-btn" class="btn ${acked ? 'btn-sm' : 'btn-primary btn-sm'}" ${acked ? 'disabled' : ''}>${acked ? '✓ Visto' : '✓ Enterado'}</button>
+          </div>
+        `;
+      } else {
+        inner = `
+          ${L ? L.render({
+            mood: 'teacher',
+            size: 74,
+            speech: 'Alterna entre Solo hoy y Semana para ver qué clase te toca en cada momento.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.65rem;">
+              <strong>${weekView ? 'Vista Semana (ejemplo)' : 'Vista Solo hoy (ejemplo)'}</strong>
+              <button type="button" id="sprac-week-btn" class="btn btn-sm">${weekView ? 'Solo hoy' : 'Semana'}</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.85rem;">
+              <div class="wiz-practice-row"><span>13:00–13:30 · Matemática</span><span class="badge badge-success">En vivo</span></div>
+              <div class="wiz-practice-row"><span>13:30–14:00 · Computación I</span><span class="badge badge-neutral">Siguiente</span></div>
+              ${weekView ? `
+                <div class="wiz-practice-row"><span>Martes · Inglés Técnico</span><span class="badge badge-neutral">Lab</span></div>
+                <div class="wiz-practice-row"><span>Miércoles · Contabilidad</span><span class="badge badge-neutral">Salón 2</span></div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      ctx.openModal(`
+        <div class="duo-stage-top">
+          <div class="wiz-duo-head" style="margin-bottom:0;">
+            <button type="button" id="sprac-back-wiz" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">←</button>
+            <div class="wiz-duo-progress"><div class="wiz-duo-bar" style="width:${pct}%;"></div></div>
+            <span style="font-size:0.8rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">Práctica ${step}/${total}</span>
+            <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
+          </div>
+        </div>
+        <div class="duo-stage-body"><div class="duo-stage-inner is-step-entering">${inner}</div></div>
+        <div class="duo-stage-bottom">
+          <div class="duo-stage-bottom-inner">
+            ${step > 1 ? '<button type="button" id="sprac-prev" class="btn btn-sm">← Anterior</button>' : '<button type="button" id="sprac-exit" class="btn btn-sm">Volver</button>'}
+            ${step < total
+              ? '<button type="button" id="sprac-next" class="btn-duo-cta">Siguiente prueba →</button>'
+              : '<button type="button" id="sprac-finish" class="btn-duo-cta">¡Ir al recorrido real!</button>'}
+          </div>
+        </div>
+      `, (modal) => {
+        if (L) L.bindInteractive(modal);
+        const backWiz = modal.querySelector('#sprac-back-wiz');
+        if (backWiz) backWiz.addEventListener('click', () => (step > 1 ? (step--, draw()) : openStudentWizard(ctx)));
+        const exitBtn = modal.querySelector('#sprac-exit');
+        if (exitBtn) exitBtn.addEventListener('click', () => openStudentWizard(ctx));
+        const prevBtn = modal.querySelector('#sprac-prev');
+        if (prevBtn) prevBtn.addEventListener('click', () => { step--; draw(); });
+        const nextBtn = modal.querySelector('#sprac-next');
+        if (nextBtn) nextBtn.addEventListener('click', () => { step++; draw(); });
+        const finBtn = modal.querySelector('#sprac-finish');
+        if (finBtn) finBtn.addEventListener('click', () => startStudentSpotlight(ctx));
+
+        const scanBtn = modal.querySelector('#sprac-scan-btn');
+        if (scanBtn) {
+          scanBtn.addEventListener('click', () => {
+            scanned = true;
+            if (S && S.success) S.success();
+            if (L) L.burstStars(modal.querySelector('.listen-stage'));
+            draw();
+          });
+        }
+        const ackBtn = modal.querySelector('#sprac-ack-btn');
+        if (ackBtn) {
+          ackBtn.addEventListener('click', () => {
+            acked = true;
+            if (S && S.celebrate) S.celebrate();
+            draw();
+          });
+        }
+        const wkBtn = modal.querySelector('#sprac-week-btn');
+        if (wkBtn) wkBtn.addEventListener('click', () => { weekView = !weekView; if (S && S.switchFlip) S.switchFlip(weekView); draw(); });
+      }, { fullscreen: true });
+    };
+
+    draw();
+  }
+
+  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openTeacherPractice, openStudentPractice, openRoleGuide, startTeacherSpotlight, startStudentSpotlight, startDirectorSpotlight, startSpotlightTour };
 })(window);
