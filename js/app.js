@@ -206,12 +206,26 @@
     const applyPressure = (btn, rect, clientX, clientY) => {
       const w = Math.max(rect.width, 1);
       const h = Math.max(rect.height, 1);
-      const nx = Math.max(-1.2, Math.min(1.2, ((clientX - rect.left) / w) * 2 - 1));
-      const ny = Math.max(-1.2, Math.min(1.2, ((clientY - rect.top) / h) * 2 - 1));
-      btn.style.setProperty('--tilt-y', `${(nx * 14).toFixed(1)}deg`);
-      btn.style.setProperty('--tilt-x', `${(-ny * 14).toFixed(1)}deg`);
-      btn.style.setProperty('--drag-x', `${(nx * -3.5).toFixed(1)}px`);
-      btn.style.setProperty('--drag-y', `${(ny * -2.5).toFixed(1)}px`);
+      const nx = Math.max(-1.15, Math.min(1.15, ((clientX - rect.left) / w) * 2 - 1));
+      const ny = Math.max(-1.15, Math.min(1.15, ((clientY - rect.top) / h) * 2 - 1));
+      // Esquinas orgánicas tipo gelatina/globo: se aplana donde tocas y se abomba del lado opuesto
+      const px = Math.round(Math.max(8, Math.min(92, (nx + 1) * 50)));
+      const py = Math.round(Math.max(8, Math.min(92, (ny + 1) * 50)));
+      const rTL = Math.round(Math.max(6, Math.min(44, 18 + (nx + ny) * 10)));
+      const rTR = Math.round(Math.max(6, Math.min(44, 18 + (-nx + ny) * 10)));
+      const rBR = Math.round(Math.max(6, Math.min(44, 18 + (-nx - ny) * 10)));
+      const rBL = Math.round(Math.max(6, Math.min(44, 18 + (nx - ny) * 10)));
+      const vTL = Math.round(Math.max(18, Math.min(68, 42 + (100 - px) * 0.16 + (100 - py) * 0.16)));
+      const vTR = Math.round(Math.max(18, Math.min(68, 42 + px * 0.16 + (100 - py) * 0.16)));
+      const vBR = Math.round(Math.max(18, Math.min(68, 42 + px * 0.16 + py * 0.16)));
+      const vBL = Math.round(Math.max(18, Math.min(68, 42 + (100 - px) * 0.16 + py * 0.16)));
+      btn.style.setProperty('--jelly-radius', `${rTL}px ${rTR}px ${rBR}px ${rBL}px / ${vTL}% ${vTR}% ${vBR}% ${vBL}%`);
+      btn.style.setProperty('--tilt-y', `${(nx * 11).toFixed(1)}deg`);
+      btn.style.setProperty('--tilt-x', `${(-ny * 11).toFixed(1)}deg`);
+      btn.style.setProperty('--skew-x', `${(-nx * ny * 7).toFixed(1)}deg`);
+      btn.style.setProperty('--skew-y', `${(nx * ny * 3.5).toFixed(1)}deg`);
+      btn.style.setProperty('--drag-x', `${(nx * -3).toFixed(1)}px`);
+      btn.style.setProperty('--drag-y', `${(ny * -2).toFixed(1)}px`);
       btn.style.setProperty('--dent-x', `${(nx * 10).toFixed(1)}px`);
       btn.style.setProperty('--dent-y', `${(ny * 8).toFixed(1)}px`);
       btn.style.setProperty('--bulge-x', `${(-nx * 9).toFixed(1)}px`);
@@ -221,9 +235,9 @@
       if (!btn) return;
       btn.classList.remove('is-squished');
       btn.classList.add('is-balloon-release');
-      ['--drag-x', '--drag-y', '--tilt-x', '--tilt-y', '--dent-x', '--dent-y', '--bulge-x', '--bulge-y']
+      ['--jelly-radius', '--skew-x', '--skew-y', '--drag-x', '--drag-y', '--tilt-x', '--tilt-y', '--dent-x', '--dent-y', '--bulge-x', '--bulge-y']
         .forEach((v) => btn.style.removeProperty(v));
-      setTimeout(() => btn.classList.remove('is-balloon-release'), 400);
+      setTimeout(() => btn.classList.remove('is-balloon-release'), 440);
     };
     const release = () => {
       if (!activeBtn) return;

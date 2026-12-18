@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Deformación orgánica tipo gelatina/globo en botones (`styles.css`, `js/app.js`):** Agregada deformación asimétrica de silueta (`border-radius` de 8 valores + `skew` dinámico) combinada con la inclinación 3D: el contorno se aplana donde presionas y se abomba del lado contrario en vivo, rebotando al soltar (impacto mínimo: solo 1 botón activo por toque).
 - **Física direccional tipo globo en botones (`styles.css`, `js/app.js`):** Reemplazado el aplaste plano vertical por presión localizada 3D (`perspective`, `rotateX/Y`, hundimiento interno `inset` bajo el dedo/cursor y abombamiento hacia el lado opuesto) que sigue el movimiento del puntero en vivo y rebota al soltar, con impacto casi nulo en GPU/batería.
 - **Limpieza de textos de interfaz orientados al público (`js/views-wizard.js`, `js/listen-mascot.js`):** Eliminadas frases meta/informales como *"sin saturarte"*, *"botón real"*, *"cámara real"* y *"sin salir de esta pantalla"*; todos los mensajes ahora son breves, claros y profesionales.
 - **Física de aplaste visible en todos los botones (`styles.css`, `js/app.js`):** Corregido el conflicto de especificidad CSS donde `.btn:active` / `.role-btn:active` pisaban a `.is-squished` (agregado `!important` a `transform`/`box-shadow`), garantizado un tiempo mínimo de `110 ms` para que se note en toques rápidos e incluidos `.duo-pill-opt` y `.bottom-nav-item`.

@@ -2576,33 +2576,37 @@ body {
 .duo-choice-card:active,
 .wiz-search-item:active,
 .is-squished {
-  transition: transform 0.08s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.08s ease !important;
-  transform: perspective(260px)
+  transition: transform 0.08s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.1s ease-out, box-shadow 0.08s ease !important;
+  transform: perspective(240px)
     translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0)
     rotateX(var(--tilt-x, 0deg))
     rotateY(var(--tilt-y, 0deg))
-    scale3d(1.07, 0.93, 1) !important;
+    skew(var(--skew-x, 0deg), var(--skew-y, 0deg))
+    scale3d(1.06, 0.94, 1) !important;
+  border-radius: var(--jelly-radius, 18px) !important;
   box-shadow:
-    inset var(--dent-x, 0px) var(--dent-y, 0px) 16px rgba(15, 23, 42, 0.26),
-    var(--bulge-x, 0px) var(--bulge-y, 0px) 18px rgba(56, 189, 248, 0.34),
+    inset var(--dent-x, 0px) var(--dent-y, 0px) 16px rgba(15, 23, 42, 0.24),
+    var(--bulge-x, 0px) var(--bulge-y, 0px) 16px rgba(56, 189, 248, 0.32),
     0 0 0 3px rgba(56, 189, 248, 0.22) !important;
 }
 
 .btn-duo-cta:active,
 .btn-duo-cta.is-squished {
-  transform: perspective(260px)
+  transform: perspective(240px)
     translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0)
     rotateX(var(--tilt-x, 0deg))
     rotateY(var(--tilt-y, 0deg))
-    scale3d(1.08, 0.92, 1) !important;
+    skew(var(--skew-x, 0deg), var(--skew-y, 0deg))
+    scale3d(1.07, 0.93, 1) !important;
+  border-radius: var(--jelly-radius, 18px) !important;
   box-shadow:
     inset var(--dent-x, 0px) var(--dent-y, 0px) 18px rgba(15, 23, 42, 0.28),
-    var(--bulge-x, 0px) var(--bulge-y, 0px) 22px rgba(56, 189, 248, 0.4),
-    0 0 0 4px rgba(56, 189, 248, 0.28) !important;
+    var(--bulge-x, 0px) var(--bulge-y, 0px) 20px rgba(56, 189, 248, 0.38),
+    0 0 0 4px rgba(56, 189, 248, 0.26) !important;
 }
 
 .is-balloon-release {
-  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.32s ease !important;
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.32s ease !important;
 }
 
 /* Onda expansiva visible incluso debajo del dedo en tablets y en PC */
