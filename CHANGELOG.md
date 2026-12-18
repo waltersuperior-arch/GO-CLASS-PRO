@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Botón real `Escanear QR` siempre visible en `Lista` (`js/views-teacher.js`):** Quitada la ocultación del botón cuando una sección aún tiene 0 estudiantes; así cualquier docente puede ubicarlo, verlo resaltado por **Listen** en Spotlight y abrir la cámara real (`Probar escáner QR`) en cualquier momento.
 - **Onda táctil expansiva y halo de presión (`styles.css`, `js/app.js`):** Al tocar o hacer clic en cualquier botón, pestaña o tarjeta, ahora se expande una onda celeste luminosa más allá del dedo (ideal en tablets y PC), acompañada de deformación *squash & stretch* más evidente y un halo de contorno al mantener presionado.
 - **Spotlight inteligente sin pasos en el vacío (`js/views-wizard.js`):** Agregado soporte de `fallbackSelector`, `missingText` y `skipIfMissing` en **Docente**, **Dirección** y **Estudiante**. Si un botón aún no existe en pantalla (por ejemplo `Escanear QR` cuando una sección tiene 0 estudiantes), **Listen** señala la pestaña real (`Lista`) y explica honestamente cuándo aparecerá en lugar de flotar sobre la nada.
 - **Física elástica *squash & stretch* en botones (`styles.css`, `js/app.js`):** Al mantener presionado un botón, se aplasta suavemente; si deslizas un poco el mouse o dedo mientras lo sostienes, te sigue hasta `±5 px` y al soltar rebota elásticamente (solo GPU `transform`, 0 KB extra, respetando `prefers-reduced-motion`).
