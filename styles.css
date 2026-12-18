@@ -2589,6 +2589,76 @@ body {
   transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
 }
 
+/* Micro-animaciones ligeras en íconos SVG (solo al tocar/hover/activo, 0 KB extra) */
+@keyframes uiIconHop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-3px) scale(1.12); }
+  70% { transform: translateY(0.5px) scale(0.96); }
+}
+
+@keyframes uiIconRing {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(16deg); }
+  45% { transform: rotate(-14deg); }
+  70% { transform: rotate(8deg); }
+  88% { transform: rotate(-4deg); }
+}
+
+@keyframes uiIconSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes uiIconPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+@keyframes uiIconShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2.5px) rotate(-6deg); }
+  55% { transform: translateX(2.5px) rotate(6deg); }
+  80% { transform: translateX(-1px) rotate(-2deg); }
+}
+
+.ui-icon {
+  transform-origin: center;
+  flex-shrink: 0;
+}
+
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon,
+:is(.nav-item, .bottom-nav-item, .tc-tab-btn).is-active .ui-icon {
+  animation: uiIconHop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="bell"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="megaphone"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="volumeOn"] {
+  animation: uiIconRing 0.52s ease-in-out;
+  transform-origin: top center;
+}
+
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="refresh"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="sun"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="repeat"] {
+  animation: uiIconSpin 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="check"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="checkSquare"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="star"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="sparkles"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="moon"] {
+  animation: uiIconPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="alert"],
+:is(button, a, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-settings-row, .role-btn):is(:hover, :active, .is-squished) .ui-icon[data-icon="trash"] {
+  animation: uiIconShake 0.42s ease-in-out;
+}
+
 /* Onda expansiva visible incluso debajo del dedo en tablets y en PC */
 @keyframes goTapRipple {
   0% {
