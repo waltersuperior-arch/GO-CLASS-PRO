@@ -703,6 +703,7 @@
             });
           }
           modal.querySelector('#role-req-google-btn').addEventListener('click', () => {
+            try { sessionStorage.setItem('goclass_pending_role', role); } catch (_) {}
             closeModal();
             document.getElementById('google-oauth-btn')?.click();
           });
@@ -714,7 +715,10 @@
   });
 
   // Inicio de sesión con Google (acepta cuentas personales @gmail.com o dominio opcional)
-  document.getElementById('google-oauth-btn').addEventListener('click', () => {
+  document.getElementById('google-oauth-btn').addEventListener('click', (e) => {
+    if (e && e.isTrusted) {
+      try { sessionStorage.removeItem('goclass_pending_role'); } catch (_) {}
+    }
     const domain = (db.state.settings.oauthDomain || '').trim();
     if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
       const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname + (window.location.search || ''));
@@ -1004,8 +1008,27 @@
       }
 
       const matchedTeacher = db.state.teachers.find((t) => (t.email || '').toLowerCase() === email);
+      const matchedStudent = db.state.students.find((s) => (s.email || '').toLowerCase() === email);
       const canBeDirector = db.isDirectorEmail(email);
+      let pendingRole = '';
+      try {
+        pendingRole = sessionStorage.getItem('goclass_pending_role') || '';
+        sessionStorage.removeItem('goclass_pending_role');
+      } catch (_) {}
+
       if (isMaster) {
+        if (pendingRole === 'director' || pendingRole === 'teacher' || pendingRole === 'student') {
+          if (pendingRole === 'teacher' && !matchedTeacher) {
+            openTeacherOnboardingModal({ email, fullName });
+            return true;
+          }
+          enterRole(pendingRole, {
+            email,
+            userId: pendingRole === 'teacher' ? (matchedTeacher?.id || null) : pendingRole === 'student' ? (matchedStudent?.id || null) : null
+          });
+          toast(`Hola Master · ${roleLabel(pendingRole)}`);
+          return true;
+        }
         const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         authView.classList.remove('hidden');
         toast('Hola Master');
@@ -1039,6 +1062,16 @@
         });
         return true;
       }
+      if (pendingRole === 'director' && canBeDirector) {
+        enterRole('director', { email });
+        toast(`Bienvenido a Dirección, ${fullName}.`);
+        return true;
+      }
+      if (pendingRole === 'teacher' && matchedTeacher) {
+        enterRole('teacher', { email, userId: matchedTeacher.id });
+        toast(`Bienvenido, ${matchedTeacher.fullName}.`);
+        return true;
+      }
       if (canBeDirector && !matchedTeacher) {
         enterRole('director', { email });
         toast(`Bienvenido a Dirección, ${fullName}.`);
@@ -1049,7 +1082,6 @@
         toast(`Bienvenido, ${matchedTeacher.fullName}.`);
         return true;
       }
-      const matchedStudent = db.state.students.find((s) => (s.email || '').toLowerCase() === email);
       if (matchedStudent && !canBeDirector && !matchedTeacher) {
         enterRole('student', { email, userId: matchedStudent.id });
         toast(`Bienvenido, ${matchedStudent.fullName}.`);
