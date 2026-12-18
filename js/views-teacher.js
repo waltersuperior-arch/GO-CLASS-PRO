@@ -716,9 +716,34 @@
             <input type="file" id="res-drop-input" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" />
           </div>
 
-          ${resList.length === 0 ? `
-            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : 'actividades'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar PDF, Word (.docx) o enlace de Google Drive.</div>
+          ${resList.length === 0 ? (global.__goClassTourActive ? `
+            <div style="margin-bottom:0.55rem;"><span class="badge badge-primary">Vista previa de ejemplo · Solo visible durante la guía</span></div>
+            <div style="display:flex;flex-direction:column;gap:0.45rem;opacity:0.95;">
+              <div class="student-row" style="padding:0.55rem 0.75rem;border-style:dashed;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"><strong>PDF · Guía de Repaso Unidad I</strong><span class="badge badge-primary" style="font-size:0.66rem;">Todo ${esc(activeSection.grade)}</span></div>
+                  <div style="font-size:0.75rem;color:var(--text-muted);">Guia_Repaso_Unidad1.pdf · 420 KB</div>
+                </div>
+                <span class="badge badge-neutral">Ver</span>
+              </div>
+              <div class="student-row" style="padding:0.55rem 0.75rem;border-style:dashed;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"><strong>Word · Formato Informe de Laboratorio</strong><span class="badge badge-warning" style="font-size:0.66rem;">Solo ${esc(activeSection.section)}</span></div>
+                  <div style="font-size:0.75rem;color:var(--text-muted);">Formato_Informe_Lab.docx · 185 KB</div>
+                </div>
+                <span class="badge badge-neutral">Ver</span>
+              </div>
+              <div class="student-row" style="padding:0.55rem 0.75rem;border-style:dashed;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"><strong>Excel · Plantilla de Presupuesto</strong><span class="badge badge-success" style="font-size:0.66rem;">Hoja / Drive</span></div>
+                  <div style="font-size:0.75rem;color:var(--text-muted);">Plantilla_Presupuesto.xlsx · Enlace externo</div>
+                </div>
+                <span class="badge badge-neutral">Abrir</span>
+              </div>
+            </div>
           ` : `
+            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : 'actividades'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar PDF, Word (.docx) o enlace de Google Drive.</div>
+          `) : `
             <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
               ${resList.map((r, rIdx) => {
                 const icon = r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : '🔗';
@@ -802,7 +827,23 @@
                 }).join('')}
               </div>
             ` : ''}
-          ` : '<div class="empty-state">Agrega tu primera actividad para llevar notas y alertas de Plan de Mejora.</div>'}
+          ` : (global.__goClassTourActive ? `
+            <div style="margin-bottom:0.55rem;"><span class="badge badge-primary">Vista previa de ejemplo · Solo visible durante la guía</span></div>
+            <div style="display:flex;flex-direction:column;gap:0.35rem;">
+              <div class="student-row" style="padding:0.42rem 0.65rem;border-style:dashed;">
+                <strong>Ana Sofía Morales</strong>
+                <div style="display:flex;align-items:center;gap:0.35rem;"><span class="badge badge-success">92 / 100</span></div>
+              </div>
+              <div class="student-row" style="padding:0.42rem 0.65rem;border-style:dashed;">
+                <strong>Carlos Daniel Pérez</strong>
+                <div style="display:flex;align-items:center;gap:0.35rem;"><span class="badge badge-neutral">78 / 100</span></div>
+              </div>
+              <div class="student-row" style="padding:0.42rem 0.65rem;border-style:dashed;border-color:rgba(239,68,68,0.45);">
+                <div><strong>María José López</strong> <span class="badge badge-danger" style="margin-left:0.3rem;">&lt; 60%</span></div>
+                <div style="display:flex;align-items:center;gap:0.35rem;"><span class="badge badge-danger">48 / 100</span><span class="badge badge-warning">+ Plan Mejora</span></div>
+              </div>
+            </div>
+          ` : '<div class="empty-state">Agrega tu primera actividad para llevar notas y alertas de Plan de Mejora.</div>')}
         </section>
       `;
     } else {

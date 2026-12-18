@@ -2033,18 +2033,38 @@
         mood: 'teacher',
         selector: '[data-tc-tab="recursos"]',
         skipIfMissing: true,
-        title: 'Pestaña Recursos',
-        text: 'Sube aquí guías, formatos o enlaces para que tus alumnos los abran en el laboratorio.'
+        title: 'Pestaña Recursos (PDF, Word y Excel)',
+        text: 'Sube guías PDF, documentos Word o enlaces de Excel/Drive para que tus alumnos los abran en el laboratorio.',
+        prepare: () => {
+          const tab = document.querySelector('[data-tc-tab="recursos"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
+        }
       },
       {
         mood: 'teacher',
-        selector: '[data-tc-tab="cuadros"], [data-tc-tab="tareas"]',
+        selector: '[data-tc-tab="cuadros"]',
         skipIfMissing: true,
-        title: 'Cuadros y Tareas',
-        text: 'Lleva tus notas en Cuadros y publica entregas con fecha límite en Tareas.',
+        title: 'Pestaña Cuadros y Plan de Mejora',
+        text: 'Aquí registras notas y detectas al instante quién baja de 60 pts para crear su Plan de Mejora.',
         badges: [
-          { color: '#f59e0b', label: 'Punto en Cuadros = Alerta de Plan de Mejora' }
-        ]
+          { color: '#ef4444', label: '< 60% = Alerta automática' },
+          { color: '#f59e0b', label: '+ Plan Mejora en 1 toque' }
+        ],
+        prepare: () => {
+          const tab = document.querySelector('[data-tc-tab="cuadros"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
+        }
+      },
+      {
+        mood: 'teacher',
+        selector: '[data-tc-tab="tareas"]',
+        skipIfMissing: true,
+        title: 'Pestaña Tareas',
+        text: 'Publica tareas, evaluaciones o avisos con fecha límite para tus estudiantes.',
+        prepare: () => {
+          const tab = document.querySelector('[data-tc-tab="tareas"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
+        }
       }
     ]);
   }
