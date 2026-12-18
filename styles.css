@@ -2774,32 +2774,30 @@ body::after {
   pointer-events: none;
   z-index: -1;
   border-radius: 999px;
-  filter: blur(72px);
-  opacity: 0.28;
-  will-change: transform;
+  opacity: 0.24;
 }
 
 body::before {
-  width: 44vw;
-  height: 44vw;
-  top: -12vw;
-  left: -8vw;
-  background: radial-gradient(circle, var(--brand-primary), transparent 68%);
-  animation: ambientFloatA 22s ease-in-out infinite;
+  width: 56vw;
+  height: 56vw;
+  top: -16vw;
+  left: -12vw;
+  background: radial-gradient(circle, var(--brand-primary) 0%, transparent 66%);
+  animation: ambientFloatA 26s ease-in-out infinite;
 }
 
 body::after {
-  width: 40vw;
-  height: 40vw;
-  bottom: -14vw;
-  right: -8vw;
-  background: radial-gradient(circle, var(--brand-accent), transparent 68%);
-  animation: ambientFloatB 26s ease-in-out infinite;
+  width: 52vw;
+  height: 52vw;
+  bottom: -18vw;
+  right: -12vw;
+  background: radial-gradient(circle, var(--brand-accent) 0%, transparent 66%);
+  animation: ambientFloatB 30s ease-in-out infinite;
 }
 
 [data-theme="dark"] body::before,
 [data-theme="dark"] body::after {
-  opacity: 0.22;
+  opacity: 0.18;
 }
 
 /* Partículas estacionales muy sutiles (ej. nieve en diciembre) */
@@ -2809,23 +2807,45 @@ body::after {
   pointer-events: none;
   z-index: 2;
   overflow: hidden;
+  contain: strict;
 }
 
 .seasonal-flake {
   position: absolute;
   top: -20px;
   border-radius: 999px;
-  background: rgba(224, 242, 254, 0.95);
+  background: radial-gradient(circle, rgba(224, 242, 254, 0.96) 0%, rgba(125, 211, 252, 0.6) 65%, transparent 100%);
   border: 1px solid rgba(56, 189, 248, 0.35);
-  box-shadow: 0 0 6px rgba(14, 165, 233, 0.35), 0 1px 2px rgba(15, 23, 42, 0.14);
   animation: snowDrift var(--flake-dur, 12s) linear infinite;
   animation-delay: var(--flake-delay, 0s);
 }
 
 [data-theme="dark"] .seasonal-flake {
-  background: rgba(255, 255, 255, 0.88);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(186, 230, 253, 0.45) 68%, transparent 100%);
   border: none;
-  box-shadow: 0 0 8px rgba(186, 230, 253, 0.55);
+}
+
+/* Optimización térmica y de batería para iPhone / iPad / Android */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  body::before,
+  body::after {
+    animation: none;
+  }
+
+  .card,
+  .auth-card,
+  .modal-card,
+  .topbar,
+  .sidebar-nav,
+  .bottom-nav,
+  .ios-settings-group {
+    backdrop-filter: blur(8px) saturate(125%);
+    -webkit-backdrop-filter: blur(8px) saturate(125%);
+  }
+
+  .seasonal-flake:nth-child(even) {
+    display: none;
+  }
 }
 
 /* Profundidad Liquid Glass real + micro-elevación */
