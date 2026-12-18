@@ -34,7 +34,7 @@
   }
   applySavedTheme();
 
-  // Motor de sonidos sutiles (Web Audio API, sin archivos externos, $0.00)
+  // Motor de sonidos original estilo Neon Electric UI (Web Audio API, 0 KB, $0.00)
   const GoClassSound = (() => {
     let audioCtx = null;
     let enabled = true;
@@ -52,23 +52,35 @@
       return audioCtx;
     }
 
-    function playTone(freq, duration = 0.09, type = 'sine', gainVal = 0.08, delay = 0) {
+    function playSweep(fStart, fEnd, duration = 0.08, type = 'triangle', gainVal = 0.07, delay = 0, filterFreq = 3200) {
       const ac = ensureCtx();
       if (!ac) return;
       try {
         const now = ac.currentTime + delay;
         const osc = ac.createOscillator();
+        const filt = ac.createBiquadFilter();
         const gain = ac.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+        osc.frequency.setValueAtTime(fStart, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + duration);
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(filterFreq, now);
+        filt.Q.value = 1.6;
+        gain.gain.setValueAtTime(0.0008, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.006);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        osc.connect(gain);
+        osc.connect(filt);
+        filt.connect(gain);
         gain.connect(ac.destination);
         osc.start(now);
-        osc.stop(now + duration + 0.02);
+        osc.stop(now + duration + 0.025);
       } catch (_) {}
+    }
+
+    function playChime(freq, duration = 0.14, gainVal = 0.065, delay = 0) {
+      // Tono principal + armónico eléctrico sutil
+      playSweep(freq * 1.01, freq, duration, 'sine', gainVal, delay, 4800);
+      playSweep(freq * 2, freq * 2, duration * 0.65, 'triangle', gainVal * 0.28, delay, 6200);
     }
 
     return {
@@ -76,22 +88,37 @@
       toggle: () => {
         enabled = !enabled;
         try { localStorage.setItem(SOUND_PREF_KEY, enabled ? 'on' : 'off'); } catch (_) {}
-        if (enabled) playTone(587.33, 0.08, 'triangle', 0.07);
+        if (enabled) playSweep(620, 1280, 0.09, 'triangle', 0.065, 0, 4200);
         return enabled;
       },
-      tap: () => playTone(520, 0.055, 'triangle', 0.055),
+      tap: () => {
+        // Clic eléctrico corto y nítido
+        playSweep(1560, 520, 0.048, 'triangle', 0.055, 0, 5200);
+        playSweep(2400, 1200, 0.022, 'sine', 0.028, 0, 6800);
+      },
+      switchFlip: (on = true) => {
+        if (on) playSweep(480, 1340, 0.065, 'triangle', 0.055, 0, 4600);
+        else playSweep(1180, 420, 0.065, 'triangle', 0.05, 0, 3600);
+      },
+      panelOpen: () => playSweep(320, 860, 0.11, 'sine', 0.04, 0, 2600),
+      panelClose: () => playSweep(780, 280, 0.09, 'sine', 0.036, 0, 2200),
       success: () => {
-        playTone(523.25, 0.09, 'triangle', 0.075, 0);
-        playTone(659.25, 0.13, 'triangle', 0.08, 0.075);
+        playChime(587.33, 0.11, 0.065, 0);
+        playChime(880.0, 0.18, 0.072, 0.07);
       },
       warning: () => {
-        playTone(660, 0.11, 'sine', 0.075, 0);
-        playTone(554.37, 0.14, 'sine', 0.07, 0.12);
+        playSweep(740, 680, 0.09, 'sawtooth', 0.035, 0, 2100);
+        playSweep(640, 560, 0.12, 'sawtooth', 0.035, 0.11, 1800);
+      },
+      error: () => {
+        playSweep(210, 135, 0.14, 'sawtooth', 0.05, 0, 950);
+        playSweep(175, 110, 0.16, 'sawtooth', 0.045, 0.1, 800);
       },
       celebrate: () => {
-        playTone(523.25, 0.09, 'triangle', 0.07, 0);
-        playTone(659.25, 0.09, 'triangle', 0.07, 0.08);
-        playTone(783.99, 0.16, 'triangle', 0.085, 0.16);
+        playChime(523.25, 0.09, 0.06, 0);
+        playChime(659.25, 0.09, 0.062, 0.075);
+        playChime(783.99, 0.11, 0.068, 0.15);
+        playChime(1046.5, 0.24, 0.075, 0.225);
       }
     };
   })();
