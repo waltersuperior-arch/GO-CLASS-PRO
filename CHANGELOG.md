@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Antiduplicado interno en `GoClassSound` (`js/app.js`):** Agregado control de enfriamiento (`150 ms` en `tap()`, `130–240 ms` en alertas/efectos) directamente dentro del motor de audio para que un solo clic en **Configuración** o cualquier botón nunca reproduzca el sonido dos o tres veces seguidas.
 - **Transición de profundidad (hundimiento y rebote al frente) (`styles.css`):** Reemplazada la animación lateral de pestañas por un efecto limpio de profundidad: la vista actual se hunde suavemente hacia el fondo (`scale 0.88`) y la nueva rebota hacia el frente (`0.84 → 1.028 → 0.992 → 1.0`) escalonada a 60fps.
 - **Transición de pestañas "desarmar y rearmar" (`styles.css`, `js/app.js`):** Al cambiar de pestaña principal, las tarjetas actuales se separan y desvanecen brevemente (`125 ms`) hacia izquierda/derecha y las nuevas se arman escalonadamente desde lados alternados con ligera inclinación y rebote elástico (GPU 60fps, 0 KB).
 - **Retroceso confiable en gestos ← / → y gesto de 3 dedos al centro (`js/views-wizard.js`):** Agregados `canNext`/`canPrev` para que solo deslice hacia afuera cuando realmente existe paso anterior/siguiente (de lo contrario rebota elásticamente), conectado `#wiz-prev-top/#twiz-prev-top/#swiz-prev-top` y navegación directa `idx--`/`idx++` en Spotlight, más gesto de pellizco con 3 dedos hacia el centro para regresar al inicio del modo actual.

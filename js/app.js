@@ -90,6 +90,14 @@
       playSweep(freq * 2, freq * 2, duration * 0.65, 'triangle', gainVal * 0.34, delay, 6800);
     }
 
+    const lastPlayed = {};
+    function canPlay(key, minMs = 150) {
+      const now = performance.now();
+      if (lastPlayed[key] && now - lastPlayed[key] < minMs) return false;
+      lastPlayed[key] = now;
+      return true;
+    }
+
     return {
       isEnabled: () => enabled,
       toggle: () => {
@@ -99,29 +107,35 @@
         return enabled;
       },
       tap: () => {
-        // Clic eléctrico corto y nítido
+        if (!canPlay('tap', 150)) return;
+        // Clic eléctrico corto y nítido (bloquea disparos duplicados en el mismo toque)
         playSweep(1560, 520, 0.065, 'triangle', 0.18, 0, 5600);
         playSweep(2400, 1200, 0.032, 'sine', 0.1, 0, 7200);
       },
       switchFlip: (on = true) => {
+        if (!canPlay('switch', 130)) return;
         if (on) playSweep(480, 1340, 0.085, 'triangle', 0.19, 0, 4800);
         else playSweep(1180, 420, 0.085, 'triangle', 0.17, 0, 3800);
       },
-      panelOpen: () => playSweep(320, 860, 0.13, 'sine', 0.15, 0, 2800),
-      panelClose: () => playSweep(780, 280, 0.11, 'sine', 0.13, 0, 2400),
+      panelOpen: () => { if (!canPlay('panel', 160)) return; playSweep(320, 860, 0.13, 'sine', 0.15, 0, 2800); },
+      panelClose: () => { if (!canPlay('panel', 160)) return; playSweep(780, 280, 0.11, 'sine', 0.13, 0, 2400); },
       success: () => {
+        if (!canPlay('success', 180)) return;
         playChime(587.33, 0.13, 0.2, 0);
         playChime(880.0, 0.22, 0.22, 0.08);
       },
       warning: () => {
+        if (!canPlay('warning', 200)) return;
         playSweep(740, 680, 0.11, 'sawtooth', 0.12, 0, 2400);
         playSweep(640, 560, 0.14, 'sawtooth', 0.12, 0.12, 2000);
       },
       error: () => {
+        if (!canPlay('error', 200)) return;
         playSweep(210, 135, 0.16, 'sawtooth', 0.16, 0, 1100);
         playSweep(175, 110, 0.18, 'sawtooth', 0.14, 0.11, 950);
       },
       celebrate: () => {
+        if (!canPlay('celebrate', 240)) return;
         playChime(523.25, 0.11, 0.18, 0);
         playChime(659.25, 0.11, 0.19, 0.08);
         playChime(783.99, 0.13, 0.2, 0.16);
