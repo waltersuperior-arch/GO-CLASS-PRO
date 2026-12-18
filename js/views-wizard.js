@@ -875,7 +875,7 @@
   function openTeacherWizard(ctx) {
     const db = global.GoClassDB;
     const L = global.GoClassListen;
-    const total = 3;
+    const total = 1;
     let step = 0;
     let editMode = false;
     let createNewMode = false;
@@ -1114,7 +1114,15 @@
         if (start) {
           start.addEventListener('click', () => {
             if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
-            setTimeout(() => { step = 1; draw(); }, 280);
+            setTimeout(() => {
+              if (!needsInfo) {
+                db.updateSettings({ teacherWizardDismissed: true });
+                startTeacherSpotlight(ctx);
+              } else {
+                step = 1;
+                draw();
+              }
+            }, 260);
           });
         }
         const prevTop = modal.querySelector('#twiz-prev-top');
@@ -1122,7 +1130,10 @@
         const prev = modal.querySelector('#twiz-prev');
         if (prev) prev.addEventListener('click', () => { step--; draw(); });
         const next = modal.querySelector('#twiz-next');
-        if (next) next.addEventListener('click', () => { step++; draw(); });
+        if (next) next.addEventListener('click', () => {
+          db.updateSettings({ teacherWizardDismissed: true });
+          startTeacherSpotlight(ctx);
+        });
         const done = modal.querySelector('#twiz-done');
         if (done) {
           done.addEventListener('click', () => {
@@ -1197,7 +1208,7 @@
   function openStudentWizard(ctx) {
     const db = global.GoClassDB;
     const L = global.GoClassListen;
-    const total = 3;
+    const total = 1;
     let step = 0;
     let editMode = false;
     let createNewMode = false;
@@ -1427,7 +1438,15 @@
         if (start) {
           start.addEventListener('click', () => {
             if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
-            setTimeout(() => { step = 1; draw(); }, 280);
+            setTimeout(() => {
+              if (!needsInfo) {
+                db.updateSettings({ studentWizardDismissed: true });
+                startStudentSpotlight(ctx);
+              } else {
+                step = 1;
+                draw();
+              }
+            }, 260);
           });
         }
         const prevTop = modal.querySelector('#swiz-prev-top');
@@ -1435,7 +1454,10 @@
         const prev = modal.querySelector('#swiz-prev');
         if (prev) prev.addEventListener('click', () => { step--; draw(); });
         const next = modal.querySelector('#swiz-next');
-        if (next) next.addEventListener('click', () => { step++; draw(); });
+        if (next) next.addEventListener('click', () => {
+          db.updateSettings({ studentWizardDismissed: true });
+          startStudentSpotlight(ctx);
+        });
         const done = modal.querySelector('#swiz-done');
         if (done) {
           done.addEventListener('click', () => {
@@ -1518,6 +1540,9 @@
       openStudentWizard(ctx);
       return;
     }
+
+    startDirectorSpotlight(ctx);
+    return;
 
     renderTourModal(ctx, {
       welcomeSpeech: '¡Hola! Soy Listen. Te explico las herramientas de Dirección.',
@@ -1696,48 +1721,140 @@
         mood: 'calendar',
         selector: '#open-my-week-btn',
         title: 'Tu Horario Semanal',
-        text: 'Aquí arriba ves toda tu semana de clases e imprimes tu horario en hoja carta.'
+        text: 'Toca aquí para ver toda tu semana de clases e imprimirla en hoja carta.'
       },
       {
         mood: 'teacher',
         selector: '[data-enter-class]',
-        title: 'Entra a tu clase',
-        text: 'Toca Abrir en cualquiera de tus secciones para pasar asistencia y usar las herramientas.'
+        title: 'Tus clases de hoy',
+        text: 'Toca Abrir en cualquiera de tus secciones. Si aún no tienes clases, pide a Dirección que asigne tus períodos en Horarios.'
       },
       {
-        mood: 'clipboard',
-        selector: '[data-tc-tab="lista"], #open-qr-scanner-btn',
-        title: 'Lista y Escáner QR',
-        text: 'Dentro de tu clase, abre la pestaña Lista para marcar asistencia o escanear carnés QR.',
+        mood: 'teacher',
+        selector: '[data-tc-tab="clase"]',
+        title: 'Pestaña Clase (Temas y Bitácora)',
+        text: 'Aquí planificas tus temas y anotas qué avance llevas en cada sección.',
         prepare: () => {
           if (!document.querySelector('[data-tc-tab]')) {
             document.querySelector('[data-enter-class]')?.click();
           }
+          const tab = document.querySelector('[data-tc-tab="clase"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
         }
       },
       {
         mood: 'clipboard',
-        selector: '#open-qr-scanner-btn',
-        title: 'Botón Escanear QR',
-        text: 'Este botón azul abre la cámara (frontal o trasera) para leer carnés QR al instante.',
+        selector: '[data-tc-tab="lista"]',
+        title: 'Pestaña Lista (Asistencia)',
+        text: 'Aquí marcas asistencia diaria o abres el escáner de carnés QR.',
         prepare: () => {
           const tab = document.querySelector('[data-tc-tab="lista"]');
           if (tab && !tab.classList.contains('is-active')) tab.click();
         }
       },
       {
+        mood: 'clipboard',
+        selector: '#open-qr-scanner-btn',
+        title: 'Botón Escanear QR',
+        text: 'Este botón azul abre la cámara (frontal o trasera) para pasar asistencia al instante.'
+      },
+      {
         mood: 'celebrate',
         selector: '#open-classroom-tools-btn',
         title: 'Herramientas de Clase',
-        text: 'Aquí abres la Ruleta, Equipos, Puntos y Conducta sin salir de tu clase.'
+        text: 'Desde aquí abres la Ruleta, Equipos, Puntos y Conducta sin salir de tu clase.'
       },
       {
         mood: 'teacher',
-        selector: '[data-tc-tab="recursos"], [data-tc-tab="tareas"]',
-        title: 'Recursos, Cuadros y Tareas',
-        text: 'Desde estas pestañas compartes archivos para el laboratorio, llevas notas y publicas entregas.'
+        selector: '[data-tc-tab="recursos"]',
+        title: 'Pestaña Recursos',
+        text: 'Sube aquí guías, formatos o enlaces para que tus alumnos los abran en el laboratorio.'
+      },
+      {
+        mood: 'teacher',
+        selector: '[data-tc-tab="cuadros"], [data-tc-tab="tareas"]',
+        title: 'Cuadros y Tareas',
+        text: 'Lleva tus notas en Cuadros y publica entregas con fecha límite en Tareas.'
       }
     ]);
+  }
+
+  function startDirectorSpotlight(ctx) {
+    const db = global.GoClassDB;
+    const state = db ? db.getState() : {};
+    const sections = db && db.getAllSections ? db.getAllSections() : [];
+    const subjects = state.subjects || [];
+    const teachers = state.teachers || [];
+    const students = state.students || [];
+    const schedules = state.schedules || [];
+
+    const steps = [
+      {
+        mood: 'teacher',
+        selector: '[data-nav-tab="director-overview"]',
+        title: 'Panel de Dirección',
+        text: 'Aquí supervisas el bloque en vivo, tardanzas del día, alertas y suplencias.',
+        prepare: () => { ctx.session.activeTab = 'director-overview'; ctx.render(); }
+      },
+      {
+        mood: 'clipboard',
+        selector: '[data-nav-tab="director-students"]',
+        title: 'Estudiantes y Carnés QR',
+        text: students.length
+          ? `Tienes ${students.length} estudiante(s). Aquí buscas alumnos e imprimes sus carnés QR.`
+          : 'Aún no hay estudiantes. Entra aquí para agregarlos en lote o importar un Excel y generar sus carnés QR.'
+      },
+      {
+        mood: 'calendar',
+        selector: '[data-nav-tab="director-teachers"]',
+        title: 'Tablero de Horarios',
+        text: schedules.length
+          ? 'Aquí filtras, imprimes el horario completo y tocas cualquier clase para asignar suplentes.'
+          : 'Aún no hay bloques de horario. Al crearlo en Configuración aparecerá aquí listo para usar.'
+      },
+      {
+        mood: 'teacher',
+        selector: '[data-nav-tab="director-config"], #ios-cfg-wizard',
+        title: 'Configuración y Asistente Guiado',
+        text: 'Entra aquí para completar los datos del centro paso a paso con el Asistente.',
+        prepare: () => { ctx.session.activeTab = 'director-config'; ctx.render(); }
+      }
+    ];
+
+    if (!sections.length) {
+      steps.push({
+        mood: 'alert',
+        selector: '[data-open-cfg="sections"]',
+        title: 'Falta: Grados y Secciones',
+        text: 'Toca aquí para crear tus grados y sus secciones (A, B, C...) primero.'
+      });
+    }
+    if (!subjects.length) {
+      steps.push({
+        mood: 'alert',
+        selector: '[data-open-cfg="subjects"]',
+        title: 'Falta: Materias y Períodos',
+        text: 'Toca aquí para registrar las materias de cada grado y sus períodos semanales.'
+      });
+    }
+    if (!teachers.length) {
+      steps.push({
+        mood: 'alert',
+        selector: '[data-open-cfg="teachers"]',
+        title: 'Falta: Docentes',
+        text: 'Toca aquí para agregar a tu personal docente y asignarles sus materias.'
+      });
+    }
+    if (!schedules.length) {
+      steps.push({
+        mood: 'thinking',
+        selector: '[data-open-cfg="schedule"]',
+        title: 'Falta: Crear Horario',
+        text: 'Cuando tengas secciones, materias y docentes, entra aquí para armar el horario automático o manual.'
+      });
+    }
+
+    startSpotlightTour(ctx, steps);
   }
 
   function startStudentSpotlight(ctx) {
@@ -1776,5 +1893,5 @@
     ]);
   }
 
-  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openRoleGuide, startTeacherSpotlight, startStudentSpotlight, startSpotlightTour };
+  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openRoleGuide, startTeacherSpotlight, startStudentSpotlight, startDirectorSpotlight, startSpotlightTour };
 })(window);
