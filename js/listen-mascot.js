@@ -227,7 +227,7 @@
         return [{
           mood: 'alert',
           title: 'Panel de Dirección',
-          text: `Falta configurar ${missing.join(', ')}. Puedes completarlo en minutos con el asistente guiado.`,
+          text: `Falta configurar ${missing.join(', ')}. Complétalo desde el asistente guiado.`,
           ...directorAction
         }];
       }
@@ -348,7 +348,7 @@
         {
           mood: 'celebrate',
           title: 'Herramientas de clase',
-          text: 'Usa el temporizador, ruleta aleatoria o equipos rápidos para dinamizar tu período sin salir de esta pantalla.'
+          text: 'Usa el temporizador, ruleta aleatoria o equipos rápidos desde esta pantalla.'
         }
       ];
     }

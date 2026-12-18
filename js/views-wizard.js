@@ -100,7 +100,7 @@
             layout: 'center'
           }) : '<h2 style="text-align:center;">¡Hola! Soy Listen</h2>'}
           <p style="text-align:center;font-size:0.96rem;color:var(--text-muted);margin:0.5rem auto 0;max-width:360px;line-height:1.45;">
-            Te ayudaré a configurar tu establecimiento paso a paso, de forma clara y sin saturarte.
+            Configura tu establecimiento en pocos minutos.
           </p>
         `;
         footerHtml = `
@@ -112,7 +112,7 @@
           'lun-vie': '¡Perfecto! Trabajaremos de Lunes a Viernes.',
           'sabado': 'Entendido, jornada de Solo Sábados.',
           'finde': 'Muy bien, atenderemos Sábados y Domingos.',
-          'custom': `Genial, marca abajo los días exactos (${draftDays.length} seleccionado${draftDays.length === 1 ? '' : 's'}).`
+          'custom': `Marca abajo los días exactos (${draftDays.length} seleccionado${draftDays.length === 1 ? '' : 's'}).`
         };
         const speech = dayPreset ? (daySpeechMap[dayPreset] || 'Dime, ¿qué días estarán trabajando?') : 'Dime, ¿qué días estarán trabajando?';
         innerHtml = `
@@ -535,7 +535,7 @@
                 'lun-vie': '¡Perfecto! Trabajaremos de Lunes a Viernes.',
                 'sabado': 'Entendido, jornada de Solo Sábados.',
                 'finde': 'Muy bien, atenderemos Sábados y Domingos.',
-                'custom': 'Genial, marca abajo los días exactos de clase.'
+                'custom': 'Marca abajo los días exactos de clase.'
               };
               bubble.textContent = msgs[key] || bubble.textContent;
             }
@@ -1596,7 +1596,7 @@
             layout: 'center'
           }) : ''}
           <p style="text-align:center;font-size:0.95rem;color:var(--text-muted);margin:0.5rem auto 0;max-width:390px;">
-            Te llevaré paso a paso sobre cada botón real y te señalaré si falta configurar algún dato.
+            Recorre cada sección de Dirección y revisa si falta algún dato por completar.
           </p>
         </div>
       </div>
@@ -2074,7 +2074,7 @@
         selector: '#open-qr-scanner-btn',
         fallbackSelector: '[data-tc-tab="lista"]',
         title: 'Botón Escanear QR',
-        text: 'Este botón azul abre la cámara real (frontal o trasera). Para probarlo ahora, ten un carné QR impreso o abierto en otro dispositivo.',
+        text: 'Abre la cámara (frontal o trasera) para registrar asistencia. Ten un carné QR impreso o en otro dispositivo para probarlo.',
         missingText: 'El botón Escanear QR aparecerá dentro de Lista en cuanto Dirección registre estudiantes en esta sección.',
         tryLabel: 'Probar escáner QR',
         badges: [
@@ -2092,7 +2092,7 @@
         selector: '#open-classroom-tools-btn',
         skipIfMissing: true,
         title: 'Herramientas de Clase',
-        text: 'Desde aquí abres la Ruleta, Equipos, Puntos y Conducta reales sin salir de tu clase.',
+        text: 'Abre Ruleta, Equipos, Puntos y Conducta desde tu clase.',
         tryLabel: 'Abrir Herramientas'
       },
       {
@@ -2179,7 +2179,7 @@
         mood: 'teacher',
         selector: '[data-nav-tab="director-config"], #ios-cfg-wizard',
         title: 'Configuración y Asistente Guiado',
-        text: 'Entra aquí para completar los datos del centro paso a paso con el Asistente.',
+        text: 'Entra aquí para completar los datos del centro con el Asistente.',
         prepare: () => { ctx.session.activeTab = 'director-config'; ctx.render(); }
       }
     ];
