@@ -466,8 +466,16 @@
     [sidebarNav, bottomNav].forEach((nav) => {
       nav.querySelectorAll('[data-nav-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          session.activeTab = btn.dataset.navTab;
-          render();
+          const nextTab = btn.dataset.navTab;
+          if (nextTab === session.activeTab) return;
+          mainContent.classList.remove('is-tab-entering');
+          mainContent.classList.add('is-tab-leaving');
+          setTimeout(() => {
+            mainContent.classList.remove('is-tab-leaving');
+            session.activeTab = nextTab;
+            forceNextViewAnim = true;
+            render();
+          }, 125);
         });
       });
     });
