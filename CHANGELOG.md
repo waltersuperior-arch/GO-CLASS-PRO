@@ -2,7 +2,8 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
-- **Mascota animada `Listen` (`js/listen-mascot.js`, `styles.css`):** Slime translúcido celeste animado con principios clásicos de animación (*Squash & Stretch*, anticipación, arcos con *ease-in/out*, *follow-through* en gorrito de maestro/coronita/bombillo, sombra dinámica sincronizada y parpadeo natural).
+- **Asistente Guiado pantalla completa (`js/views-wizard.js`, `styles.css`, `js/app.js`):** Experiencia limpia sin distracciones detrás estilo Duolingo con explosión de estrellas, preguntas conversacionales (cálculo en vivo del horario de recreo al cambiar hora/duración) y botón **Guía** en la barra superior para cada rol (Dirección, Docente y Estudiante).
+- **Mascota animada `Listen` (`js/listen-mascot.js`, `styles.css`):** Slime translúcido celeste animado a 60fps aplicando principios clásicos de animación (*Squash & Stretch*, anticipación, arcos con *ease-in/out*, *follow-through* en gorrito de maestro/coronita/bombillo/libreta, sombra dinámica sincronizada y parpadeo natural).
 - **Audio interactivo (`assets/listen.mp3`):** Al iniciar el asistente o tocar a **Listen**, rebota y reproduce su voz característica.
 - **Asistente Guiado renovado (`js/views-wizard.js`):** Nuevo Paso 0 de bienvenida limpia estilo Duolingo con globo de diálogo y botón táctil **`CONTINUAR`**, barra de progreso continua y transformaciones de **Listen** en cada paso tanto para Dirección como para Docentes.
 

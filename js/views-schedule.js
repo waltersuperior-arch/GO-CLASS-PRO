@@ -1471,7 +1471,7 @@
 
     // ---------- Handlers ----------
     const wizEditorBtn = container.querySelector('#open-wizard-from-editor');
-    if (wizEditorBtn) wizEditorBtn.addEventListener('click', () => global.GoClassWizard.openSetupWizard(ctx, 1));
+    if (wizEditorBtn) wizEditorBtn.addEventListener('click', () => global.GoClassWizard.openSetupWizard(ctx, 0));
     const exitBtn = container.querySelector('#exit-annual-edit-btn');
     if (exitBtn) exitBtn.addEventListener('click', () => { annualEditMode = false; ctx.session.activeTab = 'director-teachers'; ctx.render(); });
 
@@ -2881,7 +2881,7 @@
 
     container.querySelector('#ios-cfg-wizard').addEventListener('click', () => {
       if (ctx.sound) ctx.sound.tap();
-      global.GoClassWizard.openSetupWizard(ctx, 1);
+      global.GoClassWizard.openSetupWizard(ctx, 0);
     });
 
     container.querySelectorAll('[data-open-cfg]').forEach((b) => {

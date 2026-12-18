@@ -28,7 +28,7 @@
   }
 
   // Mascota oficial Listen: slime translúcido celeste con principios clásicos de animación
-  // mood: 'hello' | 'teacher' | 'thinking' | 'celebrate' | 'alert'
+  // mood: 'hello' | 'teacher' | 'clipboard' | 'thinking' | 'celebrate' | 'alert'
   function render({ mood = 'hello', size = 128, speech = '', interactive = true, layout = 'center' } = {}) {
     const uid = `l_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -86,6 +86,20 @@
           <circle cx="132" cy="24" r="12" fill="#fef08a" stroke="#eab308" stroke-width="2"/>
           <path d="M128 36 h8" stroke="#ca8a04" stroke-width="2.5" stroke-linecap="round"/>
           <path d="M132 18 v7 m-3.5 -3.5 h7" stroke="#ca8a04" stroke-width="2" stroke-linecap="round"/>
+        </g>
+      `;
+    } else if (mood === 'clipboard') {
+      // Libreta/tablero de apuntes y lápiz amarillo (estilo Duolingo preguntando)
+      propHtml = `
+        <g class="listen-prop listen-prop-clipboard">
+          <rect x="26" y="74" width="32" height="40" rx="5" transform="rotate(-10 26 74)" fill="#b45309" stroke="#78350f" stroke-width="2"/>
+          <rect x="31" y="79" width="22" height="29" rx="2.5" transform="rotate(-10 31 79)" fill="#fef3c7"/>
+          <path d="M35 86 h14 M36 93 h12 M37 100 h9" stroke="#d97706" stroke-width="2" stroke-linecap="round" transform="rotate(-10 35 86)"/>
+          <g transform="rotate(-24 128 92)">
+            <rect x="116" y="78" width="26" height="9" rx="3" fill="#facc15" stroke="#ca8a04" stroke-width="1.8"/>
+            <polygon points="116,78 109,82.5 116,87" fill="#fde68a" stroke="#ca8a04" stroke-width="1.5"/>
+            <circle cx="110" cy="82.5" r="1.4" fill="#1e293b"/>
+          </g>
         </g>
       `;
     } else if (mood === 'alert') {
@@ -153,6 +167,24 @@
     `;
   }
 
+  function burstStars(el) {
+    if (!el) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const angles = [-140, -105, -70, -35, 15, 165];
+    angles.forEach((deg, idx) => {
+      const star = document.createElement('span');
+      star.className = 'listen-star-particle';
+      const rad = (deg * Math.PI) / 180;
+      const dist = 58 + (idx % 3) * 18;
+      star.style.setProperty('--sx', `${Math.round(Math.cos(rad) * dist)}px`);
+      star.style.setProperty('--sy', `${Math.round(Math.sin(rad) * dist)}px`);
+      star.style.animationDelay = `${idx * 25}ms`;
+      star.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#facc15" stroke="#eab308" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+      el.appendChild(star);
+      setTimeout(() => star.remove(), 750);
+    });
+  }
+
   function bindInteractive(root = document) {
     root.querySelectorAll('[data-listen-tap]').forEach((el) => {
       if (el.dataset.listenBound) return;
@@ -161,10 +193,11 @@
         el.classList.remove('is-boing');
         void el.offsetWidth;
         el.classList.add('is-boing');
+        burstStars(el);
         playListenVoice();
       });
     });
   }
 
-  global.GoClassListen = { render, playListenVoice, bindInteractive };
+  global.GoClassListen = { render, playListenVoice, bindInteractive, burstStars };
 })(window);

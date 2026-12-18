@@ -9,13 +9,39 @@
       .replace(/"/g, '&quot;');
   }
 
-  const TOTAL_STEPS = 6;
+  const TOTAL_STEPS = 7;
   const GRADE_SUGGESTIONS = ['1ro Básico', '2do Básico', '3ro Básico', '4to Bachillerato', '5to Bachillerato', '4to Perito', '5to Perito', '6to Perito'];
+
+  function addMinutesHHMM(hhmm, deltaMin) {
+    const t = global.GoClassTime;
+    const base = t.parseHHMM(hhmm);
+    if (base === null) return hhmm || '15:30';
+    return t.formatMinutes(base + (Number(deltaMin) || 0));
+  }
+
+  function diffMinutesHHMM(startStr, endStr) {
+    const t = global.GoClassTime;
+    const s = t.parseHHMM(startStr);
+    const e = t.parseHHMM(endStr);
+    if (s === null || e === null || e <= s) return 30;
+    return e - s;
+  }
 
   function openSetupWizard(ctx, initialStep = 0) {
     let step = Math.max(0, Math.min(TOTAL_STEPS, initialStep));
     const db = global.GoClassDB;
     const L = global.GoClassListen;
+    const t = global.GoClassTime;
+
+    let draftDays = [...t.getActiveSchoolDays(db.state.settings).map((d) => d.key)];
+    if (draftDays.length === 0) draftDays = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'];
+    let dayPreset = (() => {
+      const s = draftDays.join(',');
+      if (s === 'lunes,martes,miercoles,jueves,viernes') return 'lun-vie';
+      if (s === 'sabado') return 'sabado';
+      if (s === 'sabado,domingo') return 'finde';
+      return 'custom';
+    })();
 
     function dismissAndClose(goToSchedule = false) {
       db.updateSettings({ wizardDismissed: true });
@@ -24,7 +50,7 @@
         global.GoClassScheduleViews.openAnnualEditor();
         ctx.session.activeTab = 'director-teachers';
         ctx.render();
-        ctx.toast('📍 Estás en: Menú → Horarios y Doc. → Constructor de Horarios');
+        ctx.toast('Estás en el Constructor de Horarios.');
         setTimeout(() => {
           const target = document.getElementById('schedule-builder-card');
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -44,97 +70,149 @@
       const specialSpaces = state.specialSpaces || [];
 
       const pct = step === 0 ? 0 : Math.round((step / TOTAL_STEPS) * 100);
-      const progressHtml = step === 0 ? '' : `
-        <div class="wiz-duo-head">
-          <button type="button" id="wiz-prev-top" class="btn btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;" title="Paso anterior">←</button>
-          <div class="wiz-duo-progress" aria-label="Progreso ${pct}%">
-            <div class="wiz-duo-bar" style="width:${pct}%;"></div>
+      const topBarHtml = step === 0 ? `
+        <div class="duo-stage-top" style="display:flex;justify-content:flex-end;">
+          <button type="button" id="wiz-x-close" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>
+        </div>
+      ` : `
+        <div class="duo-stage-top">
+          <div class="wiz-duo-head" style="margin-bottom:0;">
+            <button type="button" id="wiz-prev-top" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;" title="Paso anterior">←</button>
+            <div class="wiz-duo-progress" aria-label="Progreso ${pct}%">
+              <div class="wiz-duo-bar" style="width:${pct}%;"></div>
+            </div>
+            <span style="font-size:0.78rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${TOTAL_STEPS}</span>
+            <button type="button" id="wiz-x-close" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
           </div>
-          <span style="font-size:0.76rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${TOTAL_STEPS}</span>
-          <button type="button" id="wiz-x-close" class="btn btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;">✕</button>
         </div>
       `;
 
-      const mascotSpeeches = {
-        1: { mood: 'teacher', text: 'Paso 1: Elige qué días funciona el establecimiento y su horario.' },
-        2: { mood: 'thinking', text: 'Paso 2: Agrega los grados y cuántas secciones tiene cada uno.' },
-        3: { mood: 'teacher', text: 'Paso 3: Pega las materias de cada grado (una por línea).' },
-        4: { mood: 'teacher', text: 'Paso 4: Registra a tus docentes y marca qué materias imparten.' },
-        5: { mood: 'thinking', text: 'Paso 5 (Opcional): Agrega salones o espacios especiales.' },
-        6: { mood: 'celebrate', text: '¡Último paso! Revisa tu resumen y arma el horario.' }
-      };
-
-      const listenBanner = (step > 0 && L)
-        ? L.render({ mood: mascotSpeeches[step].mood, size: 68, speech: mascotSpeeches[step].text, layout: 'inline' })
-        : '';
-
-      let bodyHtml = '';
+      let innerHtml = '';
+      let footerHtml = '';
 
       if (step === 0) {
-        bodyHtml = `
-          <div style="display:flex;justify-content:flex-end;">
-            <button type="button" id="wiz-x-close" class="btn btn-sm" style="min-height:30px;padding:0.15rem 0.55rem;">✕</button>
-          </div>
+        innerHtml = `
           ${L ? L.render({
             mood: 'hello',
-            size: 148,
-            speech: '¡Hola! Soy Listen. Te ayudaré a configurar tu establecimiento paso a paso.',
+            size: 164,
+            speech: '¡Hola! Soy Listen',
             layout: 'center'
           }) : '<h2 style="text-align:center;">¡Hola! Soy Listen</h2>'}
-          <p style="text-align:center;font-size:0.86rem;color:var(--text-muted);margin:0.35rem auto 1rem;max-width:340px;">
-            Tócame cuando quieras escucharme. Solo nos tomará unos minutos dejar todo listo.
+          <p style="text-align:center;font-size:0.95rem;color:var(--text-muted);margin:0.5rem auto 0;max-width:360px;line-height:1.45;">
+            Te ayudaré a configurar tu establecimiento paso a paso, de forma clara y sin complicaciones.
           </p>
-          <div class="wiz-duo-footer">
-            <button type="button" id="wiz-skip-all" class="btn btn-sm">Ya tengo todo listo</button>
-            <button type="button" id="wiz-start-duo" class="btn-duo-cta">Continuar</button>
-          </div>
+        `;
+        footerHtml = `
+          <button type="button" id="wiz-skip-all" class="btn btn-sm">Ya tengo todo listo</button>
+          <button type="button" id="wiz-start-duo" class="btn-duo-cta">Continuar</button>
         `;
       } else if (step === 1) {
-        const t = global.GoClassTime;
-        const activeDays = t.getActiveSchoolDays(settings);
-        bodyHtml = `
-          ${listenBanner}
-          <form id="wiz-step1-form">
-            <div class="field">
-              <label for="w-edulevel">Nivel educativo del establecimiento</label>
-              <select id="w-edulevel" class="select">
-                <option value="medio" ${(settings.educationLevel || 'medio') === 'medio' ? 'selected' : ''}>Nivel Medio (Básico / Diversificado)</option>
-                <option value="primaria" ${settings.educationLevel === 'primaria' ? 'selected' : ''}>Nivel Primario</option>
-                <option value="otro" ${settings.educationLevel === 'otro' ? 'selected' : ''}>Preprimaria / Otro</option>
-              </select>
+        const daySpeechMap = {
+          'lun-vie': '¡Perfecto! Trabajaremos de Lunes a Viernes.',
+          'sabado': 'Entendido, jornada de plan fin de semana (Solo Sábados).',
+          'finde': 'Muy bien, atenderemos Sábados y Domingos.',
+          'custom': `Genial, marca abajo los días exactos (${draftDays.length} seleccionado${draftDays.length === 1 ? '' : 's'}).`
+        };
+        const speech = dayPreset ? (daySpeechMap[dayPreset] || 'Dime, ¿qué días estarán trabajando?') : 'Dime, ¿qué días estarán trabajando?';
+        innerHtml = `
+          <div id="wiz-listen-host">
+            ${L ? L.render({ mood: 'clipboard', size: 78, speech, layout: 'inline' }) : ''}
+          </div>
+          <div class="duo-choice-grid" style="margin-top:0.5rem;">
+            <button type="button" class="duo-choice-card ${dayPreset === 'lun-vie' ? 'is-selected' : ''}" data-day-card="lun-vie">
+              <span>📅</span>
+              <span>Lunes a Viernes <small style="display:block;font-weight:500;color:var(--text-muted);">Jornada escolar diaria tradicional</small></span>
+            </button>
+            <button type="button" class="duo-choice-card ${dayPreset === 'sabado' ? 'is-selected' : ''}" data-day-card="sabado">
+              <span>📘</span>
+              <span>Solo Sábados <small style="display:block;font-weight:500;color:var(--text-muted);">Plan fin de semana / madurez</small></span>
+            </button>
+            <button type="button" class="duo-choice-card ${dayPreset === 'finde' ? 'is-selected' : ''}" data-day-card="finde">
+              <span>🗓️</span>
+              <span>Sábado y Domingo <small style="display:block;font-weight:500;color:var(--text-muted);">Jornada completa de fin de semana</small></span>
+            </button>
+            <button type="button" class="duo-choice-card ${dayPreset === 'custom' ? 'is-selected' : ''}" data-day-card="custom">
+              <span>⚙️</span>
+              <span>Personalizado <small style="display:block;font-weight:500;color:var(--text-muted);">Elige los días exactos de la semana</small></span>
+            </button>
+          </div>
+          <div id="wiz-custom-days-box" class="${dayPreset === 'custom' ? '' : 'hidden'}" style="margin-top:0.85rem;padding:0.75rem;border-radius:14px;background:var(--surface-muted);border:1px solid var(--border);">
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              ${t.SCHOOL_DAYS.map((d) => `
+                <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.84rem;background:var(--surface);padding:0.32rem 0.62rem;border-radius:10px;border:1px solid var(--border);cursor:pointer;">
+                  <input type="checkbox" name="w-school-days" value="${d.key}" ${draftDays.includes(d.key) ? 'checked' : ''} /> ${esc(d.label)}
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        footerHtml = `
+          <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
+          <button type="button" id="wiz-step1-next" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 2) {
+        const curStart = settings.schoolStartTime || '13:00';
+        const curEnd = settings.schoolEndTime || '18:00';
+        const curStep = Number(settings.defaultPeriodMinutes) || 30;
+        const curRStart = settings.recessStartTime || '15:00';
+        const curRDur = diffMinutesHHMM(curRStart, settings.recessEndTime || '15:30');
+        const curREnd = addMinutesHHMM(curRStart, curRDur);
+        innerHtml = `
+          <div id="wiz-listen-host">
+            ${L ? L.render({
+              mood: 'teacher',
+              size: 78,
+              speech: `Ya veo. Ahora dime la hora de inicio y cierre, y de cuánto será tu recreo. Tu recreo queda de ${curRStart} a ${curREnd}.`,
+              layout: 'inline'
+            }) : ''}
+          </div>
+          <form id="wiz-step2-hours-form">
+            <div class="grid-2" style="margin-bottom:0.85rem;">
+              <div class="field" style="margin-bottom:0;"><label>Hora de inicio de clases</label><input id="w-start" type="time" class="input" value="${esc(curStart)}" required /></div>
+              <div class="field" style="margin-bottom:0;"><label>Hora de cierre</label><input id="w-end" type="time" class="input" value="${esc(curEnd)}" required /></div>
             </div>
             <div class="field">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                <label>Días de funcionamiento</label>
-                <div style="display:flex;gap:0.25rem;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm" data-w-preset="lun-vie" style="min-height:24px;font-size:0.7rem;padding:0.1rem 0.45rem;">Lun–Vie</button>
-                  <button type="button" class="btn btn-sm" data-w-preset="sabado" style="min-height:24px;font-size:0.7rem;padding:0.1rem 0.45rem;">Solo Sáb.</button>
-                  <button type="button" class="btn btn-sm" data-w-preset="finde" style="min-height:24px;font-size:0.7rem;padding:0.1rem 0.45rem;">Sáb–Dom</button>
+              <label>Duración de cada período</label>
+              <div class="duo-pill-opts" data-pill-group="period">
+                ${[30, 35, 40, 45].map((m) => `<button type="button" class="duo-pill-opt ${curStep === m ? 'is-selected' : ''}" data-period-min="${m}">${m} min</button>`).join('')}
+              </div>
+              <input id="w-step" type="hidden" value="${curStep}" />
+            </div>
+            <div style="border-top:1px solid var(--border);padding-top:0.85rem;margin-top:0.85rem;">
+              <div class="grid-2" style="align-items:end;">
+                <div class="field" style="margin-bottom:0;">
+                  <label>¿A qué hora inicia el recreo?</label>
+                  <input id="w-rstart" type="time" class="input" value="${esc(curRStart)}" required />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>¿Cuánto dura el recreo?</label>
+                  <div class="duo-pill-opts" data-pill-group="recess">
+                    ${[15, 20, 30].map((m) => `<button type="button" class="duo-pill-opt ${curRDur === m ? 'is-selected' : ''}" data-recess-dur="${m}">${m} min</button>`).join('')}
+                  </div>
+                  <input id="w-rdur" type="hidden" value="${curRDur}" />
                 </div>
               </div>
-              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.25rem;">
-                ${t.SCHOOL_DAYS.map((d) => `<label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem;background:var(--surface-muted);padding:0.2rem 0.48rem;border-radius:8px;border:1px solid var(--border);"><input type="checkbox" name="w-school-days" value="${d.key}" ${activeDays.some((ad) => ad.key === d.key) ? 'checked' : ''} /> ${esc(d.label.slice(0, 3))}</label>`).join('')}
+              <div id="w-recess-summary" class="alert-banner alert-info" style="margin-top:0.8rem;font-size:0.86rem;">
+                Entonces tu recreo queda de <strong>${esc(curRStart)}</strong> a <strong>${esc(curREnd)}</strong> (${curRDur} min).
               </div>
-            </div>
-            <div class="grid-3">
-              <div class="field"><label>Apertura</label><input id="w-start" type="time" class="input" value="${esc(settings.schoolStartTime || '13:00')}" required /></div>
-              <div class="field"><label>Cierre</label><input id="w-end" type="time" class="input" value="${esc(settings.schoolEndTime || '18:00')}" required /></div>
-              <div class="field"><label>Período (min)</label><input id="w-step" type="number" min="15" max="90" step="5" class="input" value="${esc(settings.defaultPeriodMinutes || 30)}" required /></div>
-            </div>
-            <div class="grid-2">
-              <div class="field"><label>Recreo inicio</label><input id="w-rstart" type="time" class="input" value="${esc(settings.recessStartTime || '15:00')}" required /></div>
-              <div class="field"><label>Recreo fin</label><input id="w-rend" type="time" class="input" value="${esc(settings.recessEndTime || '15:30')}" required /></div>
-            </div>
-            <div class="wiz-duo-footer">
-              <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar asistente</button>
-              <button type="submit" class="btn-duo-cta">Continuar</button>
             </div>
           </form>
         `;
-      } else if (step === 2) {
-        bodyHtml = `
-          ${listenBanner}
-          <form id="wiz-step2-form" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem;">
+        footerHtml = `
+          <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="wiz-step2-save" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 3) {
+        innerHtml = `
+          ${L ? L.render({
+            mood: 'clipboard',
+            size: 76,
+            speech: sections.length
+              ? `¡Excelente! Ya tenemos ${sections.length} sección(es). Puedes agregar más grados o continuar.`
+              : '¿Qué grados y secciones tendrá este establecimiento?',
+            layout: 'inline'
+          }) : ''}
+          <form id="wiz-sec-form" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.85rem;">
             <div style="flex:1;min-width:170px;">
               <label class="mini-label">Grado</label>
               <input id="w-grade" class="input" list="w-grade-list" placeholder="ej. 4to Bachillerato" required />
@@ -149,31 +227,35 @@
             <button type="submit" class="btn btn-primary btn-sm" style="min-height:40px;">+ Agregar</button>
           </form>
           ${sections.length ? `
-            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.9rem;">
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
               ${sections.map((p) => {
                 const gt = db.getGradeTheme(p.grade);
                 return `<span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">${esc(p.grade)} · ${esc(p.section)}</span>`;
               }).join('')}
             </div>
-          ` : '<div class="empty-state" style="padding:0.8rem;margin-bottom:0.8rem;">Aún sin secciones. Agrega al menos un grado arriba.</div>'}
-          <div class="wiz-duo-footer">
-            <div style="display:flex;gap:0.4rem;">
-              <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
-              <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
-            </div>
-            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
-          </div>
+          ` : '<div class="empty-state" style="padding:0.9rem;">Aún sin secciones. Agrega al menos un grado arriba.</div>'}
         `;
-      } else if (step === 3) {
+        footerHtml = `
+          <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 4) {
         const wizardGrades = [...new Set(sections.map((p) => p.grade))];
-        bodyHtml = `
-          ${listenBanner}
-          <form id="wiz-step3-form" style="margin-bottom:0.8rem;">
+        innerHtml = `
+          ${L ? L.render({
+            mood: 'teacher',
+            size: 76,
+            speech: subjects.length
+              ? `Llevamos ${subjects.length} materia(s) registradas. Marca el grado y pega las materias.`
+              : 'Ahora dime qué materias se imparten en cada grado (una por línea).',
+            layout: 'inline'
+          }) : ''}
+          <form id="wiz-sub-form" style="margin-bottom:0.85rem;">
             ${wizardGrades.length ? `
               <div class="field">
                 <label>Grado(s) (obligatorio)</label>
                 <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-                  ${wizardGrades.map((g) => `<label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem;background:var(--surface-muted);padding:0.2rem 0.5rem;border-radius:8px;border:1px solid var(--border);"><input type="checkbox" name="w-sub-grades" value="${esc(g)}" /> ${esc(g)}</label>`).join('')}
+                  ${wizardGrades.map((g) => `<label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem;background:var(--surface-muted);padding:0.25rem 0.55rem;border-radius:8px;border:1px solid var(--border);cursor:pointer;"><input type="checkbox" name="w-sub-grades" value="${esc(g)}" /> ${esc(g)}</label>`).join('')}
                 </div>
               </div>
             ` : ''}
@@ -183,25 +265,29 @@
             <button type="submit" class="btn btn-primary btn-sm">+ Guardar Materias</button>
           </form>
           ${subjects.length ? `
-            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.9rem;">
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;max-height:140px;overflow-y:auto;">
               ${subjects.map((sub) => {
                 const missG = wizardGrades.length > 0 && (sub.grades || []).length === 0;
-                return `<span class="badge ${missG ? 'badge-warning pulse-attention' : 'badge-neutral'}" style="border-left:3px solid ${db.getSubjectColor(sub.name)};">${esc(sub.name)} ${missG ? '· ⚠️ Sin grado' : (sub.grades || []).length ? `(${esc(sub.grades.join(', '))})` : ''}</span>`;
+                return `<span class="badge ${missG ? 'badge-warning pulse-attention' : 'badge-neutral'}" style="border-left:3px solid ${db.getSubjectColor(sub.name)};">${esc(sub.name)} ${(sub.grades || []).length ? `(${esc(sub.grades.join(', '))})` : ''}</span>`;
               }).join('')}
             </div>
-          ` : '<div class="empty-state" style="padding:0.8rem;margin-bottom:0.8rem;">0 materias registradas.</div>'}
-          <div class="wiz-duo-footer">
-            <div style="display:flex;gap:0.4rem;">
-              <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
-              <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
-            </div>
-            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
-          </div>
+          ` : '<div class="empty-state" style="padding:0.8rem;">0 materias registradas.</div>'}
         `;
-      } else if (step === 4) {
-        bodyHtml = `
-          ${listenBanner}
-          <form id="wiz-step4-form" style="margin-bottom:0.8rem;">
+        footerHtml = `
+          <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 5) {
+        innerHtml = `
+          ${L ? L.render({
+            mood: 'teacher',
+            size: 76,
+            speech: teachers.length
+              ? `¡Súper! Ya tenemos ${teachers.length} docente(s). Agrega otro o continuemos.`
+              : 'Agrega a tus docentes y marca qué materias imparte cada uno.',
+            layout: 'inline'
+          }) : ''}
+          <form id="wiz-tea-form" style="margin-bottom:0.8rem;">
             <div class="grid-2">
               <div class="field"><label>Nombre completo</label><input id="w-tname" class="input" placeholder="ej. Lic. Roberto Juárez" required /></div>
               <div class="field"><label>Máx. períodos/semana (opc.)</label><input id="w-tmax" type="number" min="1" max="60" class="input" placeholder="25 ó 30" /></div>
@@ -210,191 +296,241 @@
               <div class="field">
                 <label>Materias que imparte (por grado)</label>
                 ${global.GoClassScheduleViews && global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker
-                  ? global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker(db, { inputName: 'w-tsubs', maxHeight: '185px' })
+                  ? global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker(db, { inputName: 'w-tsubs', maxHeight: '165px' })
                   : `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">${subjects.map((s) => `<label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem;background:var(--surface-muted);padding:0.2rem 0.5rem;border-radius:8px;border:1px solid var(--border);"><input type="checkbox" name="w-tsubs" value="${esc(s.name)}" /> ${esc(s.name)}</label>`).join('')}</div>`}
               </div>
             ` : ''}
             <button type="submit" class="btn btn-primary btn-sm">+ Agregar Docente</button>
           </form>
           ${teachers.length ? `
-            <div style="display:flex;flex-direction:column;gap:0.35rem;max-height:140px;overflow-y:auto;margin-bottom:0.85rem;">
-              ${[...teachers]
-                .sort((a, b) => {
-                  const aPend = subjects.length > 0 && (a.subjects || []).length === 0 ? 0 : 1;
-                  const bPend = subjects.length > 0 && (b.subjects || []).length === 0 ? 0 : 1;
-                  return aPend - bPend || a.fullName.localeCompare(b.fullName, 'es');
-                })
-                .map((tc) => {
-                  const missingSubs = subjects.length > 0 && (tc.subjects || []).length === 0;
-                  return `<div class="student-row ${missingSubs ? 'pulse-attention' : ''}" style="padding:0.4rem 0.65rem;flex-direction:column;align-items:stretch;gap:0.25rem;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                      <strong>${esc(tc.fullName)}</strong>
-                      ${tc.maxWeeklyPeriods ? `<span class="badge badge-neutral">Máx ${tc.maxWeeklyPeriods}</span>` : ''}
-                    </div>
-                    ${missingSubs
-                      ? '<span class="badge badge-warning" style="align-self:flex-start;">⚠️ Sin materias</span>'
-                      : (global.GoClassScheduleViews && global.GoClassScheduleViews.renderTeacherSubjectsGrouped
-                        ? global.GoClassScheduleViews.renderTeacherSubjectsGrouped(db, tc.subjects || [])
-                        : `<span style="font-size:0.75rem;color:var(--text-muted);">${esc((tc.subjects || []).join(', '))}</span>`)}
-                  </div>`;
-                }).join('')}
+            <div style="display:flex;flex-direction:column;gap:0.35rem;max-height:130px;overflow-y:auto;">
+              ${teachers.map((tc) => `
+                <div class="student-row" style="padding:0.4rem 0.65rem;">
+                  <strong>${esc(tc.fullName)}</strong>
+                  <span style="font-size:0.75rem;color:var(--text-muted);">${esc((tc.subjects || []).slice(0, 3).join(', ') || 'Sin materias')}</span>
+                </div>
+              `).join('')}
             </div>
-          ` : '<div class="empty-state" style="padding:0.75rem;margin-bottom:0.8rem;">0 docentes registrados.</div>'}
-          <div class="wiz-duo-footer">
-            <div style="display:flex;gap:0.4rem;">
-              <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
-              <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
-            </div>
-            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
-          </div>
+          ` : '<div class="empty-state" style="padding:0.75rem;">0 docentes registrados.</div>'}
         `;
-      } else if (step === 5) {
-        bodyHtml = `
-          ${listenBanner}
+        footerHtml = `
+          <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 6) {
+        innerHtml = `
+          ${L ? L.render({
+            mood: 'thinking',
+            size: 76,
+            speech: 'Paso opcional: si rotan salones o usan Laboratorio de Computación, agrégalos aquí.',
+            layout: 'inline'
+          }) : ''}
           <form id="wiz-rooms-form" style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.75rem;">
-            <input id="w-rooms" class="input" style="flex:1;min-width:200px;" placeholder="Salones regulares: Salón 1, Salón 2, Salón 3" />
+            <input id="w-rooms" class="input" style="flex:1;min-width:200px;" placeholder="Salones: Salón 1, Salón 2, Salón 3" />
             <button type="submit" class="btn btn-sm">+ Salones</button>
           </form>
-          ${rooms.length ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.75rem;">${rooms.map((r) => `<span class="badge badge-neutral" style="gap:0.35rem;">📍 ${esc(r.name)} <button type="button" data-w-del-room="${esc(r.id)}" style="border:none;background:none;cursor:pointer;font-weight:800;padding:0;color:inherit;" title="Eliminar salón">×</button></span>`).join('')}</div>` : ''}
-          <form id="wiz-space-form" style="border-top:1px solid var(--border);padding-top:0.7rem;margin-bottom:0.85rem;">
+          ${rooms.length ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.75rem;">${rooms.map((r) => `<span class="badge badge-neutral" style="gap:0.35rem;">${esc(r.name)} <button type="button" data-w-del-room="${esc(r.id)}" style="border:none;background:none;cursor:pointer;font-weight:800;padding:0;color:inherit;">×</button></span>`).join('')}</div>` : ''}
+          <form id="wiz-space-form" style="border-top:1px solid var(--border);padding-top:0.7rem;">
             <div class="field"><label>Espacio especial (ej. Laboratorio de Computación)</label><input id="w-spname" class="input" placeholder="Opcional" /></div>
             ${subjects.length ? `
               <div style="margin-bottom:0.55rem;">
                 ${global.GoClassScheduleViews && global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker
-                  ? global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker(db, { inputName: 'w-spsubs', maxHeight: '160px', highlightUnassigned: false })
+                  ? global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker(db, { inputName: 'w-spsubs', maxHeight: '140px', highlightUnassigned: false })
                   : `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">${subjects.map((s) => `<label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem;background:var(--surface-muted);padding:0.2rem 0.5rem;border-radius:8px;border:1px solid var(--border);"><input type="checkbox" name="w-spsubs" value="${esc(s.name)}" /> ${esc(s.name)}</label>`).join('')}</div>`}
               </div>
             ` : ''}
             <button type="submit" class="btn btn-sm">+ Espacio Especial</button>
           </form>
-          ${specialSpaces.length ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.85rem;">${specialSpaces.map((sp) => `<span class="badge badge-primary" style="gap:0.35rem;">🏛️ ${esc(sp.name)} <button type="button" data-w-del-space="${esc(sp.id)}" style="border:none;background:none;cursor:pointer;font-weight:800;padding:0;color:inherit;" title="Eliminar espacio">×</button></span>`).join('')}</div>` : ''}
-          <div class="wiz-duo-footer">
-            <div style="display:flex;gap:0.4rem;">
-              <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
-              <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
-            </div>
-            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
-          </div>
+          ${specialSpaces.length ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.7rem;">${specialSpaces.map((sp) => `<span class="badge badge-primary" style="gap:0.35rem;">${esc(sp.name)} <button type="button" data-w-del-space="${esc(sp.id)}" style="border:none;background:none;cursor:pointer;font-weight:800;padding:0;color:inherit;">×</button></span>`).join('')}</div>` : ''}
+        `;
+        footerHtml = `
+          <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
         `;
       } else {
         const ready = sections.length > 0 && subjects.length > 0 && teachers.length > 0;
         const schedCount = state.schedules.length;
-        const curCount = (state.curriculum || []).length;
-        const missingTeachers = subjects.length > 0 ? teachers.filter((tc) => (tc.subjects || []).length === 0).length : 0;
-
-        bodyHtml = `
-          ${listenBanner}
-
-          <div class="grid-2" style="margin-bottom:0.85rem;">
-            <div class="student-row" style="padding:0.55rem 0.7rem;">
-              <span>🏷️ Secciones</span>
-              <strong class="badge ${sections.length ? 'badge-success' : 'badge-warning pulse-attention'}">${sections.length}</strong>
-            </div>
-            <div class="student-row" style="padding:0.55rem 0.7rem;">
-              <span>📚 Materias</span>
-              <strong class="badge ${subjects.length ? 'badge-success' : 'badge-warning pulse-attention'}">${subjects.length}</strong>
-            </div>
-            <div class="student-row" style="padding:0.55rem 0.7rem;">
-              <span>👩‍🏫 Docentes</span>
-              <strong class="badge ${teachers.length ? 'badge-success' : 'badge-warning pulse-attention'}">${teachers.length}</strong>
-            </div>
-            <div class="student-row" style="padding:0.55rem 0.7rem;">
-              <span>🗓️ Bloques creados</span>
-              <strong class="badge ${schedCount ? 'badge-primary' : 'badge-neutral'}">${schedCount}</strong>
-            </div>
+        innerHtml = `
+          ${L ? L.render({
+            mood: 'celebrate',
+            size: 84,
+            speech: ready ? '¡Todo listo! Ya podemos generar tu horario automático.' : 'Ya casi terminamos. Revisa qué falta o entra al panel.',
+            layout: 'inline'
+          }) : ''}
+          <div class="grid-2" style="margin-bottom:0.9rem;">
+            <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Secciones</span><strong class="badge ${sections.length ? 'badge-success' : 'badge-warning'}">${sections.length}</strong></div>
+            <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Materias</span><strong class="badge ${subjects.length ? 'badge-success' : 'badge-warning'}">${subjects.length}</strong></div>
+            <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Docentes</span><strong class="badge ${teachers.length ? 'badge-success' : 'badge-warning'}">${teachers.length}</strong></div>
+            <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Bloques</span><strong class="badge ${schedCount ? 'badge-primary' : 'badge-neutral'}">${schedCount}</strong></div>
           </div>
-
-          ${missingTeachers > 0 ? `
-            <div class="alert-banner alert-warning" style="margin-bottom:0.8rem;font-size:0.82rem;">
-              <span>⚠️</span>
-              <span>Hay <strong>${missingTeachers} docente(s)</strong> sin materias asignadas aún. Puedes continuar o volver al Paso 4 para asignarlas.</span>
-            </div>
-          ` : ''}
-
-          ${!ready ? `
-            <div class="alert-banner alert-danger" style="margin-bottom:0.85rem;font-size:0.82rem;">
-              <span>🛑</span>
-              <span>Necesitas al menos <strong>1 sección, 1 materia y 1 docente</strong> antes de armar el horario. Usa los pasos arriba para completar lo que falta.</span>
-            </div>
-          ` : `
-            <div style="display:flex;flex-direction:column;gap:0.55rem;margin-bottom:0.9rem;">
+          ${ready ? `
+            <div style="display:flex;flex-direction:column;gap:0.55rem;">
               <button type="button" id="wiz-run-auto-now" class="btn btn-success" style="justify-content:space-between;">
-                <span>✨ Generar Horario Automático ahora (con períodos dobles)</span>
-                <span>⚡</span>
+                <span>Generar Horario Automático ahora</span>
+                <span>→</span>
               </button>
               <button type="button" id="wiz-finish-schedule" class="btn btn-primary" style="justify-content:space-between;">
-                <span>🗓️ Abrir Constructor de Horario General (manual / ajustes)</span>
+                <span>Abrir Constructor Manual</span>
                 <span>→</span>
               </button>
             </div>
+          ` : `
+            <div class="alert-banner alert-warning" style="font-size:0.84rem;">
+              Necesitas al menos <strong>1 sección, 1 materia y 1 docente</strong> antes de armar el horario.
+            </div>
           `}
-
-          <div class="wiz-duo-footer">
-            <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
-            <button type="button" id="wiz-finish-panel" class="btn-duo-cta">${schedCount > 0 ? 'Finalizar' : 'Ir al Panel'}</button>
-          </div>
+        `;
+        footerHtml = `
+          <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="wiz-finish-panel" class="btn-duo-cta">Finalizar</button>
         `;
       }
 
       ctx.openModal(`
-        ${progressHtml}
-        ${bodyHtml}
+        ${topBarHtml}
+        <div class="duo-stage-body">
+          <div class="duo-stage-inner">
+            ${innerHtml}
+          </div>
+        </div>
+        <div class="duo-stage-bottom">
+          <div class="duo-stage-bottom-inner">
+            ${footerHtml}
+          </div>
+        </div>
       `, (modal) => {
         if (L) L.bindInteractive(modal);
         const closeBtn = modal.querySelector('#wiz-x-close');
         if (closeBtn) closeBtn.addEventListener('click', () => dismissAndClose(false));
         const skipBtn = modal.querySelector('#wiz-skip-all');
         if (skipBtn) skipBtn.addEventListener('click', () => dismissAndClose(false));
-        const startDuo = modal.querySelector('#wiz-start-duo');
-        if (startDuo) startDuo.addEventListener('click', () => {
-          if (L) L.playListenVoice();
-          step = 1;
-          renderStep();
-        });
-        const prevBtnTop = modal.querySelector('#wiz-prev-top');
-        if (prevBtnTop) prevBtnTop.addEventListener('click', () => { step = Math.max(0, step - 1); renderStep(); });
+        const prevTop = modal.querySelector('#wiz-prev-top');
+        if (prevTop) prevTop.addEventListener('click', () => { step = Math.max(0, step - 1); renderStep(); });
         const prevBtn = modal.querySelector('#wiz-prev');
         if (prevBtn) prevBtn.addEventListener('click', () => { step = Math.max(0, step - 1); renderStep(); });
         const nextBtn = modal.querySelector('#wiz-next');
         if (nextBtn) nextBtn.addEventListener('click', () => { step++; renderStep(); });
 
-        modal.querySelectorAll('[data-wiz-jump]').forEach((b) =>
-          b.addEventListener('click', () => { step = Number(b.dataset.wizJump); renderStep(); })
-        );
-
-        const f1 = modal.querySelector('#wiz-step1-form');
-        if (f1) {
-          modal.querySelectorAll('[data-w-preset]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const map = { 'lun-vie': ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'], 'sabado': ['sabado'], 'finde': ['sabado', 'domingo'] };
-              const set = new Set(map[btn.dataset.wPreset] || []);
-              modal.querySelectorAll('input[name="w-school-days"]').forEach((cb) => { cb.checked = set.has(cb.value); });
-            });
-          });
-          f1.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const pickedDays = Array.from(modal.querySelectorAll('input[name="w-school-days"]:checked')).map((i) => i.value);
-            if (pickedDays.length === 0) {
-              ctx.toast('Marca al menos un día de funcionamiento.');
-              return;
+        const startDuo = modal.querySelector('#wiz-start-duo');
+        if (startDuo) {
+          startDuo.addEventListener('click', () => {
+            const stage = modal.querySelector('.listen-stage');
+            if (L) {
+              L.burstStars(stage);
+              L.playListenVoice();
             }
-            db.updateSettings({
-              educationLevel: modal.querySelector('#w-edulevel')?.value || 'medio',
-              schoolDays: pickedDays,
-              schoolStartTime: modal.querySelector('#w-start').value,
-              schoolEndTime: modal.querySelector('#w-end').value,
-              defaultPeriodMinutes: Math.max(15, Number(modal.querySelector('#w-step').value) || 30),
-              recessStartTime: modal.querySelector('#w-rstart').value,
-              recessEndTime: modal.querySelector('#w-rend').value
-            });
+            setTimeout(() => {
+              step = 1;
+              renderStep();
+            }, 280);
+          });
+        }
+
+        // Paso 1: Días de trabajo interactivos
+        modal.querySelectorAll('[data-day-card]').forEach((card) => {
+          card.addEventListener('click', () => {
+            if (ctx.sound) ctx.sound.tap();
+            const key = card.dataset.dayCard;
+            dayPreset = key;
+            if (key === 'lun-vie') draftDays = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'];
+            else if (key === 'sabado') draftDays = ['sabado'];
+            else if (key === 'finde') draftDays = ['sabado', 'domingo'];
+            modal.querySelectorAll('[data-day-card]').forEach((c) => c.classList.toggle('is-selected', c.dataset.dayCard === key));
+            const customBox = modal.querySelector('#wiz-custom-days-box');
+            if (customBox) customBox.classList.toggle('hidden', key !== 'custom');
+            const bubble = modal.querySelector('#wiz-listen-host .listen-bubble');
+            if (bubble) {
+              const msgs = {
+                'lun-vie': '¡Perfecto! Trabajaremos de Lunes a Viernes.',
+                'sabado': 'Entendido, jornada de Solo Sábados.',
+                'finde': 'Muy bien, atenderemos Sábados y Domingos.',
+                'custom': 'Genial, marca abajo los días exactos de clase.'
+              };
+              bubble.textContent = msgs[key] || bubble.textContent;
+            }
+          });
+        });
+
+        const step1Next = modal.querySelector('#wiz-step1-next');
+        if (step1Next) {
+          step1Next.addEventListener('click', () => {
+            if (dayPreset === 'custom') {
+              const checked = Array.from(modal.querySelectorAll('input[name="w-school-days"]:checked')).map((i) => i.value);
+              if (checked.length === 0) {
+                ctx.toast('Marca al menos un día de funcionamiento.');
+                return;
+              }
+              draftDays = checked;
+            }
+            db.updateSettings({ schoolDays: draftDays });
             step = 2;
             renderStep();
           });
         }
 
-        const f2 = modal.querySelector('#wiz-step2-form');
-        if (f2) {
-          f2.addEventListener('submit', (e) => {
+        // Paso 2: Horario y cálculo conversacional en vivo de recreo
+        const updateRecessLive = () => {
+          const rStart = modal.querySelector('#w-rstart')?.value || '15:00';
+          const rDur = Number(modal.querySelector('#w-rdur')?.value || 30);
+          const rEnd = addMinutesHHMM(rStart, rDur);
+          const sumEl = modal.querySelector('#w-recess-summary');
+          if (sumEl) {
+            sumEl.innerHTML = `Entonces tu recreo queda de <strong>${esc(rStart)}</strong> a <strong>${esc(rEnd)}</strong> (${rDur} min).`;
+          }
+          const bubble = modal.querySelector('#wiz-listen-host .listen-bubble');
+          if (bubble) {
+            bubble.textContent = `Entonces tu recreo queda de ${rStart} a ${rEnd} (${rDur} min).`;
+          }
+        };
+
+        modal.querySelectorAll('[data-period-min]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (ctx.sound) ctx.sound.tap();
+            modal.querySelectorAll('[data-period-min]').forEach((b) => b.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            const hid = modal.querySelector('#w-step');
+            if (hid) hid.value = btn.dataset.periodMin;
+          });
+        });
+
+        modal.querySelectorAll('[data-recess-dur]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (ctx.sound) ctx.sound.tap();
+            modal.querySelectorAll('[data-recess-dur]').forEach((b) => b.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            const hid = modal.querySelector('#w-rdur');
+            if (hid) hid.value = btn.dataset.recessDur;
+            updateRecessLive();
+          });
+        });
+
+        const rStartInp = modal.querySelector('#w-rstart');
+        if (rStartInp) rStartInp.addEventListener('input', updateRecessLive);
+
+        const step2Save = modal.querySelector('#wiz-step2-save');
+        if (step2Save) {
+          step2Save.addEventListener('click', () => {
+            const sStart = modal.querySelector('#w-start').value || '13:00';
+            const sEnd = modal.querySelector('#w-end').value || '18:00';
+            const pMin = Math.max(15, Number(modal.querySelector('#w-step').value) || 30);
+            const rStart = modal.querySelector('#w-rstart').value || '15:00';
+            const rDur = Math.max(10, Number(modal.querySelector('#w-rdur').value) || 30);
+            db.updateSettings({
+              schoolStartTime: sStart,
+              schoolEndTime: sEnd,
+              defaultPeriodMinutes: pMin,
+              recessStartTime: rStart,
+              recessEndTime: addMinutesHHMM(rStart, rDur)
+            });
+            step = 3;
+            renderStep();
+          });
+        }
+
+        // Paso 3: Secciones
+        const fSec = modal.querySelector('#wiz-sec-form');
+        if (fSec) {
+          fSec.addEventListener('submit', (e) => {
             e.preventDefault();
             try {
               db.addClassSections(modal.querySelector('#w-grade').value, modal.querySelector('#w-seccount').value);
@@ -405,9 +541,10 @@
           });
         }
 
-        const f3 = modal.querySelector('#wiz-step3-form');
-        if (f3) {
-          f3.addEventListener('submit', (e) => {
+        // Paso 4: Materias
+        const fSub = modal.querySelector('#wiz-sub-form');
+        if (fSub) {
+          fSub.addEventListener('submit', (e) => {
             e.preventDefault();
             try {
               const pickedGrades = Array.from(modal.querySelectorAll('input[name="w-sub-grades"]:checked')).map((i) => i.value);
@@ -424,12 +561,13 @@
           });
         }
 
-        const f4 = modal.querySelector('#wiz-step4-form');
-        if (f4) {
+        // Paso 5: Docentes
+        const fTea = modal.querySelector('#wiz-tea-form');
+        if (fTea) {
           if (global.GoClassScheduleViews && global.GoClassScheduleViews.bindSubjectPickerEvents) {
             global.GoClassScheduleViews.bindSubjectPickerEvents(modal);
           }
-          f4.addEventListener('submit', (e) => {
+          fTea.addEventListener('submit', (e) => {
             e.preventDefault();
             const subs = Array.from(modal.querySelectorAll('input[name="w-tsubs"]:checked')).map((i) => i.value);
             const maxVal = modal.querySelector('#w-tmax').value;
@@ -442,6 +580,7 @@
           });
         }
 
+        // Paso 6: Salones y espacios
         const fRooms = modal.querySelector('#wiz-rooms-form');
         if (fRooms) {
           fRooms.addEventListener('submit', (e) => {
@@ -454,7 +593,6 @@
             }
           });
         }
-
         const fSpace = modal.querySelector('#wiz-space-form');
         if (fSpace) {
           if (global.GoClassScheduleViews && global.GoClassScheduleViews.bindSubjectPickerEvents) {
@@ -474,16 +612,10 @@
           });
         }
         modal.querySelectorAll('[data-w-del-room]').forEach((b) =>
-          b.addEventListener('click', () => {
-            db.deleteRoom(b.dataset.wDelRoom);
-            renderStep();
-          })
+          b.addEventListener('click', () => { db.deleteRoom(b.dataset.wDelRoom); renderStep(); })
         );
         modal.querySelectorAll('[data-w-del-space]').forEach((b) =>
-          b.addEventListener('click', () => {
-            db.deleteSpecialSpace(b.dataset.wDelSpace);
-            renderStep();
-          })
+          b.addEventListener('click', () => { db.deleteSpecialSpace(b.dataset.wDelSpace); renderStep(); })
         );
 
         const finPanel = modal.querySelector('#wiz-finish-panel');
@@ -495,134 +627,226 @@
           runAutoNow.addEventListener('click', () => {
             try {
               const res = global.GoClassGenerator.generateAutoSchedule(db, { clearExisting: false, preferDouble: true, useCatalogDirect: true });
-              ctx.toast(`✨ ${res.placedPeriods} períodos colocados automáticamente.`);
+              ctx.toast(`${res.placedPeriods} períodos colocados automáticamente.`);
               dismissAndClose(true);
             } catch (err) {
               ctx.toast(err.message);
             }
           });
         }
-      });
+      }, { fullscreen: true });
     }
 
     renderStep();
   }
 
-  function openTeacherWizard(ctx, initialStep = 1) {
-    const db = global.GoClassDB;
-    const stepsInfo = [
-      {
-        title: '1. ⚡ Tus Clases de Hoy y Mi Horario',
-        body: `
-          <p style="font-size:0.88rem;color:var(--text-muted);line-height:1.5;">
-            Elige tu nombre una sola vez en <strong>Mi perfil</strong> y la app te recordará cada vez que entres.
+  function renderTourModal(ctx, { welcomeSpeech, steps, onComplete, extraAction }) {
+    let step = 0;
+    const total = steps.length;
+    const L = global.GoClassListen;
+
+    function draw() {
+      const pct = step === 0 ? 0 : Math.round((step / total) * 100);
+      const topHtml = step === 0 ? `
+        <div class="duo-stage-top" style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>
+        </div>
+      ` : `
+        <div class="duo-stage-top">
+          <div class="wiz-duo-head" style="margin-bottom:0;">
+            <button type="button" id="tour-prev-top" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">←</button>
+            <div class="wiz-duo-progress"><div class="wiz-duo-bar" style="width:${pct}%;"></div></div>
+            <span style="font-size:0.78rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${total}</span>
+            <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
+          </div>
+        </div>
+      `;
+
+      let inner = '';
+      let footer = '';
+      if (step === 0) {
+        inner = `
+          ${L ? L.render({ mood: 'hello', size: 158, speech: welcomeSpeech, layout: 'center' }) : ''}
+          <p style="text-align:center;font-size:0.95rem;color:var(--text-muted);margin:0.5rem auto 0;max-width:360px;">
+            Te enseñaré paso a paso qué herramientas tienes disponibles aquí.
           </p>
-          <ul style="font-size:0.86rem;line-height:1.6;padding-left:1.2rem;margin:0.4rem 0 0.85rem;">
-            <li>Verás en grande tu <strong>período actual o próximo</strong> con cuenta regresiva y animación de aviso cuando se acerca la hora.</li>
-            <li>Abajo aparecen los botones táctiles de tus demás clases de hoy (incluyendo <strong>suplencias</strong> o <strong>actividades de período reducido</strong>).</li>
-            <li>Desde <strong>🗓️ Mi Horario Semanal</strong> puedes consultar toda tu semana e imprimirla en hoja carta.</li>
-          </ul>
-        `
-      },
-      {
-        title: '2. 📋 Check Inicial y Asistencia Inteligente',
-        body: `
-          <p style="font-size:0.88rem;color:var(--text-muted);line-height:1.5;">
-            Al tocar una sección ves todo lo importante antes de empezar la clase:
-          </p>
-          <ul style="font-size:0.86rem;line-height:1.6;padding-left:1.2rem;margin:0.4rem 0 0.85rem;">
-            <li><strong>Asistencia diaria:</strong> la pasa el primer docente del día; si aún no se ha marcado, el aviso se corre al siguiente y guarda quién la registró.</li>
-            <li>Puedes marcar <strong>Presente</strong>, <strong>Tarde</strong>, <strong>Con permiso</strong> o <strong>Sin permiso</strong> (con conteo histórico visible y aviso al estudiante).</li>
-            <li><strong>Recordatorios desde casa:</strong> entra en cualquier momento a <strong>+ Recordatorio</strong> para dejar notas por estudiante o sección y que aparezcan aquí al iniciar clase.</li>
-          </ul>
-        `
-      },
-      {
-        title: '3. 🧭 Guía Express de Temas y Cierre Rápido',
-        body: `
-          <p style="font-size:0.88rem;color:var(--text-muted);line-height:1.5;">
-            Ideal cuando das la misma materia a varias secciones (A, B, C, D):
-          </p>
-          <ul style="font-size:0.86rem;line-height:1.6;padding-left:1.2rem;margin:0.4rem 0 0.85rem;">
-            <li>En <strong>+ Planificar Temas</strong> cargas con tiempo tus temas ordenados, materiales y pasos breves.</li>
-            <li>Cada sección lleva su propio avance: si hoy tocas <strong>✓ Terminé el tema</strong> en 4to A, avanza solo 4to A; si no terminaste en 4to B, el tema se queda para su siguiente clase.</li>
-            <li>En el <strong>Cierre rápido</strong> anotas en 10 segundos dónde te quedaste y qué queda pendiente (ej. <em>revisar cuadernos</em>).</li>
-          </ul>
-        `
-      },
-      {
-        title: '4. 📊 Cuadros de Notas y Plan de Mejora (< 60%)',
-        body: `
-          <p style="font-size:0.88rem;color:var(--text-muted);line-height:1.5;">
-            Tus cuadros están ligados directamente al Check Inicial:
-          </p>
-          <ul style="font-size:0.86rem;line-height:1.6;padding-left:1.2rem;margin:0.4rem 0 0.85rem;">
-            <li>Si pasa <strong>1 semana (7 días)</strong> desde la fecha de entrega y quedan estudiantes sin nota, el Check Inicial te avisa cuántos están pendientes.</li>
-            <li>Si un estudiante obtiene <strong>menos del 60%</strong>, aparece marcado para <strong>Plan de Mejora</strong> con un botón directo para asignarle su actividad de recuperación.</li>
-          </ul>
-        `
-      },
-      {
-        title: '5. 📝 Tareas, Google Calendar y Asistente IA',
-        body: `
-          <p style="font-size:0.88rem;color:var(--text-muted);line-height:1.5;">
-            Publica tareas con fecha de entrega y enlace opcional a <strong>Google Classroom</strong>:
-          </p>
-          <ul style="font-size:0.86rem;line-height:1.6;padding-left:1.2rem;margin:0.4rem 0 0.85rem;">
-            <li>Los estudiantes ven sus tareas ordenadas por entrega y pueden guardarlas en su <strong>Google Calendar</strong> en 1 clic.</li>
-            <li>Durante el <strong>Recreo Protegido</strong> la asignación de tareas se bloquea automáticamente.</li>
-            <li>Usa el <strong>Asistente IA (Gemini)</strong> para preparar resúmenes y refuerzos sin enviar datos personales de estudiantes.</li>
-          </ul>
-        `
+        `;
+        footer = `
+          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          <button type="button" id="tour-start" class="btn-duo-cta">Continuar</button>
+        `;
+      } else {
+        const cur = steps[step - 1];
+        inner = `
+          ${L ? L.render({ mood: step === total ? 'celebrate' : (cur.mood || 'teacher'), size: 78, speech: cur.speech, layout: 'inline' }) : ''}
+          <div class="card" style="padding:1.1rem 1.25rem;margin-top:0.4rem;">
+            <h3 style="margin:0 0 0.55rem;">${esc(cur.title)}</h3>
+            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.9rem;color:var(--text-muted);">
+              ${cur.points.map((pt) => `<li>${pt}</li>`).join('')}
+            </ul>
+            ${cur.hasSetupBtn && extraAction ? `<div style="margin-top:0.9rem;">${extraAction.html}</div>` : ''}
+          </div>
+        `;
+        footer = `
+          <button type="button" id="tour-prev" class="btn btn-sm">← Anterior</button>
+          ${step < total
+            ? '<button type="button" id="tour-next" class="btn-duo-cta">Continuar</button>'
+            : '<button type="button" id="tour-done" class="btn-duo-cta">Entendido</button>'}
+        `;
       }
-    ];
-
-    let step = initialStep;
-    const total = stepsInfo.length;
-
-    function renderStep() {
-      const cur = stepsInfo[step - 1];
-      const L = global.GoClassListen;
-      const pct = Math.round((step / total) * 100);
-      const listenBanner = L
-        ? L.render({ mood: step === total ? 'celebrate' : 'teacher', size: 66, speech: cur.title, layout: 'inline' })
-        : `<h3 style="margin:0 0 0.45rem;">${cur.title}</h3>`;
 
       ctx.openModal(`
-        <div class="wiz-duo-head">
-          ${step > 1 ? '<button type="button" id="tw-prev-top" class="btn btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;">←</button>' : ''}
-          <div class="wiz-duo-progress" aria-label="Progreso ${pct}%">
-            <div class="wiz-duo-bar" style="width:${pct}%;"></div>
-          </div>
-          <span style="font-size:0.76rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${total}</span>
-          <button type="button" class="btn btn-sm" data-close-modal style="min-height:32px;padding:0.2rem 0.55rem;">✕</button>
-        </div>
-        ${listenBanner}
-        ${cur.body}
-        <div class="wiz-duo-footer">
-          ${step > 1 ? '<button type="button" id="tw-prev" class="btn btn-sm">← Anterior</button>' : '<span></span>'}
-          ${step < total
-            ? '<button type="button" id="tw-next" class="btn-duo-cta">Continuar</button>'
-            : '<button type="button" id="tw-done" class="btn-duo-cta">Empezar</button>'}
-        </div>
+        ${topHtml}
+        <div class="duo-stage-body"><div class="duo-stage-inner">${inner}</div></div>
+        <div class="duo-stage-bottom"><div class="duo-stage-bottom-inner">${footer}</div></div>
       `, (modal) => {
         if (L) L.bindInteractive(modal);
-        const prevTop = modal.querySelector('#tw-prev-top');
-        if (prevTop) prevTop.addEventListener('click', () => { step--; renderStep(); });
-        const prev = modal.querySelector('#tw-prev');
-        if (prev) prev.addEventListener('click', () => { step--; renderStep(); });
-        const next = modal.querySelector('#tw-next');
-        if (next) next.addEventListener('click', () => { step++; renderStep(); });
-        const done = modal.querySelector('#tw-done');
-        if (done) done.addEventListener('click', () => {
-          db.updateSettings({ teacherWizardDismissed: true });
-          ctx.closeModal();
-        });
-      });
+        const start = modal.querySelector('#tour-start');
+        if (start) {
+          start.addEventListener('click', () => {
+            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            setTimeout(() => { step = 1; draw(); }, 280);
+          });
+        }
+        const prevTop = modal.querySelector('#tour-prev-top');
+        if (prevTop) prevTop.addEventListener('click', () => { step--; draw(); });
+        const prev = modal.querySelector('#tour-prev');
+        if (prev) prev.addEventListener('click', () => { step--; draw(); });
+        const next = modal.querySelector('#tour-next');
+        if (next) next.addEventListener('click', () => { step++; draw(); });
+        const done = modal.querySelector('#tour-done');
+        if (done) done.addEventListener('click', () => { if (onComplete) onComplete(); ctx.closeModal(); });
+        if (extraAction && extraAction.bind) extraAction.bind(modal);
+      }, { fullscreen: true });
     }
 
-    renderStep();
+    draw();
   }
 
-  global.GoClassWizard = { openSetupWizard, openTeacherWizard };
+  function openTeacherWizard(ctx) {
+    const db = global.GoClassDB;
+    renderTourModal(ctx, {
+      welcomeSpeech: '¡Hola! Soy Listen. Te muestro tus herramientas de aula.',
+      onComplete: () => db.updateSettings({ teacherWizardDismissed: true }),
+      steps: [
+        {
+          mood: 'teacher',
+          speech: 'En Hoy ves tu clase actual en vivo y toda tu semana.',
+          title: 'Tus Clases de Hoy y Horario Semanal',
+          points: [
+            'La tarjeta principal muestra tu <strong>período actual o próximo</strong> con el tiempo restante.',
+            'Desde <strong>Horario</strong> puedes ver toda tu semana e imprimirla en hoja carta.'
+          ]
+        },
+        {
+          mood: 'clipboard',
+          speech: 'Con el escáner QR pasas lista en segundos desde la tablet.',
+          title: 'Asistencia Diaria y Escáner QR',
+          points: [
+            'Abre una clase → <strong>Lista → Escanear QR</strong> para leer el carné con cámara trasera o frontal.',
+            'Verás en vivo quiénes faltan por llegar conforme los estudiantes escanean.'
+          ]
+        },
+        {
+          mood: 'thinking',
+          speech: 'Guarda el avance de cada sección para no olvidar dónde te quedaste.',
+          title: 'Temas, Bitácora y Cierre Rápido',
+          points: [
+            'Planifica tus temas y marca <strong>Terminé el tema</strong> por separado para cada sección.',
+            'Anota en 10 segundos qué queda pendiente para la próxima clase.'
+          ]
+        },
+        {
+          mood: 'teacher',
+          speech: 'Lleva cuadros de notas y detecta alertas de Plan de Mejora.',
+          title: 'Cuadros, Tareas y Recursos',
+          points: [
+            'Publica tareas con fecha de entrega y enlace opcional a Classroom o Drive.',
+            'Comparte formatos y guías en <strong>Recursos</strong> para que tus alumnos los abran en el laboratorio.'
+          ]
+        }
+      ]
+    });
+  }
+
+  function openRoleGuide(ctx, role = 'director') {
+    if (role === 'student') {
+      renderTourModal(ctx, {
+        welcomeSpeech: '¡Hola! Soy Listen. Así usas tu Portal Estudiantil.',
+        steps: [
+          {
+            mood: 'clipboard',
+            speech: 'Aquí siempre tienes a la mano tu horario actualizado.',
+            title: 'Tu Horario y Clases de Hoy',
+            points: [
+              'Alterna entre <strong>Semana</strong> y <strong>Solo hoy</strong> para ver tu clase en curso.',
+              'También puedes imprimir tu horario o descargarlo en Excel.'
+            ]
+          },
+          {
+            mood: 'thinking',
+            speech: 'Revisa los avisos importantes y confirma con Enterado.',
+            title: 'Avisos, Tareas y Formatos',
+            points: [
+              'En <strong>Tareas y Formatos</strong> ves tus entregas pendientes y descargas archivos de clase.',
+              'Toca <strong>✓ Enterado</strong> en los avisos de Dirección para avisar que ya los leíste.'
+            ]
+          },
+          {
+            mood: 'celebrate',
+            speech: 'Tu Carné QR sirve para registrar tu asistencia al instante.',
+            title: 'Carné QR y Tutor IA',
+            points: [
+              'Muestra tu <strong>Carné QR</strong> en la entrada o al docente para marcar tu asistencia.',
+              'Si el centro activa el <strong>Tutor IA</strong>, puedes pedir resúmenes y repasos rápidos.'
+            ]
+          }
+        ]
+      });
+      return;
+    }
+
+    renderTourModal(ctx, {
+      welcomeSpeech: '¡Hola! Soy Listen. Te explico las herramientas de Dirección.',
+      extraAction: {
+        html: '<button type="button" id="guide-open-setup-wiz" class="btn btn-primary">Abrir Asistente de Configuración →</button>',
+        bind: (modal) => {
+          const b = modal.querySelector('#guide-open-setup-wiz');
+          if (b) b.addEventListener('click', () => openSetupWizard(ctx, 0));
+        }
+      },
+      steps: [
+        {
+          mood: 'teacher',
+          speech: 'Desde Configuración armas secciones, materias, docentes y horarios.',
+          title: 'Configuración y Generador de Horarios',
+          hasSetupBtn: true,
+          points: [
+            'Define días de clase, jornada, recreo, secciones, materias y docentes.',
+            'Usa el <strong>Horario Automático</strong> para acomodar todo sin topes entre docentes ni salones.'
+          ]
+        },
+        {
+          mood: 'clipboard',
+          speech: 'En tiempo real controlas tardanzas, suplencias y períodos reducidos.',
+          title: 'Operación Diaria desde Dirección',
+          points: [
+            'Activa <strong>Períodos Reducidos</strong> (15 o 20 min) para un día especial.',
+            'Asigna <strong>Suplencias</strong> en 1 clic con sugerencias inteligentes de docentes disponibles.'
+          ]
+        },
+        {
+          mood: 'celebrate',
+          speech: 'Envía avisos en el tablón y revisa quiénes ya los leyeron.',
+          title: 'Estudiantes, Tablón de Avisos y Reportes',
+          points: [
+            'Registra estudiantes en lote y genera sus <strong>Carnés QR</strong> listos para imprimir.',
+            'Publica avisos en el <strong>Tablón</strong> y consulta el <strong>Cuadro Maestro</strong> y alertas.'
+          ]
+        }
+      ]
+    });
+  }
+
+  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openRoleGuide };
 })(window);

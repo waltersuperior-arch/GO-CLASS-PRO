@@ -159,11 +159,14 @@
 
   function closeModal() {
     modalRoot.classList.add('hidden');
+    modalRoot.classList.remove('is-fullscreen');
     modalRoot.innerHTML = '';
   }
 
-  function openModal(html, onReady) {
-    modalRoot.innerHTML = `<div class="modal-card">${html}</div>`;
+  function openModal(html, onReady, opts = {}) {
+    const isFull = Boolean(opts && opts.fullscreen);
+    modalRoot.classList.toggle('is-fullscreen', isFull);
+    modalRoot.innerHTML = `<div class="modal-card ${isFull ? 'is-fullscreen-stage' : ''}">${html}</div>`;
     modalRoot.classList.remove('hidden');
     modalRoot.querySelectorAll('[data-close-modal]').forEach((b) => {
       b.addEventListener('click', closeModal);
@@ -769,6 +772,21 @@
         userId: nextRole === 'teacher' ? (matchedTc?.id || null) : null
       });
       toast(`Hola Master · ${roleLabel(nextRole)}`);
+    });
+  }
+
+  const roleGuideBtn = document.getElementById('open-role-guide-btn');
+  if (roleGuideBtn) {
+    roleGuideBtn.addEventListener('click', () => {
+      if (!global.GoClassWizard) return;
+      const ctx = { session, applyBranding, render, toast, openModal, closeModal, confirmHold, sound: GoClassSound };
+      if (session.role === 'teacher' && global.GoClassWizard.openTeacherWizard) {
+        global.GoClassWizard.openTeacherWizard(ctx, 0);
+      } else if (session.role === 'student' && global.GoClassWizard.openRoleGuide) {
+        global.GoClassWizard.openRoleGuide(ctx, 'student');
+      } else if (global.GoClassWizard.openRoleGuide) {
+        global.GoClassWizard.openRoleGuide(ctx, 'director');
+      }
     });
   }
 
