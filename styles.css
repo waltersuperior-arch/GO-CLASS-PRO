@@ -3633,6 +3633,83 @@ body::after {
   color: var(--text-muted);
 }
 
+/* Recorrido interactivo Spotlight sobre la interfaz real */
+.go-spot-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.go-spot-ring {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.58), 0 0 0 3px #38bdf8, 0 0 24px rgba(56, 189, 248, 0.72);
+  transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1), left 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.go-spot-card {
+  position: fixed;
+  pointer-events: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid #38bdf8;
+  border-radius: 18px;
+  padding: 0.85rem 0.95rem;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.32);
+  transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1), left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: visible;
+}
+
+.go-spot-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.45rem;
+  overflow: visible;
+}
+
+.go-spot-mascot {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.go-spot-mascot .listen-center-wrap {
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+}
+
+.go-spot-step {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #0284c7;
+}
+
+.go-spot-title {
+  display: block;
+  font-size: 0.96rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.go-spot-text {
+  margin: 0 0 0.75rem;
+  font-size: 0.86rem;
+  line-height: 1.44;
+  color: var(--text-muted);
+}
+
+.go-spot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 
 
 

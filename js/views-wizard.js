@@ -1060,6 +1060,9 @@
                 <small>Se abre sobre tu clase sin salir de la pestaña actual.</small>
               </div>
             </div>
+            <div style="margin-top:0.85rem;display:flex;justify-content:center;">
+              <button type="button" id="twiz-live-tour" class="btn btn-primary">Mostrarme en pantalla dónde está cada botón →</button>
+            </div>
           </div>
         `;
         footer = `
@@ -1126,6 +1129,13 @@
             db.updateSettings({ teacherWizardDismissed: true });
             ctx.closeModal();
             ctx.render();
+          });
+        }
+        const liveBtn = modal.querySelector('#twiz-live-tour');
+        if (liveBtn) {
+          liveBtn.addEventListener('click', () => {
+            db.updateSettings({ teacherWizardDismissed: true });
+            startTeacherSpotlight(ctx);
           });
         }
 
@@ -1368,6 +1378,9 @@
                 <small>Alterna entre tu día actual y toda tu semana arriba a la derecha.</small>
               </div>
             </div>
+            <div style="margin-top:0.85rem;display:flex;justify-content:center;">
+              <button type="button" id="swiz-live-tour" class="btn btn-primary">Mostrarme en pantalla dónde está cada botón →</button>
+            </div>
           </div>
         `;
         footer = `
@@ -1429,6 +1442,13 @@
             db.updateSettings({ studentWizardDismissed: true });
             ctx.closeModal();
             ctx.render();
+          });
+        }
+        const liveBtn = modal.querySelector('#swiz-live-tour');
+        if (liveBtn) {
+          liveBtn.addEventListener('click', () => {
+            db.updateSettings({ studentWizardDismissed: true });
+            startStudentSpotlight(ctx);
           });
         }
 
@@ -1541,5 +1561,220 @@
     });
   }
 
-  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openRoleGuide };
+  // ==================== RECORRIDO INTERACTIVO SPOTLIGHT EN VIVO ====================
+  let activeSpotlightCleanup = null;
+
+  function startSpotlightTour(ctx, steps) {
+    if (activeSpotlightCleanup) activeSpotlightCleanup();
+    if (!steps || !steps.length) return;
+    ctx.closeModal();
+    const L = global.GoClassListen;
+
+    const root = document.createElement('div');
+    root.id = 'go-spotlight-root';
+    root.className = 'go-spot-root';
+    root.innerHTML = `
+      <div class="go-spot-ring" id="go-spot-ring"></div>
+      <div class="go-spot-card" id="go-spot-card" role="dialog" aria-live="polite"></div>
+    `;
+    document.body.appendChild(root);
+
+    const ring = root.querySelector('#go-spot-ring');
+    const card = root.querySelector('#go-spot-card');
+    let idx = 0;
+    let currentEl = null;
+
+    const cleanup = () => {
+      window.removeEventListener('resize', positionNow);
+      window.removeEventListener('scroll', positionNow, true);
+      root.remove();
+      if (activeSpotlightCleanup === cleanup) activeSpotlightCleanup = null;
+    };
+    activeSpotlightCleanup = cleanup;
+
+    const positionNow = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const cw = Math.min(360, vw - 24);
+      card.style.width = `${cw}px`;
+
+      if (!currentEl || !document.body.contains(currentEl)) {
+        ring.style.opacity = '0';
+        ring.style.top = `${vh / 2}px`;
+        ring.style.left = `${vw / 2}px`;
+        ring.style.width = '0px';
+        ring.style.height = '0px';
+        card.style.top = `${Math.max(16, (vh - (card.offsetHeight || 180)) / 2)}px`;
+        card.style.left = `${Math.max(12, (vw - cw) / 2)}px`;
+        return;
+      }
+
+      const r = currentEl.getBoundingClientRect();
+      const pad = 7;
+      ring.style.opacity = '1';
+      ring.style.top = `${Math.max(4, r.top - pad)}px`;
+      ring.style.left = `${Math.max(4, r.left - pad)}px`;
+      ring.style.width = `${Math.min(vw - 8, r.width + pad * 2)}px`;
+      ring.style.height = `${Math.min(vh - 8, r.height + pad * 2)}px`;
+
+      const ch = card.offsetHeight || 168;
+      let top = r.bottom + 14;
+      if (top + ch > vh - 12) {
+        top = Math.max(12, r.top - ch - 14);
+      }
+      let left = r.left + r.width / 2 - cw / 2;
+      left = Math.max(12, Math.min(left, vw - cw - 12));
+      card.style.top = `${top}px`;
+      card.style.left = `${left}px`;
+    };
+
+    const showStep = () => {
+      const s = steps[idx];
+      if (typeof s.prepare === 'function') {
+        try { s.prepare(); } catch (_) {}
+      }
+      setTimeout(() => {
+        currentEl = null;
+        if (s.selector) {
+          const candidates = s.selector.split(',').map((x) => x.trim());
+          for (const sel of candidates) {
+            const el = document.querySelector(sel);
+            if (el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0) {
+              currentEl = el;
+              break;
+            }
+          }
+        }
+        if (currentEl) {
+          try { currentEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); } catch (_) {}
+        }
+
+        card.innerHTML = `
+          <div class="go-spot-head">
+            <div class="go-spot-mascot">
+              ${L ? L.render({ mood: idx === steps.length - 1 ? 'celebrate' : (s.mood || 'teacher'), size: 46, interactive: true, layout: 'center' }) : ''}
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div class="go-spot-step">Paso ${idx + 1} de ${steps.length}</div>
+              <strong class="go-spot-title">${esc(s.title)}</strong>
+            </div>
+            <button type="button" class="btn btn-sm" id="spot-close" style="min-height:28px;padding:0.1rem 0.45rem;" title="Cerrar recorrido">✕</button>
+          </div>
+          <p class="go-spot-text">${esc(s.text)}</p>
+          <div class="go-spot-actions">
+            ${idx > 0 ? '<button type="button" class="btn btn-sm" id="spot-prev">← Anterior</button>' : '<span></span>'}
+            <button type="button" class="btn btn-sm btn-primary" id="spot-next">${idx < steps.length - 1 ? 'Siguiente →' : '¡Listo!'}</button>
+          </div>
+        `;
+        if (L) L.bindInteractive(card);
+        card.querySelector('#spot-close').addEventListener('click', cleanup);
+        const prevBtn = card.querySelector('#spot-prev');
+        if (prevBtn) prevBtn.addEventListener('click', () => { idx--; showStep(); });
+        card.querySelector('#spot-next').addEventListener('click', () => {
+          if (idx < steps.length - 1) {
+            idx++;
+            showStep();
+          } else {
+            if (L) L.playListenVoice();
+            cleanup();
+          }
+        });
+
+        setTimeout(positionNow, 60);
+        setTimeout(positionNow, 260);
+      }, s.prepare ? 160 : 40);
+    };
+
+    window.addEventListener('resize', positionNow);
+    window.addEventListener('scroll', positionNow, true);
+    showStep();
+  }
+
+  function startTeacherSpotlight(ctx) {
+    startSpotlightTour(ctx, [
+      {
+        mood: 'calendar',
+        selector: '#open-my-week-btn',
+        title: 'Tu Horario Semanal',
+        text: 'Aquí arriba ves toda tu semana de clases e imprimes tu horario en hoja carta.'
+      },
+      {
+        mood: 'teacher',
+        selector: '[data-enter-class]',
+        title: 'Entra a tu clase',
+        text: 'Toca Abrir en cualquiera de tus secciones para pasar asistencia y usar las herramientas.'
+      },
+      {
+        mood: 'clipboard',
+        selector: '[data-tc-tab="lista"], #open-qr-scanner-btn',
+        title: 'Lista y Escáner QR',
+        text: 'Dentro de tu clase, abre la pestaña Lista para marcar asistencia o escanear carnés QR.',
+        prepare: () => {
+          if (!document.querySelector('[data-tc-tab]')) {
+            document.querySelector('[data-enter-class]')?.click();
+          }
+        }
+      },
+      {
+        mood: 'clipboard',
+        selector: '#open-qr-scanner-btn',
+        title: 'Botón Escanear QR',
+        text: 'Este botón azul abre la cámara (frontal o trasera) para leer carnés QR al instante.',
+        prepare: () => {
+          const tab = document.querySelector('[data-tc-tab="lista"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
+        }
+      },
+      {
+        mood: 'celebrate',
+        selector: '#open-classroom-tools-btn',
+        title: 'Herramientas de Clase',
+        text: 'Aquí abres la Ruleta, Equipos, Puntos y Conducta sin salir de tu clase.'
+      },
+      {
+        mood: 'teacher',
+        selector: '[data-tc-tab="recursos"], [data-tc-tab="tareas"]',
+        title: 'Recursos, Cuadros y Tareas',
+        text: 'Desde estas pestañas compartes archivos para el laboratorio, llevas notas y publicas entregas.'
+      }
+    ]);
+  }
+
+  function startStudentSpotlight(ctx) {
+    startSpotlightTour(ctx, [
+      {
+        mood: 'clipboard',
+        selector: '[data-st-tab="horario"]',
+        title: 'Tu Horario',
+        text: 'Aquí ves tus clases del día y puedes cambiar entre Solo hoy y Semana completa.',
+        prepare: () => document.querySelector('[data-st-tab="horario"]')?.click()
+      },
+      {
+        mood: 'clipboard',
+        selector: '#student-week-toggle',
+        title: 'Solo hoy / Semana',
+        text: 'Usa este botón para alternar rápidamente entre las clases de hoy y toda la semana.'
+      },
+      {
+        mood: 'teacher',
+        selector: '[data-st-tab="tareas"]',
+        title: 'Tareas y Formatos',
+        text: 'Aquí revisas tus entregas pendientes y abres las guías o archivos de tus docentes.'
+      },
+      {
+        mood: 'celebrate',
+        selector: '[data-st-tab="carne"]',
+        title: 'Tu Carné QR y Tutor',
+        text: 'Aquí tienes tu Carné QR para pasar asistencia en clase y el acceso al Tutor.'
+      },
+      {
+        mood: 'hello',
+        selector: '#open-role-guide-btn',
+        title: 'Guía siempre disponible',
+        text: 'Cuando quieras repetir este recorrido, toca el botón Guía aquí arriba.'
+      }
+    ]);
+  }
+
+  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openRoleGuide, startTeacherSpotlight, startStudentSpotlight, startSpotlightTour };
 })(window);

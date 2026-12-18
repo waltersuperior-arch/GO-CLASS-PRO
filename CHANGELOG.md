@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Recorrido interactivo Spotlight en pantalla real (`js/views-wizard.js`, `styles.css`):** Los asistentes de **Docente** y **Estudiante** ahora incluyen el botón **Mostrarme en pantalla dónde está cada botón →**, que cierra el modal y resalta con un halo iluminado y **Listen** cada botón/pestaña real sobre la interfaz (abriendo automáticamente la clase y la pestaña `Lista` para señalar **`Escanear QR`** y **`Herramientas`**).
 - **Rutas visuales exactas en asistentes de Docente y Estudiante (`js/views-wizard.js`, `styles.css`):** Se reemplazaron las listas genéricas por tarjetas con pasos visuales tipo ruta (`Abre una clase › Pestaña Lista › Escanear QR`) usando los nombres exactos de cada pestaña y botón real de la plataforma.
 - **Recordar rol elegido antes de iniciar con Google (`js/app.js`):** Si entras tocando **Director / Coordinador** o **Docente** desde la pantalla principal, al regresar de Google y elegir tu establecimiento ya no vuelve a preguntarte cómo deseas ingresar: te lleva directo al rol que elegiste.
 - **Asistentes interactivos de Docente y Estudiante (`js/views-wizard.js`, `js/listen-mascot.js`, `js/app.js`):** Tanto Docentes como Estudiantes ahora cuentan con un asistente adaptativo con **Listen**: si falta vincular su perfil o completar datos (materias que imparte, correo, grado/sección), permite agregarlos o actualizarlos ahí mismo; si ya tienen su información completa, muestra su resumen y les explica dónde están sus herramientas principales.
