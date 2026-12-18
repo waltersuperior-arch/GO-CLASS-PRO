@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Ahorro de datos móviles (`assets/ibc-logo.png`, `sw.js`):** Optimizado `ibc-logo.png` de `739x1024` (**720.9 KB**) a `185x256` (**70.9 KB**, ahorro de **650 KB / 90%**). Cambiado `sw.js` a estrategia híbrida: *network-first* solo para `index.html`/navegación y *cache-first* para JS, CSS, imágenes y audio versionados (reduciendo las reaperturas casi a 0 KB).
 - **Optimización térmica y de batería en iOS y Android (`styles.css`):** Eliminado `filter: blur(72px)` de `body::before/after` (reemplazado por degradado radial puro), quitado `box-shadow` pesado de `.seasonal-flake` (usando `radial-gradient` + `contain: strict`), y en dispositivos móviles/táctiles se pausa el fondo ambiental y se reduce `backdrop-filter` a `blur(8px)` con la mitad de copos para evitar calentamiento y drenaje de batería.
 - **Nieve estacional visible en modo claro y oscuro (`styles.css`):** Los copos de `.seasonal-flake` ahora tienen tono celeste hielo con borde y halo sutil en modo claro para notarse sobre fondos blancos, manteniendo el brillo blanco puro en modo oscuro.
 - **Botones de ayuda fijos en todas las vistas de Dirección (`js/listen-mascot.js`):** Corregido estructuralmente `getContextTips` para que **Guía rápida** y **Abrir Asistente** nunca dependan de si hay datos cargados o no (`director-overview`, `director-students`, `director-teachers` y todas las sub-vistas de `director-config`). Solo el texto informativo cambia según el estado.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'go-class-v1.0-cache-84';
+const CACHE_NAME = 'go-class-v1.0-cache-85';
 const APP_SHELL = [
   './',
   './index.html',
@@ -59,15 +59,38 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isHtmlNav =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('/index.html');
+
+  if (isHtmlNav) {
+    // HTML: network-first so new app versions (?v=N) arrive cleanly
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Static versioned assets: cache-first to minimize mobile data usage
   event.respondWith(
-    fetch(request, { cache: 'no-cache' })
-      .then((response) => {
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => {
         if (response && response.status === 200) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
-      })
-      .catch(() => caches.match(request))
+      });
+    })
   );
 });
