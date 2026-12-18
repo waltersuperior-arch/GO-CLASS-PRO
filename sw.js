@@ -1,4 +1,4 @@
-const CACHE_NAME = 'go-class-v0.7-cache-49';
+const CACHE_NAME = 'go-class-v1.0-cache-50';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './manifest.webmanifest',
   './assets/icon.svg',
   './assets/ibc-logo.png',
+  './assets/listen.mp3',
   './assets/hero-classroom.svg',
   './js/icons.js',
   './js/qr.js',
@@ -17,6 +18,7 @@ const APP_SHELL = [
   './js/schedule-generator.js',
   './js/print-export.js',
   './js/views-admin.js',
+  './js/listen-mascot.js',
   './js/views-wizard.js',
   './js/views-schedule.js',
   './js/views-director.js',

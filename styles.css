@@ -2935,6 +2935,260 @@ body::after {
   -webkit-user-drag: none;
 }
 
+/* =====================================================================
+   v1.0: MASCOTA LISTEN (PRINCIPIOS DE ANIMACIÓN) Y ASISTENTE ESTILO DUOLINGO
+   ===================================================================== */
+@keyframes listenBounce {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  10% {
+    /* Anticipación: se agacha y ensancha antes de saltar */
+    transform: translate3d(0, 5px, 0) scale(1.12, 0.84);
+  }
+  24% {
+    /* Despegue estirado (Squash & Stretch) */
+    transform: translate3d(0, -14px, 0) scale(0.86, 1.18);
+  }
+  42% {
+    /* Ápice del arco (Ease-out) */
+    transform: translate3d(0, -26px, 0) scale(0.98, 1.03);
+  }
+  60% {
+    /* Caída estirada (Ease-in) */
+    transform: translate3d(0, -8px, 0) scale(0.88, 1.15);
+  }
+  74% {
+    /* Impacto aplastado */
+    transform: translate3d(0, 6px, 0) scale(1.18, 0.78);
+  }
+  86% {
+    /* Rebote secundario */
+    transform: translate3d(0, -4px, 0) scale(0.95, 1.06);
+  }
+}
+
+@keyframes listenShadowBounce {
+  0%, 100% {
+    transform: scale(1, 1);
+    opacity: 0.3;
+  }
+  10% {
+    transform: scale(1.12, 1.05);
+    opacity: 0.36;
+  }
+  42% {
+    transform: scale(0.66, 0.82);
+    opacity: 0.14;
+  }
+  74% {
+    transform: scale(1.18, 1.08);
+    opacity: 0.4;
+  }
+}
+
+@keyframes listenBreathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  50% {
+    transform: translate3d(0, 2px, 0) scale(1.045, 0.955);
+  }
+}
+
+@keyframes listenBoing {
+  0% { transform: scale(1, 1); }
+  18% { transform: scale(1.2, 0.76) translateY(5px); }
+  45% { transform: scale(0.85, 1.18) translateY(-16px); }
+  70% { transform: scale(1.08, 0.92) translateY(2px); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes listenPropFollow {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  14% { transform: translate3d(0, 2px, 0) rotate(-3deg); }
+  46% { transform: translate3d(0, -4px, 0) rotate(3deg); }
+  78% { transform: translate3d(0, 2px, 0) rotate(-2deg); }
+}
+
+@keyframes listenBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+
+.listen-stage {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.listen-body-group {
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
+  animation: listenBreathe 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.listen-stage.is-mood-hello .listen-body-group,
+.listen-stage.is-mood-celebrate .listen-body-group {
+  animation: listenBounce 2.2s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+.listen-stage.is-mood-hello .listen-shadow,
+.listen-stage.is-mood-celebrate .listen-shadow {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: listenShadowBounce 2.2s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+.listen-stage.is-boing .listen-body-group {
+  animation: listenBoing 0.62s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.listen-prop {
+  transform-box: fill-box;
+  transform-origin: 50% 80%;
+  animation: listenPropFollow 2.2s ease-in-out 0.08s infinite;
+}
+
+.listen-eyes-blink {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: listenBlink 4.2s ease-in-out infinite;
+}
+
+.listen-center-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  padding: 1.1rem 0.5rem 0.6rem;
+}
+
+.listen-inline-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 0.95rem;
+}
+
+.listen-bubble {
+  position: relative;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  padding: 0.72rem 1.05rem;
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.35;
+  max-width: 380px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+.listen-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border-right: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.listen-bubble.is-inline {
+  flex: 1;
+  max-width: none;
+  font-size: 0.86rem;
+  padding: 0.6rem 0.85rem;
+  text-align: left;
+}
+
+.listen-bubble.is-inline::after {
+  left: -9px;
+  top: 50%;
+  bottom: auto;
+  border-right: none;
+  border-bottom: 2px solid var(--border);
+  border-left: 2px solid var(--border);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.wiz-duo-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.95rem;
+}
+
+.wiz-duo-progress {
+  flex: 1;
+  height: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.wiz-duo-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--brand-accent), var(--brand-primary));
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wiz-duo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 1.05rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.btn-duo-cta {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.08)), var(--brand-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 14px;
+  padding: 0.72rem 1.45rem;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--brand-primary-dark), 0 8px 18px rgba(15, 23, 42, 0.18);
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.btn-duo-cta:hover {
+  filter: brightness(1.06);
+  color: #ffffff;
+}
+
+.btn-duo-cta:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--brand-primary-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listen-body-group,
+  .listen-shadow,
+  .listen-prop,
+  .listen-eyes-blink {
+    animation: none !important;
+  }
+}
+
 
 
 

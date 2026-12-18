@@ -455,14 +455,14 @@
     const wizBtn = container.querySelector('#open-setup-wizard-btn');
     if (wizBtn) {
       wizBtn.addEventListener('click', () => {
-        global.GoClassWizard.openSetupWizard(ctx, 1);
+        global.GoClassWizard.openSetupWizard(ctx, 0);
       });
     }
 
     const wizFromDir = container.querySelector('#open-setup-wizard-from-dir');
     if (wizFromDir) {
       wizFromDir.addEventListener('click', () => {
-        global.GoClassWizard.openSetupWizard(ctx, 1);
+        global.GoClassWizard.openSetupWizard(ctx, 0);
       });
     }
 
@@ -470,7 +470,7 @@
     if (needsInitialAcademicSetup && !state.settings.wizardDismissed && ctx.session.role === 'director') {
       setTimeout(() => {
         if (!db.state.settings.wizardDismissed && document.getElementById('modal-root')?.classList.contains('hidden')) {
-          global.GoClassWizard.openSetupWizard(ctx, 1);
+          global.GoClassWizard.openSetupWizard(ctx, 0);
         }
       }, 150);
     }

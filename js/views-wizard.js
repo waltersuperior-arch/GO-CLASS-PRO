@@ -12,9 +12,10 @@
   const TOTAL_STEPS = 6;
   const GRADE_SUGGESTIONS = ['1ro Básico', '2do Básico', '3ro Básico', '4to Bachillerato', '5to Bachillerato', '4to Perito', '5to Perito', '6to Perito'];
 
-  function openSetupWizard(ctx, initialStep = 1) {
-    let step = Math.max(1, Math.min(TOTAL_STEPS, initialStep));
+  function openSetupWizard(ctx, initialStep = 0) {
+    let step = Math.max(0, Math.min(TOTAL_STEPS, initialStep));
     const db = global.GoClassDB;
+    const L = global.GoClassListen;
 
     function dismissAndClose(goToSchedule = false) {
       db.updateSettings({ wizardDismissed: true });
@@ -42,25 +43,57 @@
       const rooms = state.rooms || [];
       const specialSpaces = state.specialSpaces || [];
 
-      const stepLabels = ['Jornada', 'Secciones', 'Materias', 'Docentes', 'Salones', 'Horario'];
-      const progressHtml = `
-        <div class="wizard-steps">
-          ${stepLabels.map((lbl, idx) => {
-            const n = idx + 1;
-            const cls = n === step ? 'is-current' : n < step ? 'is-done' : '';
-            return `<button type="button" class="wizard-step-pill ${cls}" data-wiz-jump="${n}">${n}. ${lbl}</button>`;
-          }).join('')}
+      const pct = step === 0 ? 0 : Math.round((step / TOTAL_STEPS) * 100);
+      const progressHtml = step === 0 ? '' : `
+        <div class="wiz-duo-head">
+          <button type="button" id="wiz-prev-top" class="btn btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;" title="Paso anterior">←</button>
+          <div class="wiz-duo-progress" aria-label="Progreso ${pct}%">
+            <div class="wiz-duo-bar" style="width:${pct}%;"></div>
+          </div>
+          <span style="font-size:0.76rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${TOTAL_STEPS}</span>
+          <button type="button" id="wiz-x-close" class="btn btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;">✕</button>
         </div>
       `;
 
+      const mascotSpeeches = {
+        1: { mood: 'teacher', text: 'Paso 1: Elige qué días funciona el establecimiento y su horario.' },
+        2: { mood: 'thinking', text: 'Paso 2: Agrega los grados y cuántas secciones tiene cada uno.' },
+        3: { mood: 'teacher', text: 'Paso 3: Pega las materias de cada grado (una por línea).' },
+        4: { mood: 'teacher', text: 'Paso 4: Registra a tus docentes y marca qué materias imparten.' },
+        5: { mood: 'thinking', text: 'Paso 5 (Opcional): Agrega salones o espacios especiales.' },
+        6: { mood: 'celebrate', text: '¡Último paso! Revisa tu resumen y arma el horario.' }
+      };
+
+      const listenBanner = (step > 0 && L)
+        ? L.render({ mood: mascotSpeeches[step].mood, size: 68, speech: mascotSpeeches[step].text, layout: 'inline' })
+        : '';
+
       let bodyHtml = '';
 
-      if (step === 1) {
+      if (step === 0) {
+        bodyHtml = `
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" id="wiz-x-close" class="btn btn-sm" style="min-height:30px;padding:0.15rem 0.55rem;">✕</button>
+          </div>
+          ${L ? L.render({
+            mood: 'hello',
+            size: 148,
+            speech: '¡Hola! Soy Listen. Te ayudaré a configurar tu establecimiento paso a paso.',
+            layout: 'center'
+          }) : '<h2 style="text-align:center;">¡Hola! Soy Listen</h2>'}
+          <p style="text-align:center;font-size:0.86rem;color:var(--text-muted);margin:0.35rem auto 1rem;max-width:340px;">
+            Tócame cuando quieras escucharme. Solo nos tomará unos minutos dejar todo listo.
+          </p>
+          <div class="wiz-duo-footer">
+            <button type="button" id="wiz-skip-all" class="btn btn-sm">Ya tengo todo listo</button>
+            <button type="button" id="wiz-start-duo" class="btn-duo-cta">Continuar</button>
+          </div>
+        `;
+      } else if (step === 1) {
         const t = global.GoClassTime;
         const activeDays = t.getActiveSchoolDays(settings);
         bodyHtml = `
-          <h3 style="margin:0 0 0.35rem;">1. 🕒 Jornada, Días y Recreo</h3>
-          <p style="margin:0 0 0.9rem;font-size:0.84rem;color:var(--text-muted);">Elige qué días funciona el establecimiento (plan diario, fin de semana, solo sábados, etc.) y su horario.</p>
+          ${listenBanner}
           <form id="wiz-step1-form">
             <div class="field">
               <label for="w-edulevel">Nivel educativo del establecimiento</label>
@@ -92,16 +125,15 @@
               <div class="field"><label>Recreo inicio</label><input id="w-rstart" type="time" class="input" value="${esc(settings.recessStartTime || '15:00')}" required /></div>
               <div class="field"><label>Recreo fin</label><input id="w-rend" type="time" class="input" value="${esc(settings.recessEndTime || '15:30')}" required /></div>
             </div>
-            <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-top:0.85rem;">
+            <div class="wiz-duo-footer">
               <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar asistente</button>
-              <button type="submit" class="btn btn-primary">Guardar y Siguiente →</button>
+              <button type="submit" class="btn-duo-cta">Continuar</button>
             </div>
           </form>
         `;
       } else if (step === 2) {
         bodyHtml = `
-          <h3 style="margin:0 0 0.35rem;">2. 🏷️ Grados y Secciones del Ciclo</h3>
-          <p style="margin:0 0 0.85rem;font-size:0.84rem;color:var(--text-muted);">Agrega los grados y cuántas secciones tiene cada uno (ej. 4to Bachillerato con 4 secciones A–D).</p>
+          ${listenBanner}
           <form id="wiz-step2-form" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem;">
             <div style="flex:1;min-width:170px;">
               <label class="mini-label">Grado</label>
@@ -124,19 +156,18 @@
               }).join('')}
             </div>
           ` : '<div class="empty-state" style="padding:0.8rem;margin-bottom:0.8rem;">Aún sin secciones. Agrega al menos un grado arriba.</div>'}
-          <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <div class="wiz-duo-footer">
             <div style="display:flex;gap:0.4rem;">
               <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
               <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
             </div>
-            <button type="button" id="wiz-next" class="btn btn-primary">Siguiente →</button>
+            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
           </div>
         `;
       } else if (step === 3) {
         const wizardGrades = [...new Set(sections.map((p) => p.grade))];
         bodyHtml = `
-          <h3 style="margin:0 0 0.35rem;">3. 📚 Catálogo de Materias</h3>
-          <p style="margin:0 0 0.8rem;font-size:0.84rem;color:var(--text-muted);">Marca el o los grados a los que pertenecen y pega las materias (una por línea).</p>
+          ${listenBanner}
           <form id="wiz-step3-form" style="margin-bottom:0.8rem;">
             ${wizardGrades.length ? `
               <div class="field">
@@ -159,18 +190,17 @@
               }).join('')}
             </div>
           ` : '<div class="empty-state" style="padding:0.8rem;margin-bottom:0.8rem;">0 materias registradas.</div>'}
-          <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <div class="wiz-duo-footer">
             <div style="display:flex;gap:0.4rem;">
               <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
               <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
             </div>
-            <button type="button" id="wiz-next" class="btn btn-primary">Siguiente →</button>
+            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
           </div>
         `;
       } else if (step === 4) {
         bodyHtml = `
-          <h3 style="margin:0 0 0.35rem;">4. 👩‍🏫 Docentes y sus Materias</h3>
-          <p style="margin:0 0 0.8rem;font-size:0.84rem;color:var(--text-muted);">Registra a tus docentes, marca qué materias imparte cada uno y su tope semanal opcional (ej. 25 ó 30).</p>
+          ${listenBanner}
           <form id="wiz-step4-form" style="margin-bottom:0.8rem;">
             <div class="grid-2">
               <div class="field"><label>Nombre completo</label><input id="w-tname" class="input" placeholder="ej. Lic. Roberto Juárez" required /></div>
@@ -210,18 +240,17 @@
                 }).join('')}
             </div>
           ` : '<div class="empty-state" style="padding:0.75rem;margin-bottom:0.8rem;">0 docentes registrados.</div>'}
-          <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <div class="wiz-duo-footer">
             <div style="display:flex;gap:0.4rem;">
               <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
               <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
             </div>
-            <button type="button" id="wiz-next" class="btn btn-primary">Siguiente →</button>
+            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
           </div>
         `;
       } else if (step === 5) {
         bodyHtml = `
-          <h3 style="margin:0 0 0.35rem;">5. 🏫 Salones y Espacios Especiales (Opcional)</h3>
-          <p style="margin:0 0 0.8rem;font-size:0.84rem;color:var(--text-muted);">Este paso es opcional. Puedes agregar salones rotativos (Salón 1, 2, 3) o un espacio especial (Lab. Computación, Capilla).</p>
+          ${listenBanner}
           <form id="wiz-rooms-form" style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.75rem;">
             <input id="w-rooms" class="input" style="flex:1;min-width:200px;" placeholder="Salones regulares: Salón 1, Salón 2, Salón 3" />
             <button type="submit" class="btn btn-sm">+ Salones</button>
@@ -239,12 +268,12 @@
             <button type="submit" class="btn btn-sm">+ Espacio Especial</button>
           </form>
           ${specialSpaces.length ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.85rem;">${specialSpaces.map((sp) => `<span class="badge badge-primary" style="gap:0.35rem;">🏛️ ${esc(sp.name)} <button type="button" data-w-del-space="${esc(sp.id)}" style="border:none;background:none;cursor:pointer;font-weight:800;padding:0;color:inherit;" title="Eliminar espacio">×</button></span>`).join('')}</div>` : ''}
-          <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <div class="wiz-duo-footer">
             <div style="display:flex;gap:0.4rem;">
               <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
               <button type="button" id="wiz-skip-all" class="btn btn-sm">Saltar</button>
             </div>
-            <button type="button" id="wiz-next" class="btn btn-primary">Siguiente →</button>
+            <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
           </div>
         `;
       } else {
@@ -254,8 +283,7 @@
         const missingTeachers = subjects.length > 0 ? teachers.filter((tc) => (tc.subjects || []).length === 0).length : 0;
 
         bodyHtml = `
-          <h3 style="margin:0 0 0.35rem;">6. 🗓️ Horario del Ciclo</h3>
-          <p style="margin:0 0 0.85rem;font-size:0.84rem;color:var(--text-muted);">Verifica el resumen de tu configuración y elige cómo quieres construir el horario general de todas tus secciones.</p>
+          ${listenBanner}
 
           <div class="grid-2" style="margin-bottom:0.85rem;">
             <div class="student-row" style="padding:0.55rem 0.7rem;">
@@ -301,26 +329,32 @@
             </div>
           `}
 
-          <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <div class="wiz-duo-footer">
             <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
-            <button type="button" id="wiz-finish-panel" class="btn btn-sm">${schedCount > 0 ? '✓ Finalizar e ir al Panel' : 'Ir al Panel sin armar aún'}</button>
+            <button type="button" id="wiz-finish-panel" class="btn-duo-cta">${schedCount > 0 ? 'Finalizar' : 'Ir al Panel'}</button>
           </div>
         `;
       }
 
       ctx.openModal(`
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
-          <span class="badge badge-primary">🧙 Asistente Inicial · Paso ${step} de ${TOTAL_STEPS}</span>
-          <button type="button" id="wiz-x-close" class="btn btn-sm" style="min-height:28px;padding:0.15rem 0.5rem;">✕</button>
-        </div>
         ${progressHtml}
         ${bodyHtml}
       `, (modal) => {
-        modal.querySelector('#wiz-x-close').addEventListener('click', () => dismissAndClose(false));
+        if (L) L.bindInteractive(modal);
+        const closeBtn = modal.querySelector('#wiz-x-close');
+        if (closeBtn) closeBtn.addEventListener('click', () => dismissAndClose(false));
         const skipBtn = modal.querySelector('#wiz-skip-all');
         if (skipBtn) skipBtn.addEventListener('click', () => dismissAndClose(false));
+        const startDuo = modal.querySelector('#wiz-start-duo');
+        if (startDuo) startDuo.addEventListener('click', () => {
+          if (L) L.playListenVoice();
+          step = 1;
+          renderStep();
+        });
+        const prevBtnTop = modal.querySelector('#wiz-prev-top');
+        if (prevBtnTop) prevBtnTop.addEventListener('click', () => { step = Math.max(0, step - 1); renderStep(); });
         const prevBtn = modal.querySelector('#wiz-prev');
-        if (prevBtn) prevBtn.addEventListener('click', () => { step--; renderStep(); });
+        if (prevBtn) prevBtn.addEventListener('click', () => { step = Math.max(0, step - 1); renderStep(); });
         const nextBtn = modal.querySelector('#wiz-next');
         if (nextBtn) nextBtn.addEventListener('click', () => { step++; renderStep(); });
 
@@ -548,28 +582,33 @@
 
     function renderStep() {
       const cur = stepsInfo[step - 1];
-      const pills = `<div class="wizard-steps">
-        ${stepsInfo.map((s, idx) => `<button type="button" class="wizard-step-pill ${idx + 1 === step ? 'is-current' : idx + 1 < step ? 'is-done' : ''}" data-tw-jump="${idx + 1}">${idx + 1}</button>`).join('')}
-      </div>`;
+      const L = global.GoClassListen;
+      const pct = Math.round((step / total) * 100);
+      const listenBanner = L
+        ? L.render({ mood: step === total ? 'celebrate' : 'teacher', size: 66, speech: cur.title, layout: 'inline' })
+        : `<h3 style="margin:0 0 0.45rem;">${cur.title}</h3>`;
 
       ctx.openModal(`
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
-          <span class="badge badge-primary">🧙 Asistente Docente · Paso ${step} de ${total}</span>
-          <button type="button" class="btn btn-sm" data-close-modal style="min-height:28px;padding:0.15rem 0.5rem;">✕</button>
+        <div class="wiz-duo-head">
+          ${step > 1 ? '<button type="button" id="tw-prev-top" class="btn btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;">←</button>' : ''}
+          <div class="wiz-duo-progress" aria-label="Progreso ${pct}%">
+            <div class="wiz-duo-bar" style="width:${pct}%;"></div>
+          </div>
+          <span style="font-size:0.76rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${total}</span>
+          <button type="button" class="btn btn-sm" data-close-modal style="min-height:32px;padding:0.2rem 0.55rem;">✕</button>
         </div>
-        ${pills}
-        <h3 style="margin:0 0 0.45rem;">${cur.title}</h3>
+        ${listenBanner}
         ${cur.body}
-        <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-top:0.9rem;">
+        <div class="wiz-duo-footer">
           ${step > 1 ? '<button type="button" id="tw-prev" class="btn btn-sm">← Anterior</button>' : '<span></span>'}
           ${step < total
-            ? '<button type="button" id="tw-next" class="btn btn-primary">Siguiente →</button>'
-            : '<button type="button" id="tw-done" class="btn btn-success">✓ Entendido, empezar</button>'}
+            ? '<button type="button" id="tw-next" class="btn-duo-cta">Continuar</button>'
+            : '<button type="button" id="tw-done" class="btn-duo-cta">Empezar</button>'}
         </div>
       `, (modal) => {
-        modal.querySelectorAll('[data-tw-jump]').forEach((b) =>
-          b.addEventListener('click', () => { step = Number(b.dataset.twJump); renderStep(); })
-        );
+        if (L) L.bindInteractive(modal);
+        const prevTop = modal.querySelector('#tw-prev-top');
+        if (prevTop) prevTop.addEventListener('click', () => { step--; renderStep(); });
         const prev = modal.querySelector('#tw-prev');
         if (prev) prev.addEventListener('click', () => { step--; renderStep(); });
         const next = modal.querySelector('#tw-next');
