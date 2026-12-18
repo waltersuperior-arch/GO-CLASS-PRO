@@ -937,7 +937,7 @@
           </p>
         `;
         footer = `
-          <button type="button" id="twiz-practice-btn" class="btn btn-sm">Practicar sin riesgo</button>
+          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
           <button type="button" id="twiz-start" class="btn-duo-cta">Continuar</button>
         `;
       } else if (step === 1) {
@@ -1156,13 +1156,6 @@
           });
         }
 
-        const practiceBtn = modal.querySelector('#twiz-practice-btn');
-        if (practiceBtn) {
-          practiceBtn.addEventListener('click', () => {
-            if (L) L.playListenVoice();
-            openTeacherPractice(ctx);
-          });
-        }
         const editBtn = modal.querySelector('#twiz-edit-btn');
         if (editBtn) editBtn.addEventListener('click', () => { editMode = true; draw(); });
         const cancelEdit = modal.querySelector('#twiz-cancel-edit');
@@ -1295,7 +1288,7 @@
           </p>
         `;
         footer = `
-          <button type="button" id="swiz-practice-btn" class="btn btn-sm">Practicar sin riesgo</button>
+          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
           <button type="button" id="swiz-start" class="btn-duo-cta">Continuar</button>
         `;
       } else if (step === 1) {
@@ -1509,13 +1502,6 @@
           });
         }
 
-        const practiceBtn = modal.querySelector('#swiz-practice-btn');
-        if (practiceBtn) {
-          practiceBtn.addEventListener('click', () => {
-            if (L) L.playListenVoice();
-            openStudentPractice(ctx);
-          });
-        }
         const editBtn = modal.querySelector('#swiz-edit-btn');
         if (editBtn) editBtn.addEventListener('click', () => { editMode = true; draw(); });
         const cancelEdit = modal.querySelector('#swiz-cancel-edit');
@@ -1782,7 +1768,10 @@
           ` : ''}
           <div class="go-spot-actions">
             ${idx > 0 ? '<button type="button" class="btn btn-sm" id="spot-prev">← Anterior</button>' : '<span></span>'}
-            <button type="button" class="btn btn-sm btn-primary" id="spot-next">${idx < steps.length - 1 ? 'Siguiente →' : '¡Listo!'}</button>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;">
+              ${s.tryLabel && currentEl ? `<button type="button" class="btn btn-sm" id="spot-try">${esc(s.tryLabel)}</button>` : ''}
+              <button type="button" class="btn btn-sm btn-primary" id="spot-next">${idx < steps.length - 1 ? 'Siguiente →' : '¡Listo!'}</button>
+            </div>
           </div>
         `;
         if (L) L.bindInteractive(card);
@@ -1790,6 +1779,14 @@
         void card.offsetWidth;
         card.classList.add('is-step-pop');
         card.querySelector('#spot-close').addEventListener('click', cleanup);
+        const tryBtn = card.querySelector('#spot-try');
+        if (tryBtn && currentEl) {
+          tryBtn.addEventListener('click', () => {
+            const target = currentEl;
+            cleanup();
+            try { target.click(); } catch (_) {}
+          });
+        }
         const prevBtn = card.querySelector('#spot-prev');
         if (prevBtn) prevBtn.addEventListener('click', () => { idx--; showStep(); });
         card.querySelector('#spot-next').addEventListener('click', () => {
@@ -1860,7 +1857,8 @@
         mood: 'clipboard',
         selector: '#open-qr-scanner-btn',
         title: 'Botón Escanear QR',
-        text: 'Este botón azul abre la cámara (frontal o trasera) para pasar asistencia al instante.',
+        text: 'Este botón azul abre la cámara real (frontal o trasera). Para probarlo ahora, ten un carné QR impreso o abierto en otro dispositivo.',
+        tryLabel: 'Probar escáner QR',
         badges: [
           { color: '#22c55e', label: 'Pantalla verde = Alumno registrado' },
           { color: '#ef4444', label: 'Pantalla roja = Código inválido o de otra sección' }
@@ -1870,7 +1868,8 @@
         mood: 'celebrate',
         selector: '#open-classroom-tools-btn',
         title: 'Herramientas de Clase',
-        text: 'Desde aquí abres la Ruleta, Equipos, Puntos y Conducta sin salir de tu clase.'
+        text: 'Desde aquí abres la Ruleta, Equipos, Puntos y Conducta reales sin salir de tu clase.',
+        tryLabel: 'Abrir Herramientas'
       },
       {
         mood: 'teacher',
@@ -1992,13 +1991,15 @@
         mood: 'clipboard',
         selector: '#student-week-toggle',
         title: 'Solo hoy / Semana',
-        text: 'Usa este botón para alternar rápidamente entre las clases de hoy y toda la semana.'
+        text: 'Usa este botón para alternar rápidamente entre las clases de hoy y toda la semana.',
+        tryLabel: 'Probar cambio'
       },
       {
         mood: 'teacher',
         selector: '[data-st-tab="tareas"]',
         title: 'Tareas y Formatos',
         text: 'Aquí revisas tus entregas pendientes y abres las guías o archivos de tus docentes.',
+        tryLabel: 'Abrir Tareas',
         badges: [
           { color: '#0ea5e9', label: 'Número azul = Tareas o formatos activos' }
         ]
@@ -2007,7 +2008,8 @@
         mood: 'celebrate',
         selector: '[data-st-tab="carne"]',
         title: 'Tu Carné QR y Tutor',
-        text: 'Aquí tienes tu Carné QR para pasar asistencia en clase y el acceso al Tutor.',
+        text: 'Aquí tienes tu Carné QR real para pasar asistencia en clase y el acceso al Tutor.',
+        tryLabel: 'Ver mi Carné QR',
         badges: [
           { color: '#22c55e', label: 'Escaneo correcto = Presente al instante' },
           { color: '#ef4444', label: 'Sin escaneo = Ausencia registrada' }
