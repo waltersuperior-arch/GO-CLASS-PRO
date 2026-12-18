@@ -1664,35 +1664,109 @@
   // ==================== RECORRIDO INTERACTIVO SPOTLIGHT EN VIVO ====================
   let activeSpotlightCleanup = null;
 
-  function bindSwipeGestures(el, { onNext, onPrev } = {}) {
+  function bindSwipeGestures(el, { onNext, onPrev, getDragTarget } = {}) {
     if (!el || el.dataset.swipeBound) return;
     el.dataset.swipeBound = '1';
     let sx = 0;
     let sy = 0;
-    let active = false;
-    el.addEventListener('touchstart', (e) => {
-      if (!e.touches || e.touches.length !== 1) return;
-      if (e.target.closest('input, textarea, select, table, .notice-strip, .wiz-search-list, .duo-sub-groups')) return;
-      sx = e.touches[0].clientX;
-      sy = e.touches[0].clientY;
-      active = true;
-    }, { passive: true });
-    el.addEventListener('touchend', (e) => {
-      if (!active || !e.changedTouches || !e.changedTouches.length) return;
-      active = false;
-      const dx = e.changedTouches[0].clientX - sx;
-      const dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-      if (dx < 0 && typeof onNext === 'function') onNext();
-      if (dx > 0 && typeof onPrev === 'function') onPrev();
-    }, { passive: true });
+    let dx = 0;
+    let dragging = false;
+    let lockedAxis = '';
+    let dragEl = null;
+
+    const resetDrag = (animate = true) => {
+      if (!dragEl) return;
+      if (animate) {
+        dragEl.style.transition = 'transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease';
+      }
+      dragEl.style.transform = '';
+      dragEl.style.opacity = '';
+      const ref = dragEl;
+      if (animate) {
+        setTimeout(() => { if (ref) ref.style.transition = ''; }, 300);
+      }
+      dragEl = null;
+    };
+
+    const start = (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target.closest('button, a, input, textarea, select, label, table, .notice-strip, .wiz-search-list, .duo-sub-groups')) return;
+      sx = e.clientX;
+      sy = e.clientY;
+      dx = 0;
+      dragging = true;
+      lockedAxis = '';
+      dragEl = typeof getDragTarget === 'function' ? getDragTarget(el) : el;
+    };
+
+    const move = (e) => {
+      if (!dragging) return;
+      if (!el.isConnected) { dragging = false; dragEl = null; return; }
+      const curDx = e.clientX - sx;
+      const curDy = e.clientY - sy;
+      if (!lockedAxis) {
+        if (Math.abs(curDx) < 8 && Math.abs(curDy) < 8) return;
+        lockedAxis = Math.abs(curDx) > Math.abs(curDy) * 1.15 ? 'x' : 'y';
+      }
+      if (lockedAxis !== 'x') {
+        dragging = false;
+        resetDrag(true);
+        return;
+      }
+      dx = Math.max(-180, Math.min(180, curDx));
+      if (dragEl) {
+        dragEl.style.transition = 'none';
+        const rot = (dx * 0.022).toFixed(2);
+        const fade = Math.max(0.65, 1 - Math.abs(dx) / 420).toFixed(2);
+        dragEl.style.transform = `translate3d(${dx}px, 0, 0) rotate(${rot}deg)`;
+        dragEl.style.opacity = fade;
+      }
+    };
+
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      const finalDx = dx;
+      const target = dragEl;
+      dx = 0;
+      if (lockedAxis !== 'x' || Math.abs(finalDx) < 58) {
+        resetDrag(true);
+        return;
+      }
+      const goNext = finalDx < 0;
+      const action = goNext ? onNext : onPrev;
+      if (typeof action !== 'function') {
+        resetDrag(true);
+        return;
+      }
+      if (target) {
+        target.style.transition = 'transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease';
+        target.style.transform = `translate3d(${goNext ? -140 : 140}px, 0, 0) rotate(${goNext ? -3 : 3}deg)`;
+        target.style.opacity = '0';
+        setTimeout(() => {
+          target.style.transition = '';
+          target.style.transform = '';
+          target.style.opacity = '';
+          action();
+        }, 165);
+      } else {
+        action();
+      }
+      dragEl = null;
+    };
+
+    el.addEventListener('pointerdown', start);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
 
-  // Gestos ← / → en todos los asistentes pantalla completa (móvil y tablet)
+  // Gestos ← / → en todos los asistentes pantalla completa (móvil, tablet y PC)
   (() => {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
     bindSwipeGestures(modalRoot, {
+      getDragTarget: (root) => root.querySelector('.duo-stage-inner'),
       onNext: () => {
         if (!modalRoot.classList.contains('is-fullscreen')) return;
         modalRoot.querySelector('#wiz-next, #twiz-start, #twiz-next, #swiz-start, #swiz-next, #dwiz-start-tour')?.click();

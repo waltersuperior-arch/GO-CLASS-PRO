@@ -2,6 +2,7 @@
 
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
+- **Arrastre animado ← / → en vivo con Pointer Events (`js/views-wizard.js`):** Ahora los gestos de adelante/atrás funcionan tanto en **touch (móvil/tablet)** como con **arrastre de mouse en PC**; la ventana/tarjeta sigue tu dedo o cursor con rotación y desvanecimiento suaves, desliza hacia afuera al soltar o rebota elásticamente al centro si no la jalaste lo suficiente.
 - **Gestos móviles (deslizar ← / →) y vista previa solo dentro de la guía (`js/views-wizard.js`, `js/views-teacher.js`):** Agregado deslizamiento horizontal en pantalla táctil para avanzar/retroceder en Spotlight; además, restaurada la visibilidad normal del botón `Escanear QR` fuera de la guía (solo aparece con 0 estudiantes mientras la guía Spotlight está activa, y se limpia al salir sin modificar datos reales).
 - **Botón real `Escanear QR` siempre visible en `Lista` (`js/views-teacher.js`):** Quitada la ocultación del botón cuando una sección aún tiene 0 estudiantes; así cualquier docente puede ubicarlo, verlo resaltado por **Listen** en Spotlight y abrir la cámara real (`Probar escáner QR`) en cualquier momento.
 - **Onda táctil expansiva y halo de presión (`styles.css`, `js/app.js`):** Al tocar o hacer clic en cualquier botón, pestaña o tarjeta, ahora se expande una onda celeste luminosa más allá del dedo (ideal en tablets y PC), acompañada de deformación *squash & stretch* más evidente y un halo de contorno al mantener presionado.
