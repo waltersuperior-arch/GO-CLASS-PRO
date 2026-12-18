@@ -1,5 +1,9 @@
 # Registro de Cambios · GO CLASS PRO
 
+## v1.1 (2026-12-18)
+### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Cierre y lanzamiento de v1.1:** Respaldo previo guardado en el tag `v1.0-final`. Incluye botones de ayuda fijos en todas las vistas de Dirección, nieve estacional visible en modo claro y oscuro, optimización térmica/GPU para iOS y Android, compresión de `ibc-logo.png` (-650 KB) y Service Worker híbrido *cache-first* (`go-class-v1.1-cache-1`).
+
 ## v1.0 (2026-12-18)
 ### Mascota Oficial **Listen** y Asistente Estilo Duolingo
 - **Ahorro de datos móviles (`assets/ibc-logo.png`, `sw.js`):** Optimizado `ibc-logo.png` de `739x1024` (**720.9 KB**) a `185x256` (**70.9 KB**, ahorro de **650 KB / 90%**). Cambiado `sw.js` a estrategia híbrida: *network-first* solo para `index.html`/navegación y *cache-first* para JS, CSS, imágenes y audio versionados (reduciendo las reaperturas casi a 0 KB).
