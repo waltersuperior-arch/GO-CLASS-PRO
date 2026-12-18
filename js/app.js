@@ -52,35 +52,42 @@
       return audioCtx;
     }
 
-    function playSweep(fStart, fEnd, duration = 0.08, type = 'triangle', gainVal = 0.07, delay = 0, filterFreq = 3200) {
+    function playSweep(fStart, fEnd, duration = 0.08, type = 'triangle', gainVal = 0.22, delay = 0, filterFreq = 4200) {
       const ac = ensureCtx();
       if (!ac) return;
-      try {
-        const now = ac.currentTime + delay;
-        const osc = ac.createOscillator();
-        const filt = ac.createBiquadFilter();
-        const gain = ac.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(fStart, now);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + duration);
-        filt.type = 'lowpass';
-        filt.frequency.setValueAtTime(filterFreq, now);
-        filt.Q.value = 1.6;
-        gain.gain.setValueAtTime(0.0008, now);
-        gain.gain.linearRampToValueAtTime(gainVal, now + 0.006);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        osc.connect(filt);
-        filt.connect(gain);
-        gain.connect(ac.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.025);
-      } catch (_) {}
+      const fire = () => {
+        try {
+          const now = ac.currentTime + delay;
+          const osc = ac.createOscillator();
+          const filt = ac.createBiquadFilter();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(fStart, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + duration);
+          filt.type = 'lowpass';
+          filt.frequency.setValueAtTime(filterFreq, now);
+          filt.Q.value = 1.4;
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(gainVal, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+          osc.connect(filt);
+          filt.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.03);
+        } catch (_) {}
+      };
+      if (ac.state === 'suspended') {
+        ac.resume().then(fire).catch(() => {});
+      } else {
+        fire();
+      }
     }
 
-    function playChime(freq, duration = 0.14, gainVal = 0.065, delay = 0) {
+    function playChime(freq, duration = 0.16, gainVal = 0.2, delay = 0) {
       // Tono principal + armónico eléctrico sutil
-      playSweep(freq * 1.01, freq, duration, 'sine', gainVal, delay, 4800);
-      playSweep(freq * 2, freq * 2, duration * 0.65, 'triangle', gainVal * 0.28, delay, 6200);
+      playSweep(freq * 1.01, freq, duration, 'sine', gainVal, delay, 5200);
+      playSweep(freq * 2, freq * 2, duration * 0.65, 'triangle', gainVal * 0.34, delay, 6800);
     }
 
     return {
@@ -88,37 +95,37 @@
       toggle: () => {
         enabled = !enabled;
         try { localStorage.setItem(SOUND_PREF_KEY, enabled ? 'on' : 'off'); } catch (_) {}
-        if (enabled) playSweep(620, 1280, 0.09, 'triangle', 0.065, 0, 4200);
+        if (enabled) playSweep(620, 1280, 0.12, 'triangle', 0.22, 0, 4800);
         return enabled;
       },
       tap: () => {
         // Clic eléctrico corto y nítido
-        playSweep(1560, 520, 0.048, 'triangle', 0.055, 0, 5200);
-        playSweep(2400, 1200, 0.022, 'sine', 0.028, 0, 6800);
+        playSweep(1560, 520, 0.065, 'triangle', 0.18, 0, 5600);
+        playSweep(2400, 1200, 0.032, 'sine', 0.1, 0, 7200);
       },
       switchFlip: (on = true) => {
-        if (on) playSweep(480, 1340, 0.065, 'triangle', 0.055, 0, 4600);
-        else playSweep(1180, 420, 0.065, 'triangle', 0.05, 0, 3600);
+        if (on) playSweep(480, 1340, 0.085, 'triangle', 0.19, 0, 4800);
+        else playSweep(1180, 420, 0.085, 'triangle', 0.17, 0, 3800);
       },
-      panelOpen: () => playSweep(320, 860, 0.11, 'sine', 0.04, 0, 2600),
-      panelClose: () => playSweep(780, 280, 0.09, 'sine', 0.036, 0, 2200),
+      panelOpen: () => playSweep(320, 860, 0.13, 'sine', 0.15, 0, 2800),
+      panelClose: () => playSweep(780, 280, 0.11, 'sine', 0.13, 0, 2400),
       success: () => {
-        playChime(587.33, 0.11, 0.065, 0);
-        playChime(880.0, 0.18, 0.072, 0.07);
+        playChime(587.33, 0.13, 0.2, 0);
+        playChime(880.0, 0.22, 0.22, 0.08);
       },
       warning: () => {
-        playSweep(740, 680, 0.09, 'sawtooth', 0.035, 0, 2100);
-        playSweep(640, 560, 0.12, 'sawtooth', 0.035, 0.11, 1800);
+        playSweep(740, 680, 0.11, 'sawtooth', 0.12, 0, 2400);
+        playSweep(640, 560, 0.14, 'sawtooth', 0.12, 0.12, 2000);
       },
       error: () => {
-        playSweep(210, 135, 0.14, 'sawtooth', 0.05, 0, 950);
-        playSweep(175, 110, 0.16, 'sawtooth', 0.045, 0.1, 800);
+        playSweep(210, 135, 0.16, 'sawtooth', 0.16, 0, 1100);
+        playSweep(175, 110, 0.18, 'sawtooth', 0.14, 0.11, 950);
       },
       celebrate: () => {
-        playChime(523.25, 0.09, 0.06, 0);
-        playChime(659.25, 0.09, 0.062, 0.075);
-        playChime(783.99, 0.11, 0.068, 0.15);
-        playChime(1046.5, 0.24, 0.075, 0.225);
+        playChime(523.25, 0.11, 0.18, 0);
+        playChime(659.25, 0.11, 0.19, 0.08);
+        playChime(783.99, 0.13, 0.2, 0.16);
+        playChime(1046.5, 0.26, 0.22, 0.24);
       }
     };
   })();
@@ -159,7 +166,7 @@
 
   let lastSoundTapAt = 0;
   document.addEventListener('click', (e) => {
-    const hit = e.target.closest('.nav-item, .btn:not(:disabled), .ios-settings-row, .ios-pill-btn, .role-btn, .tc-tab-btn, .ios-event-card, details > summary');
+    const hit = e.target.closest('.nav-item, .btn:not(:disabled), .btn-duo-cta, .duo-choice-card, .ios-settings-row, .ios-pill-btn, .role-btn, .tc-tab-btn, .ios-event-card, details > summary');
     if (!hit) return;
     if (hit.id === 'toggle-sound-btn') return;
     const now = performance.now();
