@@ -1664,7 +1664,7 @@
   // ==================== RECORRIDO INTERACTIVO SPOTLIGHT EN VIVO ====================
   let activeSpotlightCleanup = null;
 
-  function bindSwipeGestures(el, { onNext, onPrev, getDragTarget } = {}) {
+  function bindSwipeGestures(el, { onNext, onPrev, canNext, canPrev, getDragTarget } = {}) {
     if (!el || el.dataset.swipeBound) return;
     el.dataset.swipeBound = '1';
     let sx = 0;
@@ -1734,8 +1734,11 @@
         return;
       }
       const goNext = finalDx < 0;
+      const allowed = goNext
+        ? (typeof canNext === 'function' ? canNext() : true)
+        : (typeof canPrev === 'function' ? canPrev() : true);
       const action = goNext ? onNext : onPrev;
-      if (typeof action !== 'function') {
+      if (!allowed || typeof action !== 'function') {
         resetDrag(true);
         return;
       }
@@ -1767,15 +1770,63 @@
     if (!modalRoot) return;
     bindSwipeGestures(modalRoot, {
       getDragTarget: (root) => root.querySelector('.duo-stage-inner'),
+      canNext: () => modalRoot.classList.contains('is-fullscreen') && Boolean(modalRoot.querySelector('#wiz-next, #twiz-start, #twiz-next, #swiz-start, #swiz-next, #dwiz-start-tour')),
+      canPrev: () => modalRoot.classList.contains('is-fullscreen') && Boolean(modalRoot.querySelector('#wiz-prev, #twiz-prev, #swiz-prev, #wiz-prev-top, #twiz-prev-top, #swiz-prev-top')),
       onNext: () => {
         if (!modalRoot.classList.contains('is-fullscreen')) return;
         modalRoot.querySelector('#wiz-next, #twiz-start, #twiz-next, #swiz-start, #swiz-next, #dwiz-start-tour')?.click();
       },
       onPrev: () => {
         if (!modalRoot.classList.contains('is-fullscreen')) return;
-        modalRoot.querySelector('#wiz-prev, #twiz-prev, #swiz-prev')?.click();
+        modalRoot.querySelector('#wiz-prev, #twiz-prev, #swiz-prev, #wiz-prev-top, #twiz-prev-top, #swiz-prev-top')?.click();
       }
     });
+  })();
+
+  // Gesto con 3 dedos hacia el centro: regresa a la pantalla de inicio del modo actual
+  (() => {
+    let startSpread = 0;
+    let fired = false;
+    const calcSpread = (touches) => {
+      if (!touches || touches.length < 3) return 0;
+      const cx = (touches[0].clientX + touches[1].clientX + touches[2].clientX) / 3;
+      const cy = (touches[0].clientY + touches[1].clientY + touches[2].clientY) / 3;
+      return (
+        Math.hypot(touches[0].clientX - cx, touches[0].clientY - cy) +
+        Math.hypot(touches[1].clientX - cx, touches[1].clientY - cy) +
+        Math.hypot(touches[2].clientX - cx, touches[2].clientY - cy)
+      ) / 3;
+    };
+    const goHomeForCurrentRole = () => {
+      if (activeSpotlightCleanup) {
+        try { activeSpotlightCleanup(); } catch (_) {}
+      }
+      const modalRoot = document.getElementById('modal-root');
+      if (modalRoot && !modalRoot.classList.contains('hidden')) {
+        modalRoot.querySelector('[data-close-modal]')?.click();
+      }
+      const appShell = document.getElementById('app-shell');
+      if (!appShell || appShell.classList.contains('hidden')) return;
+      const firstNav = document.querySelector('#sidebar-nav .nav-item, #bottom-nav .nav-item');
+      if (firstNav) firstNav.click();
+      if (global.GoClassSound && global.GoClassSound.switchFlip) global.GoClassSound.switchFlip(false);
+    };
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length === 3) {
+        startSpread = calcSpread(e.touches);
+        fired = false;
+      }
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!startSpread || fired || !e.touches || e.touches.length !== 3) return;
+      const curSpread = calcSpread(e.touches);
+      if (curSpread < startSpread * 0.68) {
+        fired = true;
+        startSpread = 0;
+        goHomeForCurrentRole();
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', () => { startSpread = 0; fired = false; }, { passive: true });
   })();
 
   function startSpotlightTour(ctx, steps) {
@@ -1813,8 +1864,23 @@
     activeSpotlightCleanup = cleanup;
 
     bindSwipeGestures(card, {
-      onNext: () => card.querySelector('#spot-next')?.click(),
-      onPrev: () => card.querySelector('#spot-prev')?.click()
+      canNext: () => idx < steps.length - 1 || Boolean(card.querySelector('#spot-next')),
+      canPrev: () => idx > 0,
+      onNext: () => {
+        if (idx < steps.length - 1) {
+          idx++;
+          showStep(1);
+        } else {
+          if (L) L.playListenVoice();
+          cleanup();
+        }
+      },
+      onPrev: () => {
+        if (idx > 0) {
+          idx--;
+          showStep(-1);
+        }
+      }
     });
 
     const positionNow = () => {
