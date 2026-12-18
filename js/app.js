@@ -175,6 +175,39 @@
     GoClassSound.tap();
   }, { passive: true });
 
+  // Física táctil elástica al mantener presionado y arrastrar ligeramente un botón (solo transform GPU)
+  (() => {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let activeBtn = null;
+    let startX = 0;
+    let startY = 0;
+    const release = () => {
+      if (!activeBtn) return;
+      activeBtn.classList.remove('is-squished');
+      activeBtn.style.removeProperty('--drag-x');
+      activeBtn.style.removeProperty('--drag-y');
+      activeBtn = null;
+    };
+    document.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest('.btn:not(:disabled), .btn-duo-cta, .nav-item, .tc-tab-btn, .ios-pill-btn, .duo-choice-card, .wiz-search-item');
+      if (!btn) return;
+      activeBtn = btn;
+      startX = e.clientX;
+      startY = e.clientY;
+      btn.classList.add('is-squished');
+    }, { passive: true });
+    document.addEventListener('pointermove', (e) => {
+      if (!activeBtn) return;
+      const dx = Math.max(-5, Math.min(5, (e.clientX - startX) * 0.16));
+      const dy = Math.max(-4, Math.min(4, (e.clientY - startY) * 0.16));
+      activeBtn.style.setProperty('--drag-x', `${dx.toFixed(1)}px`);
+      activeBtn.style.setProperty('--drag-y', `${dy.toFixed(1)}px`);
+    }, { passive: true });
+    window.addEventListener('pointerup', release, { passive: true });
+    window.addEventListener('pointercancel', release, { passive: true });
+    window.addEventListener('blur', release);
+  })();
+
   function toast(message) {
     const el = document.createElement('div');
     el.className = 'toast';

@@ -2472,7 +2472,7 @@ body {
   animation: toastSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Micro-interacción táctil en TODOS los botones, pestañas y tarjetas interactivas */
+/* Micro-interacción táctil elástica (squash & stretch GPU, 0 KB, 60fps) */
 .btn,
 .nav-item,
 .tc-tab-btn,
@@ -2482,7 +2482,8 @@ body {
 .duo-choice-card,
 .btn-duo-cta,
 .wiz-search-item {
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+  will-change: transform;
 }
 
 .btn:active:not(:disabled),
@@ -2492,8 +2493,15 @@ body {
 .ios-pill-btn:active,
 .role-btn:active,
 .duo-choice-card:active,
-.wiz-search-item:active {
-  transform: scale(0.94);
+.wiz-search-item:active,
+.is-squished {
+  transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  transform: translate3d(var(--drag-x, 0px), calc(var(--drag-y, 0px) + 2px), 0) scale3d(1.045, 0.88, 1);
+}
+
+.btn-duo-cta:active,
+.btn-duo-cta.is-squished {
+  transform: translate3d(var(--drag-x, 0px), calc(var(--drag-y, 0px) + 3px), 0) scale3d(1.04, 0.89, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
