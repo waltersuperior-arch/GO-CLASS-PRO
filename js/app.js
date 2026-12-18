@@ -784,9 +784,9 @@
       if (!global.GoClassWizard) return;
       const ctx = { session, applyBranding, render, toast, openModal, closeModal, confirmHold, sound: GoClassSound };
       if (session.role === 'teacher' && global.GoClassWizard.openTeacherWizard) {
-        global.GoClassWizard.openTeacherWizard(ctx, 0);
-      } else if (session.role === 'student' && global.GoClassWizard.openRoleGuide) {
-        global.GoClassWizard.openRoleGuide(ctx, 'student');
+        global.GoClassWizard.openTeacherWizard(ctx);
+      } else if (session.role === 'student' && global.GoClassWizard.openStudentWizard) {
+        global.GoClassWizard.openStudentWizard(ctx);
       } else if (global.GoClassWizard.openRoleGuide) {
         global.GoClassWizard.openRoleGuide(ctx, 'director');
       }

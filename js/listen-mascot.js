@@ -244,7 +244,7 @@
           title: 'Estudiantes y Carnés QR',
           text: 'Agrega estudiantes manualmente o importa un archivo Excel para generar sus carnés QR de asistencia.',
           actionLabel: 'Guía rápida',
-          actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide('director', ctx)
+          actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
         }];
       }
       return [{
@@ -323,8 +323,8 @@
           mood: 'teacher',
           title: 'Tu Aula en Vivo',
           text: 'Aquí ves tu clase actual, pasas asistencia con el escáner QR, publicas tareas y usas herramientas de clase.',
-          actionLabel: 'Guía rápida',
-          actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide('teacher', ctx)
+          actionLabel: 'Asistente docente',
+          actionFn: () => global.GoClassWizard && global.GoClassWizard.openTeacherWizard(ctx)
         },
         {
           mood: 'celebrate',
@@ -339,8 +339,8 @@
         mood: 'hello',
         title: 'Mi Portal Estudiantil',
         text: 'Aquí tienes tu carné QR para registrar asistencia, tu horario del día y las tareas pendientes.',
-        actionLabel: 'Guía rápida',
-        actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide('student', ctx)
+        actionLabel: 'Asistente estudiante',
+        actionFn: () => global.GoClassWizard && global.GoClassWizard.openStudentWizard(ctx)
       }];
     }
 

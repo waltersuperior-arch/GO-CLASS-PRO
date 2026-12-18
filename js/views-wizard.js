@@ -874,84 +874,590 @@
 
   function openTeacherWizard(ctx) {
     const db = global.GoClassDB;
-    renderTourModal(ctx, {
-      welcomeSpeech: '¡Hola! Soy Listen. Te muestro tus herramientas de aula.',
-      onComplete: () => db.updateSettings({ teacherWizardDismissed: true }),
-      steps: [
-        {
-          mood: 'teacher',
-          speech: 'En Hoy ves tu clase actual en vivo y toda tu semana.',
-          title: 'Tus Clases de Hoy y Horario Semanal',
-          points: [
-            'La tarjeta principal muestra tu <strong>período actual o próximo</strong> con el tiempo restante.',
-            'Desde <strong>Horario</strong> puedes ver toda tu semana e imprimirla en hoja carta.'
-          ]
-        },
-        {
-          mood: 'clipboard',
-          speech: 'Con el escáner QR pasas lista en segundos desde la tablet.',
-          title: 'Asistencia Diaria y Escáner QR',
-          points: [
-            'Abre una clase → <strong>Lista → Escanear QR</strong> para leer el carné con cámara trasera o frontal.',
-            'Verás en vivo quiénes faltan por llegar conforme los estudiantes escanean.'
-          ]
-        },
-        {
-          mood: 'thinking',
-          speech: 'Guarda el avance de cada sección para no olvidar dónde te quedaste.',
-          title: 'Temas, Bitácora y Cierre Rápido',
-          points: [
-            'Planifica tus temas y marca <strong>Terminé el tema</strong> por separado para cada sección.',
-            'Anota en 10 segundos qué queda pendiente para la próxima clase.'
-          ]
-        },
-        {
-          mood: 'teacher',
-          speech: 'Lleva cuadros de notas y detecta alertas de Plan de Mejora.',
-          title: 'Cuadros, Tareas y Recursos',
-          points: [
-            'Publica tareas con fecha de entrega y enlace opcional a Classroom o Drive.',
-            'Comparte formatos y guías en <strong>Recursos</strong> para que tus alumnos los abran en el laboratorio.'
-          ]
+    const L = global.GoClassListen;
+    const total = 3;
+    let step = 0;
+    let editMode = false;
+    let createNewMode = false;
+
+    const findCurrentTeacher = () => {
+      const teachers = db.state.teachers || [];
+      if (ctx.session?.userId) {
+        const byId = teachers.find((t) => t.id === ctx.session.userId);
+        if (byId) return byId;
+      }
+      if (ctx.session?.email) {
+        const em = ctx.session.email.trim().toLowerCase();
+        const byEm = teachers.find((t) => (t.email || '').trim().toLowerCase() === em);
+        if (byEm) return byEm;
+      }
+      return null;
+    };
+
+    function draw() {
+      const teachers = db.state.teachers || [];
+      const subjects = db.state.subjects || [];
+      const schedules = db.state.schedules || [];
+      const me = findCurrentTeacher();
+      const needsInfo = !me || !me.fullName || (subjects.length > 0 && !(me.subjects || []).length);
+      const pct = step === 0 ? 0 : Math.round((step / total) * 100);
+
+      const topHtml = step === 0 ? `
+        <div class="duo-stage-top" style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>
+        </div>
+      ` : `
+        <div class="duo-stage-top">
+          <div class="wiz-duo-head" style="margin-bottom:0;">
+            <button type="button" id="twiz-prev-top" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">←</button>
+            <div class="wiz-duo-progress"><div class="wiz-duo-bar" style="width:${pct}%;"></div></div>
+            <span style="font-size:0.8rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${total}</span>
+            <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
+          </div>
+        </div>
+      `;
+
+      let inner = '';
+      let footer = '';
+
+      if (step === 0) {
+        inner = `
+          ${L ? L.render({
+            mood: 'hello',
+            size: 158,
+            speech: me
+              ? `¡Hola, ${me.fullName.split(' ')[0]}! Soy Listen, tu asistente de aula.`
+              : '¡Hola! Soy Listen. Te ayudo a dejar listo tu perfil docente.',
+            layout: 'center'
+          }) : ''}
+          <p style="text-align:center;font-size:0.95rem;color:var(--text-muted);margin:0.5rem auto 0;max-width:390px;">
+            ${needsInfo
+              ? 'Revisemos tu perfil rápido y luego te muestro dónde están tus herramientas de clase.'
+              : 'Tu perfil ya está listo. Veamos qué puedes hacer y dónde encontrar cada herramienta.'}
+          </p>
+        `;
+        footer = `
+          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          <button type="button" id="twiz-start" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 1) {
+        const showForm = needsInfo || editMode;
+        if (!showForm && me) {
+          const myBlocks = schedules.filter((s) => s.teacherId === me.id).length;
+          inner = `
+            ${L ? L.render({
+              mood: 'celebrate',
+              size: 78,
+              speech: '¡Tu perfil docente está completo! Si necesitas actualizar algo, puedes editarlo aquí.',
+              layout: 'inline'
+            }) : ''}
+            <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:1.05rem;font-weight:850;">${esc(me.fullName)}</div>
+                  <div style="font-size:0.84rem;color:var(--text-muted);margin-top:0.15rem;">${esc(me.email || ctx.session?.email || 'Sin correo vinculado')}</div>
+                </div>
+                <button type="button" id="twiz-edit-btn" class="btn btn-sm">Editar mis datos</button>
+              </div>
+              <div style="margin-top:0.75rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <span class="badge badge-primary">${(me.subjects || []).length} materia(s) asignada(s)</span>
+                <span class="badge badge-neutral">${myBlocks} bloque(s) en horario</span>
+              </div>
+              ${(me.subjects || []).length ? `
+                <div style="margin-top:0.65rem;display:flex;gap:0.35rem;flex-wrap:wrap;">
+                  ${me.subjects.map((sn) => `<span class="badge badge-neutral" style="border-left:3px solid ${db.getSubjectColor(sn)};">${esc(sn)}</span>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+          footer = `
+            <button type="button" id="twiz-prev" class="btn btn-sm">← Anterior</button>
+            <button type="button" id="twiz-next" class="btn-duo-cta">Continuar</button>
+          `;
+        } else {
+          const canPickExisting = !me && teachers.length > 0 && !createNewMode;
+          const selectedSubs = me ? (me.subjects || []) : [];
+          inner = `
+            ${L ? L.render({
+              mood: 'clipboard',
+              size: 78,
+              speech: canPickExisting
+                ? 'Elige tu nombre de la lista o regístrate como docente nuevo.'
+                : 'Completa tu nombre y marca las materias que impartes.',
+              layout: 'inline'
+            }) : ''}
+            ${canPickExisting ? `
+              <div class="card" style="padding:0.95rem 1.1rem;margin-bottom:0.75rem;">
+                <div class="field" style="margin-bottom:0.6rem;">
+                  <label for="twiz-link-select">¿Ya apareces en la lista del centro?</label>
+                  <select id="twiz-link-select" class="select">
+                    <option value="">Selecciona tu nombre...</option>
+                    ${teachers.map((t) => `<option value="${esc(t.id)}">${esc(t.fullName)}</option>`).join('')}
+                  </select>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                  <button type="button" id="twiz-link-btn" class="btn btn-primary btn-sm">Soy este docente</button>
+                  <button type="button" id="twiz-new-mode-btn" class="btn btn-sm">Soy docente nuevo</button>
+                </div>
+              </div>
+            ` : `
+              <form id="twiz-profile-form" class="card" style="padding:1rem 1.15rem;">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="twiz-name">Nombre completo</label>
+                    <input id="twiz-name" class="input" value="${esc(me ? me.fullName : '')}" placeholder="Ej. Prof. Carlos Méndez" required />
+                  </div>
+                  <div class="field">
+                    <label for="twiz-email">Correo electrónico</label>
+                    <input id="twiz-email" type="email" class="input" value="${esc((me && me.email) || ctx.session?.email || '')}" placeholder="docente@colegio.edu" />
+                  </div>
+                </div>
+                ${subjects.length ? `
+                  <div class="field">
+                    <label>Materias que impartes</label>
+                    ${global.GoClassScheduleViews && global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker
+                      ? global.GoClassScheduleViews.renderSubjectsGroupedByGradePicker(db, { inputName: 'twiz-subs', selectedNames: selectedSubs, maxHeight: '175px' })
+                      : `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">${subjects.map((s) => `<label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.84rem;background:var(--surface-muted);padding:0.25rem 0.55rem;border-radius:8px;border:1px solid var(--border);"><input type="checkbox" name="twiz-subs" value="${esc(s.name)}" ${selectedSubs.includes(s.name) ? 'checked' : ''} /> ${esc(s.name)}</label>`).join('')}</div>`}
+                  </div>
+                ` : ''}
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                  <button type="submit" class="btn btn-primary btn-sm">Guardar perfil</button>
+                  ${editMode ? '<button type="button" id="twiz-cancel-edit" class="btn btn-sm">Cancelar</button>' : ''}
+                  ${createNewMode && teachers.length ? '<button type="button" id="twiz-back-pick" class="btn btn-sm">Volver a la lista</button>' : ''}
+                </div>
+              </form>
+            `}
+          `;
+          footer = `
+            <button type="button" id="twiz-prev" class="btn btn-sm">← Anterior</button>
+            <button type="button" id="twiz-next" class="btn-duo-cta">Continuar</button>
+          `;
         }
-      ]
-    });
+      } else if (step === 2) {
+        inner = `
+          ${L ? L.render({
+            mood: 'teacher',
+            size: 78,
+            speech: 'En la vista Hoy controlas tu clase en vivo y pasas asistencia en segundos.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
+            <h3 style="margin:0 0 0.55rem;">Aula en Vivo y Asistencia QR</h3>
+            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
+              <li><strong>Tarjeta principal (Hoy):</strong> Muestra tu período actual o siguiente con el tiempo restante.</li>
+              <li><strong>Escáner QR (Lista → Escanear QR):</strong> Lee el carné de tus estudiantes con cámara trasera o frontal y confirma en verde/rojo al instante.</li>
+              <li><strong>Herramientas de clase:</strong> Usa el temporizador, ruleta aleatoria y formador de equipos directo en tu período.</li>
+            </ul>
+          </div>
+        `;
+        footer = `
+          <button type="button" id="twiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="twiz-next" class="btn-duo-cta">Continuar</button>
+        `;
+      } else {
+        inner = `
+          ${L ? L.render({
+            mood: 'celebrate',
+            size: 78,
+            speech: '¡Todo listo! Aquí tienes dónde publicar tareas, archivos y ver tu semana.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
+            <h3 style="margin:0 0 0.55rem;">Temas, Tareas, Recursos y Horario</h3>
+            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
+              <li><strong>Temas y Bitácora:</strong> Marca tu avance por sección y anota qué queda para la próxima clase.</li>
+              <li><strong>Tareas y Recursos:</strong> Comparte guías, formatos o enlaces para que tus alumnos los abran en el laboratorio.</li>
+              <li><strong>Horario semanal:</strong> Revisa toda tu semana desde la pestaña <strong>Horario</strong> e imprímela cuando la necesites.</li>
+            </ul>
+          </div>
+        `;
+        footer = `
+          <button type="button" id="twiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="twiz-done" class="btn-duo-cta">¡Listo, ir al aula!</button>
+        `;
+      }
+
+      ctx.openModal(`
+        ${topHtml}
+        <div class="duo-stage-body"><div class="duo-stage-inner">${inner}</div></div>
+        <div class="duo-stage-bottom"><div class="duo-stage-bottom-inner">${footer}</div></div>
+      `, (modal) => {
+        if (L) L.bindInteractive(modal);
+        const start = modal.querySelector('#twiz-start');
+        if (start) {
+          start.addEventListener('click', () => {
+            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            setTimeout(() => { step = 1; draw(); }, 280);
+          });
+        }
+        const prevTop = modal.querySelector('#twiz-prev-top');
+        if (prevTop) prevTop.addEventListener('click', () => { step--; draw(); });
+        const prev = modal.querySelector('#twiz-prev');
+        if (prev) prev.addEventListener('click', () => { step--; draw(); });
+        const next = modal.querySelector('#twiz-next');
+        if (next) next.addEventListener('click', () => { step++; draw(); });
+        const done = modal.querySelector('#twiz-done');
+        if (done) {
+          done.addEventListener('click', () => {
+            db.updateSettings({ teacherWizardDismissed: true });
+            ctx.closeModal();
+            ctx.render();
+          });
+        }
+
+        const editBtn = modal.querySelector('#twiz-edit-btn');
+        if (editBtn) editBtn.addEventListener('click', () => { editMode = true; draw(); });
+        const cancelEdit = modal.querySelector('#twiz-cancel-edit');
+        if (cancelEdit) cancelEdit.addEventListener('click', () => { editMode = false; draw(); });
+        const newModeBtn = modal.querySelector('#twiz-new-mode-btn');
+        if (newModeBtn) newModeBtn.addEventListener('click', () => { createNewMode = true; draw(); });
+        const backPickBtn = modal.querySelector('#twiz-back-pick');
+        if (backPickBtn) backPickBtn.addEventListener('click', () => { createNewMode = false; draw(); });
+
+        const linkBtn = modal.querySelector('#twiz-link-btn');
+        if (linkBtn) {
+          linkBtn.addEventListener('click', () => {
+            const sel = modal.querySelector('#twiz-link-select');
+            const pickedId = sel ? sel.value : '';
+            if (!pickedId) { ctx.toast('Selecciona tu nombre de la lista.'); return; }
+            if (ctx.session?.email) {
+              try { db.updateTeacher(pickedId, { email: ctx.session.email }); } catch (_) {}
+            }
+            ctx.session.userId = pickedId;
+            ctx.toast('Perfil docente vinculado.');
+            draw();
+          });
+        }
+
+        if (global.GoClassScheduleViews && global.GoClassScheduleViews.bindSubjectPickerEvents) {
+          global.GoClassScheduleViews.bindSubjectPickerEvents(modal, 'twiz-subs');
+        }
+
+        const form = modal.querySelector('#twiz-profile-form');
+        if (form) {
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fullName = modal.querySelector('#twiz-name').value.trim();
+            const email = modal.querySelector('#twiz-email').value.trim();
+            const pickedSubs = Array.from(modal.querySelectorAll('input[name="twiz-subs"]:checked')).map((c) => c.value);
+            if (!fullName) { ctx.toast('Escribe tu nombre completo.'); return; }
+            if (me) {
+              db.updateTeacher(me.id, { fullName, email, subjects: pickedSubs });
+              ctx.session.userId = me.id;
+            } else {
+              const [created] = db.addTeachersBulkOrSingle([{ fullName, email, subjects: pickedSubs }]);
+              if (created) ctx.session.userId = created.id;
+            }
+            editMode = false;
+            createNewMode = false;
+            ctx.toast('Perfil docente guardado.');
+            draw();
+          });
+        }
+      }, { fullscreen: true });
+    }
+
+    draw();
+  }
+
+  function openStudentWizard(ctx) {
+    const db = global.GoClassDB;
+    const L = global.GoClassListen;
+    const total = 3;
+    let step = 0;
+    let editMode = false;
+    let createNewMode = false;
+
+    const findCurrentStudent = () => {
+      const students = db.state.students || [];
+      if (ctx.session?.userId) {
+        const byId = students.find((s) => s.id === ctx.session.userId);
+        if (byId) return byId;
+      }
+      if (ctx.session?.email) {
+        const em = ctx.session.email.trim().toLowerCase();
+        const byEm = students.find((s) => (s.email || '').trim().toLowerCase() === em);
+        if (byEm) return byEm;
+      }
+      return null;
+    };
+
+    function draw() {
+      const students = db.state.students || [];
+      const sections = db.getAllSections();
+      const me = findCurrentStudent();
+      const needsInfo = !me || !me.fullName || !me.grade || !me.section;
+      const pct = step === 0 ? 0 : Math.round((step / total) * 100);
+
+      const topHtml = step === 0 ? `
+        <div class="duo-stage-top" style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>
+        </div>
+      ` : `
+        <div class="duo-stage-top">
+          <div class="wiz-duo-head" style="margin-bottom:0;">
+            <button type="button" id="swiz-prev-top" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">←</button>
+            <div class="wiz-duo-progress"><div class="wiz-duo-bar" style="width:${pct}%;"></div></div>
+            <span style="font-size:0.8rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${total}</span>
+            <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
+          </div>
+        </div>
+      `;
+
+      let inner = '';
+      let footer = '';
+
+      if (step === 0) {
+        inner = `
+          ${L ? L.render({
+            mood: 'hello',
+            size: 158,
+            speech: me
+              ? `¡Hola, ${me.fullName.split(' ')[0]}! Soy Listen, tu guía en el Portal Estudiantil.`
+              : '¡Hola! Soy Listen. Vamos a ubicar tu perfil y enseñarte tu portal.',
+            layout: 'center'
+          }) : ''}
+          <p style="text-align:center;font-size:0.95rem;color:var(--text-muted);margin:0.5rem auto 0;max-width:390px;">
+            ${needsInfo
+              ? 'Primero identifiquemos tu perfil y luego te muestro tu carné QR, horario y tareas.'
+              : 'Ya tienes todo listo. Te muestro dónde ver tu carné QR, tus clases de hoy y tus tareas.'}
+          </p>
+        `;
+        footer = `
+          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          <button type="button" id="swiz-start" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 1) {
+        const showForm = needsInfo || editMode;
+        if (!showForm && me) {
+          inner = `
+            ${L ? L.render({
+              mood: 'celebrate',
+              size: 78,
+              speech: '¡Tu perfil está activo! Tu Carné QR ya está listo para registrar asistencia.',
+              layout: 'inline'
+            }) : ''}
+            <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:1.05rem;font-weight:850;">${esc(me.fullName)}</div>
+                  <div style="font-size:0.86rem;color:var(--text-muted);margin-top:0.15rem;">${esc(me.grade)} · Sección ${esc(me.section)}</div>
+                </div>
+                <button type="button" id="swiz-edit-btn" class="btn btn-sm">Actualizar mis datos</button>
+              </div>
+              <div style="margin-top:0.75rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <span class="badge badge-success">Carné QR activo</span>
+                <span class="badge badge-neutral">${esc(me.email || ctx.session?.email || 'Sin correo')}</span>
+              </div>
+            </div>
+          `;
+          footer = `
+            <button type="button" id="swiz-prev" class="btn btn-sm">← Anterior</button>
+            <button type="button" id="swiz-next" class="btn-duo-cta">Continuar</button>
+          `;
+        } else {
+          const canPickExisting = !me && students.length > 0 && !createNewMode;
+          inner = `
+            ${L ? L.render({
+              mood: 'clipboard',
+              size: 78,
+              speech: canPickExisting
+                ? 'Búscate en la lista del establecimiento o regístrate si eres nuevo.'
+                : 'Completa tus datos para generar o actualizar tu Carné QR.',
+              layout: 'inline'
+            }) : ''}
+            ${canPickExisting ? `
+              <div class="card" style="padding:0.95rem 1.1rem;margin-bottom:0.75rem;">
+                <div class="field" style="margin-bottom:0.6rem;">
+                  <label for="swiz-link-select">Elige tu nombre</label>
+                  <select id="swiz-link-select" class="select">
+                    <option value="">Selecciona tu perfil...</option>
+                    ${students.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')).map((st) => `<option value="${esc(st.id)}">${esc(st.fullName)} (${esc(st.grade)} ${esc(st.section)})</option>`).join('')}
+                  </select>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                  <button type="button" id="swiz-link-btn" class="btn btn-primary btn-sm">Soy este estudiante</button>
+                  ${sections.length ? '<button type="button" id="swiz-new-mode-btn" class="btn btn-sm">Soy estudiante nuevo</button>' : ''}
+                </div>
+              </div>
+            ` : `
+              ${!me && !sections.length ? `
+                <div class="empty-state">Aún no hay grados configurados en el centro. Pide a Dirección que cree las secciones para poder registrarte.</div>
+              ` : `
+                <form id="swiz-profile-form" class="card" style="padding:1rem 1.15rem;">
+                  <div class="field">
+                    <label for="swiz-name">Nombre completo</label>
+                    <input id="swiz-name" class="input" value="${esc(me ? me.fullName : '')}" placeholder="Ej. Sofía Morales" required />
+                  </div>
+                  ${!me ? `
+                    <div class="field">
+                      <label for="swiz-sec">Grado y Sección</label>
+                      <select id="swiz-sec" class="select" required>
+                        <option value="">Selecciona tu grado y sección...</option>
+                        ${sections.map((p) => `<option value="${esc(`${p.grade}|||${p.section}`)}">${esc(p.grade)} · Sección ${esc(p.section)}</option>`).join('')}
+                      </select>
+                    </div>
+                  ` : ''}
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="swiz-email">Correo (opcional)</label>
+                      <input id="swiz-email" type="email" class="input" value="${esc((me && me.email) || ctx.session?.email || '')}" placeholder="estudiante@colegio.edu" />
+                    </div>
+                    <div class="field">
+                      <label for="swiz-phone">Teléfono de encargado (opcional)</label>
+                      <input id="swiz-phone" class="input" value="${esc((me && me.guardianPhone) || '')}" placeholder="Ej. 5555-0000" />
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary btn-sm">Guardar mis datos</button>
+                    ${editMode ? '<button type="button" id="swiz-cancel-edit" class="btn btn-sm">Cancelar</button>' : ''}
+                    ${createNewMode && students.length ? '<button type="button" id="swiz-back-pick" class="btn btn-sm">Volver a la lista</button>' : ''}
+                  </div>
+                </form>
+              `}
+            `}
+          `;
+          footer = `
+            <button type="button" id="swiz-prev" class="btn btn-sm">← Anterior</button>
+            <button type="button" id="swiz-next" class="btn-duo-cta">Continuar</button>
+          `;
+        }
+      } else if (step === 2) {
+        inner = `
+          ${L ? L.render({
+            mood: 'clipboard',
+            size: 78,
+            speech: 'Aquí siempre encuentras tu Carné QR y tu horario actualizado.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
+            <h3 style="margin:0 0 0.55rem;">Carné QR y Horario</h3>
+            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
+              <li><strong>Carné QR:</strong> Muéstralo en la entrada o a tu docente para registrar tu asistencia en un segundo.</li>
+              <li><strong>Horario (Solo hoy / Semana):</strong> Revisa qué clase toca en este momento, en qué salón es y qué sigue después.</li>
+              <li><strong>Descargar o imprimir:</strong> Puedes guardar tu horario en Excel o imprimirlo cuando quieras.</li>
+            </ul>
+          </div>
+        `;
+        footer = `
+          <button type="button" id="swiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="swiz-next" class="btn-duo-cta">Continuar</button>
+        `;
+      } else {
+        inner = `
+          ${L ? L.render({
+            mood: 'celebrate',
+            size: 78,
+            speech: '¡Listo! Ya sabes dónde ver tus tareas, avisos y archivos de clase.',
+            layout: 'inline'
+          }) : ''}
+          <div class="card" style="padding:1rem 1.2rem;margin-top:0.35rem;">
+            <h3 style="margin:0 0 0.55rem;">Tareas, Avisos y Formatos</h3>
+            <ul style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:0.92rem;color:var(--text-muted);">
+              <li><strong>Tareas y Formatos:</strong> Consulta tus entregas pendientes y abre las guías o archivos que suban tus docentes.</li>
+              <li><strong>Tablón de Avisos:</strong> Lee los comunicados importantes y toca <strong>✓ Enterado</strong> para confirmar.</li>
+              <li><strong>Racha de puntualidad:</strong> Llega a tiempo cada día para mantener tu racha activa.</li>
+            </ul>
+          </div>
+        `;
+        footer = `
+          <button type="button" id="swiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="swiz-done" class="btn-duo-cta">¡Listo, ir a mi portal!</button>
+        `;
+      }
+
+      ctx.openModal(`
+        ${topHtml}
+        <div class="duo-stage-body"><div class="duo-stage-inner">${inner}</div></div>
+        <div class="duo-stage-bottom"><div class="duo-stage-bottom-inner">${footer}</div></div>
+      `, (modal) => {
+        if (L) L.bindInteractive(modal);
+        const start = modal.querySelector('#swiz-start');
+        if (start) {
+          start.addEventListener('click', () => {
+            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            setTimeout(() => { step = 1; draw(); }, 280);
+          });
+        }
+        const prevTop = modal.querySelector('#swiz-prev-top');
+        if (prevTop) prevTop.addEventListener('click', () => { step--; draw(); });
+        const prev = modal.querySelector('#swiz-prev');
+        if (prev) prev.addEventListener('click', () => { step--; draw(); });
+        const next = modal.querySelector('#swiz-next');
+        if (next) next.addEventListener('click', () => { step++; draw(); });
+        const done = modal.querySelector('#swiz-done');
+        if (done) {
+          done.addEventListener('click', () => {
+            db.updateSettings({ studentWizardDismissed: true });
+            ctx.closeModal();
+            ctx.render();
+          });
+        }
+
+        const editBtn = modal.querySelector('#swiz-edit-btn');
+        if (editBtn) editBtn.addEventListener('click', () => { editMode = true; draw(); });
+        const cancelEdit = modal.querySelector('#swiz-cancel-edit');
+        if (cancelEdit) cancelEdit.addEventListener('click', () => { editMode = false; draw(); });
+        const newModeBtn = modal.querySelector('#swiz-new-mode-btn');
+        if (newModeBtn) newModeBtn.addEventListener('click', () => { createNewMode = true; draw(); });
+        const backPickBtn = modal.querySelector('#swiz-back-pick');
+        if (backPickBtn) backPickBtn.addEventListener('click', () => { createNewMode = false; draw(); });
+
+        const linkBtn = modal.querySelector('#swiz-link-btn');
+        if (linkBtn) {
+          linkBtn.addEventListener('click', () => {
+            const sel = modal.querySelector('#swiz-link-select');
+            const pickedId = sel ? sel.value : '';
+            if (!pickedId) { ctx.toast('Selecciona tu nombre de la lista.'); return; }
+            if (ctx.session?.email) {
+              try { db.updateStudent(pickedId, { email: ctx.session.email }); } catch (_) {}
+            }
+            ctx.session.userId = pickedId;
+            ctx.toast('Perfil estudiantil vinculado.');
+            draw();
+          });
+        }
+
+        const form = modal.querySelector('#swiz-profile-form');
+        if (form) {
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fullName = modal.querySelector('#swiz-name').value.trim();
+            const email = modal.querySelector('#swiz-email').value.trim();
+            const guardianPhone = modal.querySelector('#swiz-phone').value.trim();
+            if (!fullName) { ctx.toast('Escribe tu nombre completo.'); return; }
+            if (me) {
+              db.updateStudent(me.id, { fullName, email, guardianPhone });
+              ctx.session.userId = me.id;
+            } else {
+              const secVal = modal.querySelector('#swiz-sec')?.value || '';
+              const [grade, section] = secVal.split('|||');
+              if (!grade || !section) { ctx.toast('Selecciona tu grado y sección.'); return; }
+              const [created] = db.bulkAddStudents(fullName, grade, section);
+              if (created) {
+                db.updateStudent(created.id, { email, guardianPhone });
+                ctx.session.userId = created.id;
+              }
+            }
+            editMode = false;
+            createNewMode = false;
+            ctx.toast('Datos guardados.');
+            draw();
+          });
+        }
+      }, { fullscreen: true });
+    }
+
+    draw();
   }
 
   function openRoleGuide(ctx, role = 'director') {
+    if (role === 'teacher') {
+      openTeacherWizard(ctx);
+      return;
+    }
     if (role === 'student') {
-      renderTourModal(ctx, {
-        welcomeSpeech: '¡Hola! Soy Listen. Así usas tu Portal Estudiantil.',
-        steps: [
-          {
-            mood: 'clipboard',
-            speech: 'Aquí siempre tienes a la mano tu horario actualizado.',
-            title: 'Tu Horario y Clases de Hoy',
-            points: [
-              'Alterna entre <strong>Semana</strong> y <strong>Solo hoy</strong> para ver tu clase en curso.',
-              'También puedes imprimir tu horario o descargarlo en Excel.'
-            ]
-          },
-          {
-            mood: 'thinking',
-            speech: 'Revisa los avisos importantes y confirma con Enterado.',
-            title: 'Avisos, Tareas y Formatos',
-            points: [
-              'En <strong>Tareas y Formatos</strong> ves tus entregas pendientes y descargas archivos de clase.',
-              'Toca <strong>✓ Enterado</strong> en los avisos de Dirección para avisar que ya los leíste.'
-            ]
-          },
-          {
-            mood: 'celebrate',
-            speech: 'Tu Carné QR sirve para registrar tu asistencia al instante.',
-            title: 'Carné QR y Tutor IA',
-            points: [
-              'Muestra tu <strong>Carné QR</strong> en la entrada o al docente para marcar tu asistencia.',
-              'Si el centro activa el <strong>Tutor IA</strong>, puedes pedir resúmenes y repasos rápidos.'
-            ]
-          }
-        ]
-      });
+      openStudentWizard(ctx);
       return;
     }
 
@@ -997,5 +1503,5 @@
     });
   }
 
-  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openRoleGuide };
+  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openRoleGuide };
 })(window);
