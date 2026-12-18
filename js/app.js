@@ -194,6 +194,8 @@
     let activeBtn = null;
     let startX = 0;
     let startY = 0;
+    let pressedAt = 0;
+    let releaseTimer = null;
     const spawnRipple = (x, y) => {
       const wave = document.createElement('span');
       wave.className = 'go-tap-ripple';
@@ -202,18 +204,32 @@
       document.body.appendChild(wave);
       setTimeout(() => wave.remove(), 520);
     };
+    const clearSquish = (btn) => {
+      if (!btn) return;
+      btn.classList.remove('is-squished');
+      btn.style.removeProperty('--drag-x');
+      btn.style.removeProperty('--drag-y');
+    };
     const release = () => {
       if (!activeBtn) return;
-      activeBtn.classList.remove('is-squished');
-      activeBtn.style.removeProperty('--drag-x');
-      activeBtn.style.removeProperty('--drag-y');
+      const btn = activeBtn;
       activeBtn = null;
+      const wait = Math.max(0, 110 - (Date.now() - pressedAt));
+      if (releaseTimer) clearTimeout(releaseTimer);
+      if (wait > 0) {
+        releaseTimer = setTimeout(() => { clearSquish(btn); releaseTimer = null; }, wait);
+      } else {
+        clearSquish(btn);
+      }
     };
     document.addEventListener('pointerdown', (e) => {
-      const btn = e.target.closest('.btn:not(:disabled), .btn-duo-cta, .nav-item, .tc-tab-btn, .ios-pill-btn, .ios-settings-row, .role-btn, .duo-choice-card, .wiz-search-item');
+      const btn = e.target.closest('.btn:not(:disabled), .btn-duo-cta, .duo-pill-opt, .nav-item, .bottom-nav-item, .tc-tab-btn, .ios-pill-btn, .ios-settings-row, .role-btn, .duo-choice-card, .wiz-search-item');
       if (!btn) return;
       spawnRipple(e.clientX, e.clientY);
+      if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
+      if (activeBtn && activeBtn !== btn) clearSquish(activeBtn);
       activeBtn = btn;
+      pressedAt = Date.now();
       startX = e.clientX;
       startY = e.clientY;
       btn.classList.add('is-squished');

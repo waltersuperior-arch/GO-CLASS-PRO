@@ -2576,15 +2576,15 @@ body {
 .duo-choice-card:active,
 .wiz-search-item:active,
 .is-squished {
-  transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
-  transform: translate3d(var(--drag-x, 0px), calc(var(--drag-y, 0px) + 3px), 0) scale3d(1.07, 0.82, 1);
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28);
+  transition: transform 0.06s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  transform: translate3d(var(--drag-x, 0px), calc(var(--drag-y, 0px) + 3px), 0) scale3d(1.1, 0.78, 1) !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.34) !important;
 }
 
 .btn-duo-cta:active,
 .btn-duo-cta.is-squished {
-  transform: translate3d(var(--drag-x, 0px), calc(var(--drag-y, 0px) + 4px), 0) scale3d(1.06, 0.82, 1);
-  box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.32);
+  transform: translate3d(var(--drag-x, 0px), calc(var(--drag-y, 0px) + 4px), 0) scale3d(1.08, 0.78, 1) !important;
+  box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.38) !important;
 }
 
 /* Onda expansiva visible incluso debajo del dedo en tablets y en PC */
