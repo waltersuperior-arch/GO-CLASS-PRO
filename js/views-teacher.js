@@ -752,9 +752,9 @@
           ` : ''}
 
           <div id="res-dropzone" class="res-dropzone" tabindex="0">
-            <strong>Arrastra y suelta aquí tus archivos PDF o Word (.docx)</strong>
-            <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · Los Word se convierten automáticamente a PDF · o haz clic para elegir</div>
-            <input type="file" id="res-drop-input" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" />
+            <strong>Arrastra y suelta aquí tus archivos PDF</strong>
+            <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · Los Word guárdalos antes como PDF (Archivo → Guardar como → PDF) para conservar tablas e imágenes</div>
+            <input type="file" id="res-drop-input" multiple accept=".pdf,application/pdf" style="display:none;" />
           </div>
 
           ${resList.length === 0 ? (global.__goClassTourActive ? `
@@ -783,19 +783,23 @@
               </div>
             </div>
           ` : `
-            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : 'actividades'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar PDF, Word (.docx) o enlace de Google Drive.</div>
+            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : 'actividades'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar un PDF o enlace de Google Drive.</div>
           `) : `
             <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
               ${resList.map((r, rIdx) => {
                 const icon = r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : '🔗';
                 const fObj = r.folderId ? folders.find((f) => f.id === r.folderId) : null;
                 const isOnlySec = Boolean(r.targetSection);
+                const isStudentVisible = r.visibleToStudents === true;
                 return `<div class="student-row res-drag-row" draggable="true" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;">
                   <div style="min-width:0;">
                     <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
                       <span class="res-drag-handle" title="Arrastra para reordenar">⋮⋮</span>
                       <span style="font-size:0.74rem;font-weight:800;color:var(--text-muted);">${rIdx + 1}.</span>
                       <strong>${icon} ${esc(r.title)}</strong>
+                      <button type="button" class="badge ${isStudentVisible ? 'badge-success' : 'badge-neutral'}" data-toggle-res-visible="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Mostrar u ocultar este recurso para estudiantes">
+                        ${isStudentVisible ? 'Visible para alumnos' : '🔒 Solo docente'}
+                      </button>
                       <button type="button" class="badge ${isOnlySec ? 'badge-warning' : 'badge-primary'}" data-toggle-res-scope="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Cambiar entre todo el grado o solo esta sección">
                         ${isOnlySec ? `Solo ${esc(r.targetSection)}` : `📌 Todo ${esc(activeSection.grade)}`}
                       </button>
@@ -1190,8 +1194,12 @@
       let savedCount = 0;
       for (const file of files) {
         const lower = file.name.toLowerCase();
-        if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
-          ctx.toast(`"${file.name}" omitido: solo PDF o Word (.docx).`);
+        if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
+          ctx.toast(`"${file.name}": guarda tu Word como PDF (Archivo → Guardar como → PDF) para conservar tablas e imágenes, o pega un enlace de Google Docs.`);
+          continue;
+        }
+        if (!lower.endsWith('.pdf')) {
+          ctx.toast(`"${file.name}" omitido: sube un archivo PDF o pega un enlace.`);
           continue;
         }
         if (file.size > global.GoClassFiles.MAX_FILE_BYTES) {
@@ -1200,14 +1208,8 @@
         }
         try {
           const blobId = `BLOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-          const baseTitle = file.name.replace(/\.(pdf|docx)$/i, '');
-          let fileToStore = file;
-          let finalName = file.name;
-          if (lower.endsWith('.docx')) {
-            fileToStore = await global.GoClassFiles.convertDocxToPdfBlob(file, baseTitle);
-            finalName = `${baseTitle}.pdf`;
-          }
-          await global.GoClassFiles.saveBlob(blobId, fileToStore);
+          const baseTitle = file.name.replace(/\.pdf$/i, '');
+          await global.GoClassFiles.saveBlob(blobId, file);
           db.addResource({
             grade: activeSection.grade,
             subject: selectedSubject,
@@ -1216,11 +1218,12 @@
             folderId: resFolderId,
             title: baseTitle,
             fileType: 'pdf',
-            fileName: finalName,
-            fileSize: fileToStore.size,
+            fileName: file.name,
+            fileSize: file.size,
             blobId,
             externalUrl: '',
-            pinnedToUnit: true
+            pinnedToUnit: true,
+            visibleToStudents: false
           });
           savedCount++;
         } catch (err) {
@@ -1325,20 +1328,24 @@
               </div>
             ` : ''}
             <div class="field">
-              <label for="nr-file">Subir archivo PDF o Word (.docx) — Máximo 5 MB</label>
-              <input id="nr-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="input" />
+              <label for="nr-file">Subir archivo PDF — Máximo 5 MB</label>
+              <input id="nr-file" type="file" accept=".pdf,application/pdf" class="input" />
+              <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.2rem;">Si tienes un Word con tablas o imágenes, guárdalo como PDF primero para conservar su diseño exacto.</div>
             </div>
             <div class="field">
               <label for="nr-url">O pegar enlace de Google Drive / Docs (0 MB, visible en todos tus dispositivos)</label>
               <input id="nr-url" type="url" class="input" placeholder="https://drive.google.com/..." />
             </div>
             <div class="field">
-              <label for="nr-scope">Visible en</label>
+              <label for="nr-scope">Secciones</label>
               <select id="nr-scope" class="select">
                 <option value="">Todas las secciones de ${esc(activeSection.grade)} (${esc(db.getUnitLabel(activeResUnit))})</option>
                 <option value="${esc(activeSection.section)}">Solo ${esc(activeSection.grade)} · ${esc(activeSection.section)}</option>
               </select>
             </div>
+            <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.86rem;font-weight:700;margin-bottom:0.85rem;cursor:pointer;">
+              <input id="nr-visible-students" type="checkbox" /> Visible para estudiantes (si no marcas, solo lo verás tú)
+            </label>
             <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
               <button type="button" class="btn" data-close-modal>Cancelar</button>
               <button type="submit" class="btn btn-primary">Guardar</button>
@@ -1352,8 +1359,9 @@
             const file = modal.querySelector('#nr-file').files?.[0] || null;
             const url = modal.querySelector('#nr-url').value.trim();
             const targetSection = modal.querySelector('#nr-scope')?.value || '';
+            const visibleToStudents = Boolean(modal.querySelector('#nr-visible-students')?.checked);
             const pinnedToUnit = !targetSection;
-            if (!file && !url) return ctx.toast('Sube un archivo PDF/Word o pega un enlace.');
+            if (!file && !url) return ctx.toast('Sube un archivo PDF o pega un enlace.');
 
             try {
               let blobId = '';
@@ -1362,23 +1370,20 @@
               let fileSize = 0;
               if (file) {
                 const lower = file.name.toLowerCase();
-                if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
-                  return ctx.toast('Solo se admiten archivos PDF o Word (.docx).');
+                if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
+                  return ctx.toast('Guarda tu Word como PDF (Archivo → Guardar como → PDF) para conservar tablas e imágenes, o pega un enlace de Google Docs.');
+                }
+                if (!lower.endsWith('.pdf')) {
+                  return ctx.toast('Solo se admiten archivos PDF o enlaces.');
                 }
                 if (file.size > global.GoClassFiles.MAX_FILE_BYTES) {
                   return ctx.toast('El archivo supera el límite de 5 MB. Usa un enlace de Google Drive.');
                 }
                 blobId = `BLOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-                let fileToStore = file;
-                let finalName = file.name;
-                if (lower.endsWith('.docx')) {
-                  fileToStore = await global.GoClassFiles.convertDocxToPdfBlob(file, title);
-                  finalName = file.name.replace(/\.docx$/i, '.pdf');
-                }
-                await global.GoClassFiles.saveBlob(blobId, fileToStore);
+                await global.GoClassFiles.saveBlob(blobId, file);
                 fileType = 'pdf';
-                fileName = finalName;
-                fileSize = fileToStore.size;
+                fileName = file.name;
+                fileSize = file.size;
               }
               db.addResource({
                 grade: activeSection.grade,
@@ -1393,7 +1398,8 @@
                 blobId,
                 externalUrl: url,
                 pinnedToUnit,
-                targetSection
+                targetSection,
+                visibleToStudents
               });
               if (ctx.sound) ctx.sound.success();
               ctx.closeModal();
@@ -1408,6 +1414,17 @@
     }
     container.querySelectorAll('[data-del-res]').forEach((b) => {
       b.addEventListener('click', () => { db.deleteResource(b.dataset.delRes); ctx.render(); });
+    });
+    container.querySelectorAll('[data-toggle-res-visible]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const r = (state.resources || []).find((x) => x.id === b.dataset.toggleResVisible);
+        if (!r) return;
+        const nextVis = r.visibleToStudents !== true;
+        db.updateResource(r.id, { visibleToStudents: nextVis });
+        if (ctx.sound) ctx.sound.tap();
+        ctx.toast(nextVis ? 'Recurso visible para estudiantes.' : 'Recurso oculto (solo visible para docente).');
+        ctx.render();
+      });
     });
     container.querySelectorAll('[data-toggle-res-scope]').forEach((b) => {
       b.addEventListener('click', () => {

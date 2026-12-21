@@ -2099,7 +2099,7 @@
       this._persist('delete-resource-folder');
     }
 
-    addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '' }) {
+    addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '', visibleToStudents = false }) {
       const cleanTitle = String(title || '').trim();
       if (!cleanTitle) throw new Error('Escribe un título para el recurso.');
       if (!Array.isArray(this.state.resources)) this.state.resources = [];
@@ -2116,6 +2116,7 @@
         category, // 'contenido' | 'actividad'
         folderId: String(folderId || '').trim(),
         targetSection: String(targetSection || '').trim(), // '' = todas las secciones del grado
+        visibleToStudents: Boolean(visibleToStudents), // false = solo docente por defecto
         title: cleanTitle,
         fileType, // 'pdf' | 'docx' | 'link'
         fileName: String(fileName || '').trim(),

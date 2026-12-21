@@ -88,7 +88,7 @@
     const todayIso = t.getCurrentDate().toISOString().slice(0, 10);
 
     const myResources = (state.resources || []).filter(
-      (r) => r.grade === student.grade && (!r.targetSection || r.targetSection === student.section)
+      (r) => r.visibleToStudents === true && r.grade === student.grade && (!r.targetSection || r.targetSection === student.section)
     );
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const scn = (name, size = 96) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
