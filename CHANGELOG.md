@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Sin alertas de asistencia al abrir un período de otro día (`js/views-teacher.js`):** Al entrar a una clase de otro día desde el calendario semanal (para adelantar archivos, temas o tareas), se ocultan el cuadro `Lista` y el aviso de asistencia de hoy, mostrando solo la etiqueta limpia `📅 [Día]`. En el día actual todo sigue igual.
 - **Etiqueta `Inicio` en lugar de `Hoy` (`js/app.js`, `js/views-teacher.js`):** Renombrado el botón principal del menú lateral y los botones `← Volver a Inicio` / `← Inicio` para mayor claridad.
 - **Auditoría y sincronización de textos en Asistentes (`js/views-wizard.js`):** Verificados todos los selectores Spotlight (0 rotos tras los cambios de KPI, árbol de carpetas y `Hoy`) y actualizados los textos de `Clase`, `Lista` y `Recursos` para coincidir con los cuadros KPI sin puntito, privacidad por defecto y pestaña `Anuncios`.
 - **Limpieza visual en cuadros KPI del Aula (`styles.css`):** Ocultado el puntito redundante de la esquina en `.tc-tabs.tc-stat-tiles` (el borde y el contador `0/25` en rojo ya indican claramente la alerta).

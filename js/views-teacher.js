@@ -516,6 +516,7 @@
     const attMap = db.getTodayAttendanceMap('daily', 'daily');
     const officeLateSet = db.getTodayOfficeLateSet();
     const isOtherDayPeriod = Boolean(enteredFromDayKey && enteredFromDayKey !== todayKey);
+    if (isOtherDayPeriod && teacherTab === 'lista') teacherTab = 'clase';
     const attendanceLocked = isOtherDayPeriod || (dailyAttStatus.complete && !unlockAttendanceEdit);
     const todayAbsents = sectionStudents.filter((st) => {
       const s = attMap.get(st.id)?.status;
@@ -552,6 +553,7 @@
     if (teacherTab === 'clase') {
       tabBody = `
         <div style="display:flex;flex-direction:column;gap:0.85rem;">
+          ${!isOtherDayPeriod ? `
           <!-- PASO 1: ASISTENCIA DEL DÍA -->
           <section class="card ${!dailyAttStatus.complete && sectionStudents.length > 0 ? 'att-urgent-pulse' : ''}" style="padding:0.85rem 1rem;${dailyAttStatus.complete ? 'border-left:4px solid var(--success);' : ''}">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
@@ -574,6 +576,7 @@
                 : '<button type="button" id="go-pass-att-btn" class="btn btn-sm">Ver lista</button>'}
             </div>
           </section>
+          ` : ''}
 
           <!-- PASO 2: LO QUE DEJASTE EN LA CLASE ANTERIOR (Lunes -> Miércoles) -->
           ${(progress.whereWeLeftOff || progress.nextClassPending || pendingReminders.length > 0 || hasGradeAlerts) ? `
@@ -1122,25 +1125,28 @@
           ` : `<span class="badge ${hasAssignedClassHere ? 'badge-primary' : 'badge-neutral'}">${esc(selectedSubject || 'Sin clase asignada')}</span>`}
         </div>
         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
+          ${isOtherDayPeriod ? `<span class="badge badge-neutral">📅 ${esc(t.getDayLabel(enteredFromDayKey))}</span>` : ''}
           ${activeRoom ? `<span class="badge badge-neutral">${esc(activeRoom)}</span>` : ''}
-          ${periodStatus.currentPeriod ? `<span class="badge badge-success">${formatCountdown(periodStatus.remainingMinutes)} restantes</span>` : ''}
+          ${!isOtherDayPeriod && periodStatus.currentPeriod ? `<span class="badge badge-success">${formatCountdown(periodStatus.remainingMinutes)} restantes</span>` : ''}
           <button type="button" id="open-classroom-tools-btn" class="btn btn-sm btn-primary">${global.GoClassIcons ? global.GoClassIcons.icon('sliders', 14) : ''} Herramientas</button>
         </div>
       </div>
 
-      <div class="tc-tabs tc-stat-tiles" role="tablist">
+      <div class="tc-tabs tc-stat-tiles" role="tablist" ${isOtherDayPeriod ? 'style="grid-template-columns:repeat(4, minmax(0, 1fr));"' : ''}>
         <button type="button" class="tc-tab-btn ${teacherTab === 'clase' ? 'is-active' : ''}" data-tc-tab="clase">
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('book', 13) : ''} Clase</span>
           <span class="tc-tile-num">${esc(tileClassVal)}</span>
           <span class="tc-tile-sub">${topics.length > 0 ? 'Temas' : 'Unidad actual'}</span>
           ${pendingReminders.length ? '<span class="tc-tab-dot"></span>' : ''}
         </button>
+        ${!isOtherDayPeriod ? `
         <button type="button" class="tc-tab-btn ${teacherTab === 'lista' ? 'is-active' : ''} ${!dailyAttStatus.complete && sectionStudents.length ? 'is-urgent' : ''}" data-tc-tab="lista">
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('checkSquare', 13) : ''} Lista</span>
           <span class="tc-tile-num">${dailyAttStatus.count}/${sectionStudents.length}</span>
           <span class="tc-tile-sub">${dailyAttStatus.complete ? 'Listo' : 'Hoy'}</span>
           ${!dailyAttStatus.complete && sectionStudents.length ? '<span class="tc-tab-dot is-danger"></span>' : ''}
         </button>
+        ` : ''}
         <button type="button" class="tc-tab-btn ${teacherTab === 'recursos' ? 'is-active' : ''}" data-tc-tab="recursos">
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('folder', 13) : ''} Recursos</span>
           <span class="tc-tile-num">${tileResCount}</span>
