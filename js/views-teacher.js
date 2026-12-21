@@ -1102,6 +1102,14 @@
       `;
     }
 
+    const tileResCount = hasAssignedClassHere
+      ? (state.resources || []).filter((r) => r.grade === activeSection.grade && String(r.subject || '').toLowerCase() === selectedSubject.toLowerCase()).length
+      : 0;
+    const tileTasksCount = (state.assignmentLogs || []).filter(
+      (a) => a.grade === activeSection.grade && a.section === activeSection.section && (!hasAssignedClassHere || String(a.subject || '').toLowerCase() === selectedSubject.toLowerCase())
+    ).length;
+    const tileClassVal = topics.length > 0 ? `${Math.min(progress.currentTopicIndex + 1, topics.length)}/${topics.length}` : db.getUnitLabel(activeResUnit).replace('Unidad ', 'U.');
+
     container.innerHTML = `
       <div class="card grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;padding:0.75rem 1rem;">
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
@@ -1120,12 +1128,35 @@
         </div>
       </div>
 
-      <div class="tc-tabs" role="tablist">
-        <button type="button" class="tc-tab-btn ${teacherTab === 'clase' ? 'is-active' : ''}" data-tc-tab="clase">${global.GoClassIcons ? global.GoClassIcons.icon('book', 15) : ''} Clase ${pendingReminders.length ? '<span class="tc-tab-dot"></span>' : ''}</button>
-        <button type="button" class="tc-tab-btn ${teacherTab === 'lista' ? 'is-active' : ''}" data-tc-tab="lista">${global.GoClassIcons ? global.GoClassIcons.icon('checkSquare', 15) : ''} Lista ${!dailyAttStatus.complete && sectionStudents.length ? '<span class="tc-tab-dot is-danger"></span>' : ''}</button>
-        <button type="button" class="tc-tab-btn ${teacherTab === 'recursos' ? 'is-active' : ''}" data-tc-tab="recursos">${global.GoClassIcons ? global.GoClassIcons.icon('folder', 15) : ''} Recursos</button>
-        <button type="button" class="tc-tab-btn ${teacherTab === 'cuadros' ? 'is-active' : ''}" data-tc-tab="cuadros">${global.GoClassIcons ? global.GoClassIcons.icon('chart', 15) : ''} Cuadros ${hasGradeAlerts ? '<span class="tc-tab-dot"></span>' : ''}</button>
-        <button type="button" class="tc-tab-btn ${teacherTab === 'tareas' ? 'is-active' : ''}" data-tc-tab="tareas">${global.GoClassIcons ? global.GoClassIcons.icon('edit', 15) : ''} Tareas</button>
+      <div class="tc-tabs tc-stat-tiles" role="tablist">
+        <button type="button" class="tc-tab-btn ${teacherTab === 'clase' ? 'is-active' : ''}" data-tc-tab="clase">
+          <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('book', 13) : ''} Clase</span>
+          <span class="tc-tile-num">${esc(tileClassVal)}</span>
+          <span class="tc-tile-sub">${topics.length > 0 ? 'Temas' : 'Unidad'}</span>
+          ${pendingReminders.length ? '<span class="tc-tab-dot"></span>' : ''}
+        </button>
+        <button type="button" class="tc-tab-btn ${teacherTab === 'lista' ? 'is-active' : ''} ${!dailyAttStatus.complete && sectionStudents.length ? 'is-urgent' : ''}" data-tc-tab="lista">
+          <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('checkSquare', 13) : ''} Lista</span>
+          <span class="tc-tile-num">${dailyAttStatus.count}/${sectionStudents.length}</span>
+          <span class="tc-tile-sub">${dailyAttStatus.complete ? 'Listo' : 'Hoy'}</span>
+          ${!dailyAttStatus.complete && sectionStudents.length ? '<span class="tc-tab-dot is-danger"></span>' : ''}
+        </button>
+        <button type="button" class="tc-tab-btn ${teacherTab === 'recursos' ? 'is-active' : ''}" data-tc-tab="recursos">
+          <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('folder', 13) : ''} Recursos</span>
+          <span class="tc-tile-num">${tileResCount}</span>
+          <span class="tc-tile-sub">Archivos</span>
+        </button>
+        <button type="button" class="tc-tab-btn ${teacherTab === 'cuadros' ? 'is-active' : ''}" data-tc-tab="cuadros">
+          <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('chart', 13) : ''} Cuadros</span>
+          <span class="tc-tile-num">${sectionActivities.length}</span>
+          <span class="tc-tile-sub">Actividades</span>
+          ${hasGradeAlerts ? '<span class="tc-tab-dot"></span>' : ''}
+        </button>
+        <button type="button" class="tc-tab-btn ${teacherTab === 'tareas' ? 'is-active' : ''}" data-tc-tab="tareas">
+          <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('edit', 13) : ''} Tareas</span>
+          <span class="tc-tile-num">${tileTasksCount}</span>
+          <span class="tc-tile-sub">Activas</span>
+        </button>
       </div>
 
       ${tabBody}
