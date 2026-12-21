@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Resaltado verde permanente para recursos visibles a alumnos (`js/views-teacher.js`, `styles.css`):** Todo recurso marcado como visible para estudiantes ahora cambia toda su tarjeta a tono verde suave con franja izquierda de `5px` y etiqueta sólida `👁️ VISIBLE PARA ALUMNOS` (en modo claro y oscuro), mientras que los privados mantienen franja neutra `🔒 Solo docente`.
 - **Aislamiento estricto por materias asignadas del docente (`js/views-teacher.js`):** El selector de materias, `Recursos` (`Contenidos`, `Actividades`, `Material`) y `Cuadros` ahora filtran únicamente las materias asignadas a ese docente en el horario (o suplencias de hoy), bloqueando el acceso y subida de archivos en secciones/materias ajenas para evitar filtraciones entre docentes.
 - **Pestaña `🧰 Material` + selector múltiple de secciones (`js/data-adapter.js`, `js/views-teacher.js`, `js/views-student.js`):** Agregada la categoría `Material` junto a `Contenidos` y `Actividades`, y casillas por sección (`targetSections`) al subir o editar cualquier recurso para elegir exactamente en qué secciones está disponible.
 - **Subida de Excel de notas en `Cuadros` (`js/views-teacher.js`):** Agregada sección privada `Mi Excel de Notas` dentro de la pestaña `Cuadros` para subir archivos `.xlsx`, `.xls` o `.csv` (máx. 5 MB) o enlaces de Google Sheets, siempre ocultos para estudiantes, con descarga directa y eliminación.

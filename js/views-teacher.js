@@ -828,14 +828,14 @@
                 const fObj = r.folderId ? folders.find((f) => f.id === r.folderId) : null;
                 const isOnlySec = Boolean(r.targetSection || (Array.isArray(r.targetSections) && r.targetSections.length > 0 && r.targetSections.length < gradeSections.length));
                 const isStudentVisible = r.visibleToStudents === true;
-                return `<div class="student-row res-drag-row" draggable="true" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;">
+                return `<div class="student-row res-drag-row ${isStudentVisible ? 'res-row-public' : 'res-row-private'}" draggable="true" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;">
                   <div style="min-width:0;">
                     <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
                       <span class="res-drag-handle" title="Arrastra para reordenar">⋮⋮</span>
                       <span style="font-size:0.74rem;font-weight:800;color:var(--text-muted);">${rIdx + 1}.</span>
                       <strong>${icon} ${esc(r.title)}</strong>
-                      <button type="button" class="badge ${isStudentVisible ? 'badge-success' : 'badge-neutral'}" data-toggle-res-visible="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Mostrar u ocultar este recurso para estudiantes">
-                        ${isStudentVisible ? 'Visible para alumnos' : '🔒 Solo docente'}
+                      <button type="button" class="badge ${isStudentVisible ? 'badge-success res-vis-pill-on' : 'badge-neutral'}" data-toggle-res-visible="${esc(r.id)}" style="font-size:0.68rem;border:none;cursor:pointer;font-weight:800;" title="Mostrar u ocultar este recurso para estudiantes">
+                        ${isStudentVisible ? '👁️ VISIBLE PARA ALUMNOS' : '🔒 Solo docente'}
                       </button>
                       <button type="button" class="badge ${isOnlySec ? 'badge-warning' : 'badge-primary'}" data-toggle-res-scope="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Elegir en qué secciones está disponible">
                         ${isOnlySec ? esc(formatResScope(r)) : `📌 ${esc(formatResScope(r))}`}
