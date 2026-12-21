@@ -192,7 +192,7 @@
         <section class="card">
           <div class="card-header">
             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-              <button type="button" id="tc-back-home" class="btn btn-sm btn-primary">← Volver a Hoy</button>
+              <button type="button" id="tc-back-home" class="btn btn-sm btn-primary">← Volver a Inicio</button>
               <h3 class="card-title">🗓️ Mi Horario Semanal · ${esc(activeTeacher.fullName)}</h3>
             </div>
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
@@ -1113,7 +1113,7 @@
     container.innerHTML = `
       <div class="card grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;padding:0.75rem 1rem;">
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-          <button type="button" id="tc-back-home" class="btn btn-sm">← Hoy</button>
+          <button type="button" id="tc-back-home" class="btn btn-sm">← Inicio</button>
           <strong style="font-size:1rem;">${esc(activeSection.grade)} · ${esc(activeSection.section)}</strong>
           ${sectionSubjects.length > 1 ? `
             <select id="teacher-subject-select" class="select" style="width:auto;padding:0.28rem 0.55rem;font-size:0.82rem;">

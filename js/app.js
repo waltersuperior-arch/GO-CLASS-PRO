@@ -393,7 +393,7 @@
     }
     if (role === 'teacher') {
       return [
-        { id: 'teacher-classroom', icon: ico('home', 19), label: 'Hoy' }
+        { id: 'teacher-classroom', icon: ico('home', 19), label: 'Inicio' }
       ];
     }
     if (role === 'student') {
