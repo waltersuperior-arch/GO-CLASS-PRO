@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Pulso rojo completo en cuadro `Lista` cuando falta asistencia (`styles.css`):** Ahora toda la tarjeta `Lista` (fondo, borde y texto) parpadea entre rojo sólido con texto blanco y rojo suave con texto rojo oscuro hasta que se complete la asistencia.
 - **Banner duplicado de asistencia eliminado en `Clase` (`js/views-teacher.js`):** El aviso rojo `Paso 1 · Asistencia de hoy` se quitó de `Clase` y su acción quedó integrada directamente en el cuadro KPI **`Lista`** (`0/25 · Pasar asistencia` / `25/25 · Completa`).
 - **Bloqueo de privacidad entre estudiantes (`js/views-student.js`):** Cuando la sesión está vinculada a un estudiante real (`ctx.session.userId`), se oculta el selector de compañeros (`#student-switcher`) y se fija exclusivamente a su propio perfil, evitando acceso a asistencia, carné QR, notas o tareas personales de otros alumnos.
 - **Cuadros KPI en las pestañas del Portal Estudiantil (`js/views-student.js`, `styles.css`):** Actualizadas `Horario` (clases de hoy, azul), `Tareas` (tareas y recursos, verde) y `Carné` (`QR` y tutor, morado) al mismo estilo de tarjetas dashboard con número en vivo.
