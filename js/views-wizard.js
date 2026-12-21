@@ -2063,7 +2063,7 @@
         title: 'Pestaña Clase (Temas y Bitácora)',
         text: 'Aquí planificas tus temas y anotas qué avance llevas en cada sección.',
         badges: [
-          { color: '#f59e0b', label: 'Punto en Clase = Recordatorio pendiente' }
+          { color: '#3b82f6', label: 'Muestra tu progreso de temas o unidad actual' }
         ],
         prepare: () => {
           if (!document.querySelector('[data-tc-tab]')) {
@@ -2080,8 +2080,8 @@
         title: 'Pestaña Lista (Asistencia)',
         text: 'Aquí marcas asistencia diaria o abres el escáner de carnés QR.',
         badges: [
-          { color: '#ef4444', label: 'Punto rojo = Falta pasar asistencia' },
-          { color: '#22c55e', label: 'Sin punto = Asistencia completa' }
+          { color: '#ef4444', label: 'Cuadro rojo = Falta pasar asistencia' },
+          { color: '#22c55e', label: 'Cuadro verde = Asistencia completa' }
         ],
         prepare: () => {
           const tab = document.querySelector('[data-tc-tab="lista"]');
@@ -2118,8 +2118,8 @@
         mood: 'teacher',
         selector: '[data-tc-tab="recursos"]',
         skipIfMissing: true,
-        title: 'Pestaña Recursos (PDF, Word y Excel)',
-        text: 'Sube guías PDF, documentos Word o enlaces de Excel/Drive para que tus alumnos los abran en el laboratorio.',
+        title: 'Pestaña Recursos (Carpetas y Anuncios)',
+        text: 'Organiza archivos en carpetas y subcarpetas, crea pestañas propias o publica Anuncios con enlaces. Todo se guarda como Solo docente hasta que lo marques en verde para tus alumnos.',
         prepare: () => {
           const tab = document.querySelector('[data-tc-tab="recursos"]');
           if (tab && !tab.classList.contains('is-active')) tab.click();

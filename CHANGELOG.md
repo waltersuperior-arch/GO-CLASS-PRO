@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Auditoría y sincronización de textos en Asistentes (`js/views-wizard.js`):** Verificados todos los selectores Spotlight (0 rotos tras los cambios de KPI, árbol de carpetas y `Hoy`) y actualizados los textos de `Clase`, `Lista` y `Recursos` para coincidir con los cuadros KPI sin puntito, privacidad por defecto y pestaña `Anuncios`.
 - **Limpieza visual en cuadros KPI del Aula (`styles.css`):** Ocultado el puntito redundante de la esquina en `.tc-tabs.tc-stat-tiles` (el borde y el contador `0/25` en rojo ya indican claramente la alerta).
 - **Cuadros KPI unificados en Dirección y Estudiante (`styles.css`):** Actualizado `.kpi-card` con el mismo estilo de tarjeta dashboard redondeada (`border-radius: 18px`, borde completo de `2px` en el color `--kpi-accent` y fondo marino profundo en modo oscuro) sin peso extra.
 - **Etiqueta clara en cuadro `Clase` (`js/views-teacher.js`):** Cambiado `U.I` (que parecía "UI") por el número de unidad (`1` / `Unidad actual`) cuando aún no hay temas cargados.
