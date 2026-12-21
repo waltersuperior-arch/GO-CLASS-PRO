@@ -1108,7 +1108,7 @@
     const tileTasksCount = (state.assignmentLogs || []).filter(
       (a) => a.grade === activeSection.grade && a.section === activeSection.section && (!hasAssignedClassHere || String(a.subject || '').toLowerCase() === selectedSubject.toLowerCase())
     ).length;
-    const tileClassVal = topics.length > 0 ? `${Math.min(progress.currentTopicIndex + 1, topics.length)}/${topics.length}` : db.getUnitLabel(activeResUnit).replace('Unidad ', 'U.');
+    const tileClassVal = topics.length > 0 ? `${Math.min(progress.currentTopicIndex + 1, topics.length)}/${topics.length}` : `${activeResUnit}`;
 
     container.innerHTML = `
       <div class="card grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;padding:0.75rem 1rem;">
@@ -1132,7 +1132,7 @@
         <button type="button" class="tc-tab-btn ${teacherTab === 'clase' ? 'is-active' : ''}" data-tc-tab="clase">
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('book', 13) : ''} Clase</span>
           <span class="tc-tile-num">${esc(tileClassVal)}</span>
-          <span class="tc-tile-sub">${topics.length > 0 ? 'Temas' : 'Unidad'}</span>
+          <span class="tc-tile-sub">${topics.length > 0 ? 'Temas' : 'Unidad actual'}</span>
           ${pendingReminders.length ? '<span class="tc-tab-dot"></span>' : ''}
         </button>
         <button type="button" class="tc-tab-btn ${teacherTab === 'lista' ? 'is-active' : ''} ${!dailyAttStatus.complete && sectionStudents.length ? 'is-urgent' : ''}" data-tc-tab="lista">
