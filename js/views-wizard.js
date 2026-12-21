@@ -2127,21 +2127,6 @@
       },
       {
         mood: 'teacher',
-        selector: '[data-tc-tab="cuadros"]',
-        skipIfMissing: true,
-        title: 'Pestaña Cuadros y Plan de Mejora',
-        text: 'Aquí registras notas y detectas al instante quién baja de 60 pts para crear su Plan de Mejora.',
-        badges: [
-          { color: '#ef4444', label: '< 60% = Alerta automática' },
-          { color: '#f59e0b', label: '+ Plan Mejora en 1 toque' }
-        ],
-        prepare: () => {
-          const tab = document.querySelector('[data-tc-tab="cuadros"]');
-          if (tab && !tab.classList.contains('is-active')) tab.click();
-        }
-      },
-      {
-        mood: 'teacher',
         selector: '[data-tc-tab="tareas"]',
         skipIfMissing: true,
         title: 'Pestaña Tareas',

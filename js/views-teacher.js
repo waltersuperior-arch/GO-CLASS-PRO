@@ -517,6 +517,7 @@
     const officeLateSet = db.getTodayOfficeLateSet();
     const isOtherDayPeriod = Boolean(enteredFromDayKey && enteredFromDayKey !== todayKey);
     if (isOtherDayPeriod && teacherTab === 'lista') teacherTab = 'clase';
+    if (teacherTab === 'cuadros') teacherTab = 'clase';
     const attendanceLocked = isOtherDayPeriod || (dailyAttStatus.complete && !unlockAttendanceEdit);
     const todayAbsents = sectionStudents.filter((st) => {
       const s = attMap.get(st.id)?.status;
@@ -1132,7 +1133,7 @@
         </div>
       </div>
 
-      <div class="tc-tabs tc-stat-tiles" role="tablist" ${isOtherDayPeriod ? 'style="grid-template-columns:repeat(4, minmax(0, 1fr));"' : ''}>
+      <div class="tc-tabs tc-stat-tiles" role="tablist" style="grid-template-columns:repeat(${isOtherDayPeriod ? 3 : 4}, minmax(0, 1fr));">
         <button type="button" class="tc-tab-btn ${teacherTab === 'clase' ? 'is-active' : ''}" data-tc-tab="clase">
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('book', 13) : ''} Clase</span>
           <span class="tc-tile-num">${esc(tileClassVal)}</span>
@@ -1151,12 +1152,6 @@
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('folder', 13) : ''} Recursos</span>
           <span class="tc-tile-num">${tileResCount}</span>
           <span class="tc-tile-sub">Archivos</span>
-        </button>
-        <button type="button" class="tc-tab-btn ${teacherTab === 'cuadros' ? 'is-active' : ''}" data-tc-tab="cuadros">
-          <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('chart', 13) : ''} Cuadros</span>
-          <span class="tc-tile-num">${sectionActivities.length}</span>
-          <span class="tc-tile-sub">Actividades</span>
-          ${hasGradeAlerts ? '<span class="tc-tab-dot"></span>' : ''}
         </button>
         <button type="button" class="tc-tab-btn ${teacherTab === 'tareas' ? 'is-active' : ''}" data-tc-tab="tareas">
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('edit', 13) : ''} Tareas</span>
