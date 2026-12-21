@@ -800,14 +800,36 @@
             </div>
           </div>
 
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;margin-bottom:0.7rem;">
-            ${resourceTabs.map((tb) => `
-              <span style="display:inline-flex;align-items:center;gap:0.12rem;">
-                <button type="button" class="btn btn-sm ${resCategory === tb.id ? 'btn-primary' : ''}" data-res-cat="${esc(tb.id)}">${esc(tb.icon)} ${esc(tb.label)}</button>
-                ${resCategory === tb.id && tb.id !== 'anuncio' ? `<button type="button" data-edit-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-size:0.8rem;padding:0 0.15rem;" title="Editar pestaña">✏️</button><button type="button" data-del-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.88rem;padding:0 0.15rem;" title="Eliminar pestaña">×</button>` : ''}
-              </span>
-            `).join('')}
-            <button type="button" id="res-add-tab-btn" class="btn btn-sm" style="border-style:dashed;" title="Crear pestaña personalizada">+ Pestaña</button>
+          <div class="res-tile-grid">
+            ${resourceTabs.map((tb) => {
+              const tabAccentMap = { contenido: '#3b82f6', actividad: '#16a34a', material: '#f59e0b', anuncio: '#e11d48' };
+              const tabAccent = tabAccentMap[tb.id] || '#8b5cf6';
+              const tabIcoMap = { contenido: 'book', actividad: 'edit', material: 'folder', anuncio: 'megaphone' };
+              const tabIcoName = tabIcoMap[tb.id] || (tb.kind === 'anuncio' ? 'megaphone' : 'folder');
+              const tabCount = (state.resources || []).filter(
+                (r) => r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === tb.id && isResInSec(r, activeSection.section)
+              ).length;
+              const isAct = resCategory === tb.id;
+              return `
+                <div class="res-tile-wrap ${isAct ? 'is-active' : ''}" style="--tab-accent:${tabAccent};--tab-soft:color-mix(in srgb, ${tabAccent} 13%, transparent);">
+                  <button type="button" class="res-tile-btn ${isAct ? 'is-active' : ''}" data-res-cat="${esc(tb.id)}">
+                    <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon(tabIcoName, 13) : ''} ${esc(tb.label)}</span>
+                    <span class="tc-tile-num">${tabCount}</span>
+                    <span class="tc-tile-sub">${tb.kind === 'anuncio' ? 'Avisos' : 'Elementos'}</span>
+                  </button>
+                  ${isAct && tb.id !== 'anuncio' ? `
+                    <div class="res-tile-tools">
+                      <button type="button" class="res-tile-tool" data-edit-res-tab="${esc(tb.id)}" title="Editar pestaña">✎</button>
+                      <button type="button" class="res-tile-tool is-del" data-del-res-tab="${esc(tb.id)}" title="Eliminar pestaña">×</button>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+            <button type="button" id="res-add-tab-btn" class="res-tile-btn res-tile-add" title="Crear pestaña personalizada">
+              <span class="res-tile-add-plus">+</span>
+              <span class="tc-tile-sub">Nueva pestaña</span>
+            </button>
           </div>
           ${!activeResTab ? '<div class="empty-state">No hay pestañas visibles. Toca <strong>+ Pestaña</strong> para crear una.</div>' : ''}
 

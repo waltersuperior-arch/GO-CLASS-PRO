@@ -2134,6 +2134,135 @@ body {
   display: none;
 }
 
+/* Cuadros KPI para pestañas internas de Recursos */
+.res-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+}
+
+.res-tile-wrap {
+  position: relative;
+}
+
+.res-tile-btn {
+  width: 100%;
+  min-height: 92px;
+  border: 2px solid color-mix(in srgb, var(--tab-accent, #8b5cf6) 40%, var(--border));
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 0.7rem 0.5rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.16rem;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.res-tile-btn .tc-tile-label {
+  font-size: 0.68rem;
+}
+
+.res-tile-btn .tc-tile-label .ui-icon {
+  color: var(--tab-accent, #8b5cf6);
+}
+
+.res-tile-btn .tc-tile-num {
+  font-size: 1.45rem;
+  color: var(--tab-accent, #8b5cf6);
+}
+
+.res-tile-btn:hover {
+  border-color: var(--tab-accent, #8b5cf6);
+  transform: translateY(-2px);
+}
+
+.res-tile-btn.is-active {
+  background: var(--tab-soft, rgba(139, 92, 246, 0.12));
+  border-color: var(--tab-accent, #8b5cf6);
+  box-shadow: 0 0 0 3px var(--tab-soft, rgba(139, 92, 246, 0.12)), 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="dark"] .res-tile-btn {
+  background: linear-gradient(160deg, rgba(19, 28, 61, 0.96), rgba(12, 19, 42, 0.98));
+  border-color: color-mix(in srgb, var(--tab-accent, #8b5cf6) 62%, transparent);
+}
+
+[data-theme="dark"] .res-tile-btn.is-active {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tab-accent, #8b5cf6) 26%, #0f172a), rgba(15, 23, 42, 0.96));
+  border-color: var(--tab-accent, #8b5cf6);
+}
+
+.res-tile-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  gap: 0.18rem;
+  z-index: 2;
+}
+
+.res-tile-tool {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.res-tile-tool:hover {
+  color: var(--brand-primary);
+  border-color: var(--brand-primary);
+}
+
+.res-tile-tool.is-del:hover {
+  color: #dc2626;
+  border-color: #dc2626;
+}
+
+.res-tile-add {
+  border: 2px dashed var(--border);
+  background: var(--surface-muted);
+  box-shadow: none;
+}
+
+.res-tile-add:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
+
+.res-tile-add-plus {
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .res-tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .res-tile-btn {
+    min-height: 78px;
+  }
+}
+
 @media (max-width: 640px) {
   .tc-tabs.tc-stat-tiles {
     gap: 0.35rem;
