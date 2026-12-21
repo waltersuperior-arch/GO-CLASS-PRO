@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Cuadros KPI unificados en Dirección y Estudiante (`styles.css`):** Actualizado `.kpi-card` con el mismo estilo de tarjeta dashboard redondeada (`border-radius: 18px`, borde completo de `2px` en el color `--kpi-accent` y fondo marino profundo en modo oscuro) sin peso extra.
 - **Etiqueta clara en cuadro `Clase` (`js/views-teacher.js`):** Cambiado `U.I` (que parecía "UI") por el número de unidad (`1` / `Unidad actual`) cuando aún no hay temas cargados.
 - **Botón `🏠 Hoy` del menú lateral ahora sí regresa al inicio (`js/views-teacher.js`, `js/app.js`):** Al tocar `Hoy` estando dentro de una clase o del horario semanal ampliado, vuelve al inicio de Docente en lugar de quedarse bloqueado.
 - **Cuadros KPI en vivo para las pestañas del Aula (`js/views-teacher.js`, `styles.css`):** Actualizadas las 5 pestañas (`Clase`, `Lista`, `Recursos`, `Cuadros`, `Tareas`) a tarjetas cuadradas tipo dashboard con borde de color propio, título superior y **dato real grande en el centro** (progreso de temas, asistencia `X/Y` en rojo si falta, archivos, actividades y tareas activas), sin afectar los tabs compactos de modales.

@@ -446,13 +446,24 @@ textarea {
 }
 
 .kpi-card {
-  padding: 0.85rem 1rem !important;
-  border-top: 3px solid var(--kpi-accent, var(--brand-primary)) !important;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+  padding: 0.9rem 1.05rem !important;
+  border-radius: 18px !important;
+  border: 2px solid color-mix(in srgb, var(--kpi-accent, var(--brand-primary)) 45%, var(--border)) !important;
+  background: var(--surface) !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .kpi-card:hover {
   transform: translateY(-2px);
+  border-color: var(--kpi-accent, var(--brand-primary)) !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.09) !important;
+}
+
+[data-theme="dark"] .kpi-card {
+  background: linear-gradient(160deg, rgba(19, 28, 61, 0.96), rgba(12, 19, 42, 0.98)) !important;
+  border-color: color-mix(in srgb, var(--kpi-accent, var(--brand-primary)) 65%, transparent) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
 .kpi-top {
