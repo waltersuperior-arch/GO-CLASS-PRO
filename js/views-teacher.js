@@ -822,7 +822,43 @@
         </section>
       `;
     } else if (teacherTab === 'cuadros') {
+      const gbFiles = (state.resources || []).filter(
+        (r) =>
+          r.category === 'cuadro' &&
+          r.grade === activeSection.grade &&
+          r.subject.toLowerCase() === selectedSubject.toLowerCase() &&
+          (!r.targetSection || r.targetSection === activeSection.section)
+      );
       tabBody = `
+        <section class="card" style="margin-bottom:0.85rem;">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">📗 Mi Excel de Notas · ${esc(selectedSubject)}</h3>
+              <span style="font-size:0.75rem;color:var(--text-muted);">🔒 Solo visible para ti · .xlsx, .xls, .csv (máx. 5 MB) o enlace de Google Sheets</span>
+            </div>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button type="button" id="gb-upload-excel-btn" class="btn btn-sm btn-primary">+ Subir Excel / Enlace</button>
+            </div>
+          </div>
+          ${gbFiles.length === 0 ? `
+            <div class="empty-state" style="padding:0.9rem;">Aún no has subido tu formato de Excel con notas para ${esc(activeSection.grade)} · ${esc(activeSection.section)}.</div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:0.4rem;">
+              ${gbFiles.map((gf) => `
+                <div class="student-row" style="padding:0.5rem 0.7rem;">
+                  <div style="min-width:0;">
+                    <strong style="word-break:break-word;">${gf.fileType === 'link' ? '🔗' : '📗'} ${esc(gf.title)}</strong>
+                    <div style="font-size:0.74rem;color:var(--text-muted);">${gf.fileName ? `${esc(gf.fileName)}${gf.fileSize ? ` · ${global.GoClassFiles.formatBytes(gf.fileSize)}` : ''}` : 'Google Sheets / Enlace externo'}</div>
+                  </div>
+                  <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm btn-primary" data-dl-gb-file="${esc(gf.id)}">${gf.fileType === 'link' ? 'Abrir ↗' : '⬇️ Descargar'}</button>
+                    <button type="button" class="btn btn-sm btn-danger" data-del-gb-file="${esc(gf.id)}">×</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </section>
         <section class="card">
           <div class="card-header">
             <h3 class="card-title">📊 Cuadros y Plan de Mejora</h3>
@@ -1980,6 +2016,111 @@
         });
       });
     }
+
+    // Cuadros: archivo Excel privado del docente (.xlsx / .xls / .csv / Google Sheets)
+    const gbUploadBtn = container.querySelector('#gb-upload-excel-btn');
+    if (gbUploadBtn) {
+      gbUploadBtn.addEventListener('click', () => {
+        ctx.openModal(`
+          <h3 style="margin-top:0;">📗 Subir Excel de Notas · ${esc(selectedSubject)}</h3>
+          <form id="gb-excel-form">
+            <div class="field">
+              <label for="gbe-title">Nombre del cuadro</label>
+              <input id="gbe-title" class="input" placeholder="ej. Cuadro de Notas Unidad I" required />
+            </div>
+            <div class="field">
+              <label for="gbe-file">Archivo Excel (.xlsx, .xls, .csv) — Máximo 5 MB</label>
+              <input id="gbe-file" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="input" />
+            </div>
+            <div class="field">
+              <label for="gbe-url">O enlace de Google Sheets / Drive (visible en todos tus dispositivos)</label>
+              <input id="gbe-url" type="url" class="input" placeholder="https://docs.google.com/spreadsheets/..." />
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.85rem;">🔒 Privado: este archivo solo lo verás tú.</div>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+              <button type="button" class="btn" data-close-modal>Cancelar</button>
+              <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+          </form>
+        `, (modal) => {
+          modal.querySelector('#gb-excel-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = modal.querySelector('#gbe-title').value.trim();
+            const file = modal.querySelector('#gbe-file').files?.[0] || null;
+            const url = modal.querySelector('#gbe-url').value.trim();
+            if (!file && !url) return ctx.toast('Sube un archivo Excel o pega un enlace.');
+            try {
+              let blobId = '';
+              let fileType = 'link';
+              let fileName = '';
+              let fileSize = 0;
+              if (file) {
+                const lower = file.name.toLowerCase();
+                if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls') && !lower.endsWith('.csv')) {
+                  return ctx.toast('Solo se admiten archivos Excel (.xlsx, .xls, .csv) o enlaces.');
+                }
+                if (file.size > global.GoClassFiles.MAX_FILE_BYTES) {
+                  return ctx.toast('El archivo supera 5 MB. Usa un enlace de Google Sheets / Drive.');
+                }
+                blobId = `BLOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+                await global.GoClassFiles.saveBlob(blobId, file);
+                fileType = 'xlsx';
+                fileName = file.name;
+                fileSize = file.size;
+              }
+              db.addResource({
+                grade: activeSection.grade,
+                subject: selectedSubject,
+                unit: activeResUnit,
+                category: 'cuadro',
+                title,
+                fileType,
+                fileName,
+                fileSize,
+                blobId,
+                externalUrl: url,
+                pinnedToUnit: false,
+                targetSection: activeSection.section,
+                visibleToStudents: false
+              });
+              if (ctx.sound) ctx.sound.success();
+              ctx.closeModal();
+              ctx.render();
+            } catch (err) {
+              ctx.toast(err.message);
+            }
+          });
+        });
+      });
+    }
+    container.querySelectorAll('[data-dl-gb-file]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const gf = (state.resources || []).find((x) => x.id === b.dataset.dlGbFile);
+        if (!gf) return;
+        if (gf.externalUrl) {
+          window.open(gf.externalUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        if (gf.blobId) {
+          const blob = await global.GoClassFiles.getBlob(gf.blobId);
+          if (!blob) return ctx.toast('Este archivo solo está guardado en el dispositivo donde se subió.');
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = gf.fileName || `${gf.title}.xlsx`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+      });
+    });
+    container.querySelectorAll('[data-del-gb-file]').forEach((b) => {
+      b.addEventListener('click', () => {
+        db.deleteResource(b.dataset.delGbFile);
+        ctx.render();
+      });
+    });
 
     // Cuadros
     const gbForm = container.querySelector('#gb-new-activity-form');
