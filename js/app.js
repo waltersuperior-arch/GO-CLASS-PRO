@@ -478,7 +478,13 @@
       nav.querySelectorAll('[data-nav-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const nextTab = btn.dataset.navTab;
-          if (nextTab === session.activeTab) return;
+          if (nextTab === session.activeTab) {
+            if (nextTab === 'teacher-classroom' && global.GoClassTeacherView?.goHome?.()) {
+              if (GoClassSound) GoClassSound.tap();
+              render();
+            }
+            return;
+          }
           mainContent.classList.remove('is-tab-entering');
           mainContent.classList.add('is-tab-leaving');
           setTimeout(() => {

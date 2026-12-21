@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Botón `🏠 Hoy` del menú lateral ahora sí regresa al inicio (`js/views-teacher.js`, `js/app.js`):** Al tocar `Hoy` estando dentro de una clase o del horario semanal ampliado, vuelve al inicio de Docente en lugar de quedarse bloqueado.
 - **Cuadros KPI en vivo para las pestañas del Aula (`js/views-teacher.js`, `styles.css`):** Actualizadas las 5 pestañas (`Clase`, `Lista`, `Recursos`, `Cuadros`, `Tareas`) a tarjetas cuadradas tipo dashboard con borde de color propio, título superior y **dato real grande en el centro** (progreso de temas, asistencia `X/Y` en rojo si falta, archivos, actividades y tareas activas), sin afectar los tabs compactos de modales.
 - **Tarjetas cuadradas con color para las pestañas del Aula (`styles.css`):** Reemplazada la barra plana de `Clase`, `Lista`, `Recursos`, `Cuadros` y `Tareas` por 5 tarjetas redondeadas con ícono en caja de color propio, estado activo bien marcado y punto de alerta en la esquina (0 KB extra, adaptable a móvil y modo oscuro).
 - **Limpieza en `Cuadros` (`js/views-teacher.js`):** Eliminado el bloque `Mi Excel de Notas` que ya no era necesario al contar con pestañas y carpetas personalizables en `Recursos`.

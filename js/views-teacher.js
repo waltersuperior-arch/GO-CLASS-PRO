@@ -2597,5 +2597,13 @@
     }
   }
 
-  global.GoClassTeacherView = { renderTeacherView };
+  function goHome() {
+    if (teacherScreen === 'home') return false;
+    teacherScreen = 'home';
+    enteredFromDayKey = '';
+    unlockAttendanceEdit = false;
+    return true;
+  }
+
+  global.GoClassTeacherView = { renderTeacherView, goHome };
 })(window);
