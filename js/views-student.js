@@ -374,10 +374,24 @@
         <button type="button" id="student-manual-refresh" class="btn btn-sm">${ico('refresh', 14)} Actualizar</button>
       </div>
 
-      <div class="tc-tabs" style="grid-template-columns:repeat(${isVeyon ? 2 : 3},1fr);">
-        <button type="button" class="tc-tab-btn ${studentTab === 'horario' ? 'is-active' : ''}" data-st-tab="horario">${ico('calendar', 15)} Horario</button>
-        <button type="button" class="tc-tab-btn ${studentTab === 'tareas' ? 'is-active' : ''}" data-st-tab="tareas">${ico('book', 15)} Tareas y Formatos ${(myLogs.length + myResources.length) ? `<span class="badge badge-primary" style="font-size:0.66rem;padding:0 0.35rem;">${myLogs.length + myResources.length}</span>` : ''}</button>
-        ${!isVeyon ? `<button type="button" class="tc-tab-btn ${studentTab === 'carne' ? 'is-active' : ''}" data-st-tab="carne">${ico('sparkles', 15)} Carné y Tutor</button>` : ''}
+      <div class="tc-tabs tc-stat-tiles" style="grid-template-columns:repeat(${isVeyon ? 2 : 3}, minmax(0, 1fr));">
+        <button type="button" class="tc-tab-btn ${studentTab === 'horario' ? 'is-active' : ''}" data-st-tab="horario">
+          <span class="tc-tile-label">${ico('calendar', 13)} Horario</span>
+          <span class="tc-tile-num">${state.schedules.filter((sc) => !sc.isFree && sc.grade === student.grade && sc.section === student.section && (sc.dayOfWeek || 'lunes') === todayKey).length}</span>
+          <span class="tc-tile-sub">Clases hoy</span>
+        </button>
+        <button type="button" class="tc-tab-btn ${studentTab === 'tareas' ? 'is-active' : ''}" data-st-tab="tareas">
+          <span class="tc-tile-label">${ico('book', 13)} Tareas</span>
+          <span class="tc-tile-num">${myLogs.length + myResources.length}</span>
+          <span class="tc-tile-sub">Y recursos</span>
+        </button>
+        ${!isVeyon ? `
+        <button type="button" class="tc-tab-btn ${studentTab === 'carne' ? 'is-active' : ''}" data-st-tab="carne">
+          <span class="tc-tile-label">${ico('sparkles', 13)} Carné</span>
+          <span class="tc-tile-num">QR</span>
+          <span class="tc-tile-sub">Y tutor</span>
+        </button>
+        ` : ''}
       </div>
 
       ${noticesHtml}

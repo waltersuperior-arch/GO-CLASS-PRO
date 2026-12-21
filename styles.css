@@ -2072,6 +2072,9 @@ body {
 .tc-tabs.tc-stat-tiles .tc-tab-btn[data-tc-tab="recursos"] { --tab-accent: #f59e0b; --tab-soft: rgba(245, 158, 11, 0.14); }
 .tc-tabs.tc-stat-tiles .tc-tab-btn[data-tc-tab="cuadros"] { --tab-accent: #8b5cf6; --tab-soft: rgba(139, 92, 246, 0.13); }
 .tc-tabs.tc-stat-tiles .tc-tab-btn[data-tc-tab="tareas"] { --tab-accent: #ec4899; --tab-soft: rgba(236, 72, 153, 0.13); }
+.tc-tabs.tc-stat-tiles .tc-tab-btn[data-st-tab="horario"] { --tab-accent: #3b82f6; --tab-soft: rgba(59, 130, 246, 0.12); }
+.tc-tabs.tc-stat-tiles .tc-tab-btn[data-st-tab="tareas"] { --tab-accent: #16a34a; --tab-soft: rgba(22, 163, 74, 0.12); }
+.tc-tabs.tc-stat-tiles .tc-tab-btn[data-st-tab="carne"] { --tab-accent: #8b5cf6; --tab-soft: rgba(139, 92, 246, 0.13); }
 
 [data-theme="dark"] .tc-tabs.tc-stat-tiles .tc-tab-btn {
   background: linear-gradient(160deg, rgba(19, 28, 61, 0.96), rgba(12, 19, 42, 0.98));
