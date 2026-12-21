@@ -2700,6 +2700,112 @@ body {
   color: #ffffff !important;
 }
 
+/* Árbol de carpetas estilo Archivos de iOS (0 KB extra, SVG puro) */
+.ios-folder-tree {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 0.85rem;
+}
+
+.ios-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem 0.55rem calc(0.5rem + var(--tree-depth, 0) * 1.15rem);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.ios-tree-row:last-child {
+  border-bottom: none;
+}
+
+.ios-tree-row:hover {
+  background: var(--surface-muted);
+}
+
+.ios-tree-row.is-selected {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.ios-tree-chev {
+  width: 20px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: #0284c7;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.ios-folder-svg {
+  width: 30px;
+  height: 25px;
+  flex-shrink: 0;
+}
+
+.ios-tree-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.ios-tree-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ios-tree-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 0.05rem;
+}
+
+.ios-tree-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.ios-tree-act {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ios-tree-act:hover {
+  color: var(--brand-primary);
+  border-color: var(--brand-primary);
+}
+
+.ios-tree-act.is-del:hover {
+  color: #dc2626;
+  border-color: #dc2626;
+}
+
 /* Onda expansiva visible incluso debajo del dedo en tablets y en PC */
 @keyframes goTapRipple {
   0% {

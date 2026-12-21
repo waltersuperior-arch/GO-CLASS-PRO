@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Árbol de carpetas estilo Archivos de iOS (`js/views-teacher.js`, `styles.css`):** Reemplazadas las píldoras horizontales por una lista vertical expandible con flecha (`›` / `⌄`), ícono SVG celeste de carpeta, contador de elementos, subcarpetas indentadas y botones rápidos `+` (crear subcarpeta) y `×` (eliminar).
 - **Pestaña `📢 Anuncios` fija y texto público limpio (`js/data-adapter.js`, `js/views-teacher.js`):** La pestaña `Anuncios` quedó fija (sin editar ni eliminar) para mantenerla siempre accesible, y se eliminó la mención interna a `"Veyon"` en el cuadro de texto de anuncios.
 - **Editar y eliminar cualquier pestaña de Recursos (`js/data-adapter.js`, `js/views-teacher.js`):** Se mantienen las 4 pestañas base (`Contenidos`, `Actividades`, `Material`, `Anuncios`), y ahora el docente puede **crear, editar (`✏️`) o eliminar (`×`)** tanto las predeterminadas como las personalizadas por grado y materia.
 - **Pestañas personalizables de Recursos + subcarpetas globales + selector de unidad (`js/data-adapter.js`, `js/views-teacher.js`, `js/views-student.js`, `styles.css`):** Los docentes ahora pueden crear y eliminar pestañas propias con **`+ Pestaña`** (nombre, ícono, tipo archivo/anuncio y formato original), usar carpetas/subcarpetas en todas las pestañas de archivos y elegir la **unidad del centro** (`getSchoolUnits()`) al subir o publicar. Ajustado también `.res-dropzone` para evitar desbordes horizontales.

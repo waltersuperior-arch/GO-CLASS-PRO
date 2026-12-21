@@ -42,6 +42,7 @@
   let resCategory = 'contenido'; // 'contenido' | 'actividad'
   let resUnit = 0; // 0 -> activeUnit
   let resFolderId = '';
+  const expandedFolders = new Set();
   const roulettePickedBySection = new Map();
   let lastAiReply = null;
 
@@ -805,16 +806,59 @@
           </div>
           ${!activeResTab ? '<div class="empty-state">No hay pestañas visibles. Toca <strong>+ Pestaña</strong> para crear una.</div>' : ''}
 
-          ${!isAnnouncementCat && (folderBreadcrumb.length > 0 || folderChips.length > 0) ? `
-            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;">
-              <button type="button" class="btn btn-sm ${!resFolderId ? 'btn-primary' : ''}" data-res-folder="" style="min-height:28px;font-size:0.76rem;">📂 Raíz</button>
-              ${folderBreadcrumb.map((bc) => `<span style="color:var(--text-muted);font-size:0.8rem;">›</span><button type="button" class="btn btn-sm ${resFolderId === bc.id ? 'btn-primary' : ''}" data-res-folder="${esc(bc.id)}" style="min-height:28px;font-size:0.76rem;">📁 ${esc(bc.name)}</button>`).join('')}
-              ${folderChips.map((f) => `<span style="display:inline-flex;align-items:center;gap:0.15rem;">
-                <button type="button" class="btn btn-sm ${resFolderId === f.id ? 'btn-primary' : ''}" data-res-folder="${esc(f.id)}" style="min-height:28px;font-size:0.76rem;">📁 ${esc(f.name)}</button>
-                <button type="button" data-del-folder="${esc(f.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.8rem;" title="Quitar carpeta">×</button>
-              </span>`).join('')}
-            </div>
-          ` : ''}
+          ${!isAnnouncementCat && folders.length > 0 ? (() => {
+            const folderIconSvg = '<svg class="ios-folder-svg" viewBox="0 0 36 30" aria-hidden="true"><path d="M2 6a4 4 0 0 1 4-4h7.5l3 3.5H30a4 4 0 0 1 4 4v14.5a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6z" fill="#5ac8fa"/><path d="M2 10.5h32V24a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V10.5z" fill="#64d2ff"/><path d="M2 10.5h32v1.6H2z" fill="rgba(255,255,255,0.45)"/></svg>';
+            const countItemsIn = (fid) => {
+              const allBucketRes = (state.resources || []).filter(
+                (r) => r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === resCategory && isResInSec(r, activeSection.section)
+              );
+              const kids = folders.filter((x) => (x.parentFolderId || '') === fid);
+              const direct = allBucketRes.filter((r) => (r.folderId || '') === fid).length;
+              return direct + kids.length;
+            };
+            const renderTree = (parentId = '', depth = 0) => {
+              const items = folders.filter((f) => (f.parentFolderId || '') === parentId);
+              return items.map((f) => {
+                const hasKids = folders.some((x) => (x.parentFolderId || '') === f.id);
+                const isOpen = expandedFolders.has(f.id) || resFolderId === f.id;
+                const isActive = resFolderId === f.id;
+                const cnt = countItemsIn(f.id);
+                return `
+                  <div class="ios-tree-row ${isActive ? 'is-selected' : ''}" style="--tree-depth:${depth};" data-res-folder="${esc(f.id)}">
+                    <button type="button" class="ios-tree-chev ${isOpen ? 'is-open' : ''}" data-toggle-tree="${esc(f.id)}" aria-label="${isOpen ? 'Contraer' : 'Expandir'}">
+                      ${hasKids ? (isOpen ? '⌄' : '›') : '›'}
+                    </button>
+                    ${folderIconSvg}
+                    <div class="ios-tree-meta">
+                      <div class="ios-tree-name">${esc(f.name)}</div>
+                      <div class="ios-tree-sub">${cnt} elemento${cnt === 1 ? '' : 's'}</div>
+                    </div>
+                    <div class="ios-tree-actions">
+                      <button type="button" class="ios-tree-act" data-add-subfolder="${esc(f.id)}" title="Crear subcarpeta">+</button>
+                      <button type="button" class="ios-tree-act is-del" data-del-folder="${esc(f.id)}" title="Eliminar carpeta">×</button>
+                    </div>
+                  </div>
+                  ${isOpen ? renderTree(f.id, depth + 1) : ''}
+                `;
+              }).join('');
+            };
+            const rootCount = (state.resources || []).filter(
+              (r) => r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === resCategory && !r.folderId && isResInSec(r, activeSection.section)
+            ).length;
+            return `
+              <div class="ios-folder-tree">
+                <div class="ios-tree-row ${!resFolderId ? 'is-selected' : ''}" style="--tree-depth:0;" data-res-folder="">
+                  <span class="ios-tree-chev is-open">⌄</span>
+                  ${folderIconSvg}
+                  <div class="ios-tree-meta">
+                    <div class="ios-tree-name">Carpeta principal</div>
+                    <div class="ios-tree-sub">${rootCount} archivo${rootCount === 1 ? '' : 's'} aquí · ${folders.length} carpeta${folders.length === 1 ? '' : 's'}</div>
+                  </div>
+                </div>
+                ${renderTree('', 1)}
+              </div>
+            `;
+          })() : ''}
 
           ${isAnnouncementCat ? `
             <form id="res-announcement-form" style="border:1px solid var(--border);border-radius:14px;padding:0.8rem;margin-bottom:0.85rem;background:var(--surface-muted);">
@@ -1550,11 +1594,65 @@
         });
       });
     }
+    container.querySelectorAll('[data-toggle-tree]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fid = b.dataset.toggleTree;
+        if (expandedFolders.has(fid)) expandedFolders.delete(fid);
+        else expandedFolders.add(fid);
+        ctx.render();
+      });
+    });
+    container.querySelectorAll('[data-add-subfolder]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const parentId = b.dataset.addSubfolder;
+        ctx.openModal(`
+          <h3 style="margin-top:0;">📁 Nueva Subcarpeta</h3>
+          <form id="new-subfolder-form">
+            <div class="field"><label for="nsf-name">Nombre de subcarpeta</label><input id="nsf-name" class="input" placeholder="ej. Ejercicios / Guías" required /></div>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+              <button type="button" class="btn" data-close-modal>Cancelar</button>
+              <button type="submit" class="btn btn-primary">Crear</button>
+            </div>
+          </form>
+        `, (modal) => {
+          modal.querySelector('#new-subfolder-form').addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            try {
+              const created = db.addResourceFolder({
+                grade: activeSection.grade,
+                subject: selectedSubject,
+                unit: activeResUnit,
+                category: resCategory,
+                parentFolderId: parentId,
+                name: modal.querySelector('#nsf-name').value
+              });
+              expandedFolders.add(parentId);
+              resFolderId = created.id;
+              if (ctx.sound) ctx.sound.success();
+              ctx.closeModal();
+              ctx.render();
+            } catch (err) { ctx.toast(err.message); }
+          });
+        });
+      });
+    });
     container.querySelectorAll('[data-res-folder]').forEach((b) => {
-      b.addEventListener('click', () => { resFolderId = b.dataset.resFolder; ctx.render(); });
+      b.addEventListener('click', () => {
+        const fid = b.dataset.resFolder;
+        if (fid) expandedFolders.add(fid);
+        resFolderId = fid;
+        ctx.render();
+      });
     });
     container.querySelectorAll('[data-del-folder]').forEach((b) => {
-      b.addEventListener('click', () => { db.deleteResourceFolder(b.dataset.delFolder); resFolderId = ''; ctx.render(); });
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        db.deleteResourceFolder(b.dataset.delFolder);
+        resFolderId = '';
+        ctx.render();
+      });
     });
     const addFolderBtn = container.querySelector('#res-add-folder-btn');
     if (addFolderBtn) {
