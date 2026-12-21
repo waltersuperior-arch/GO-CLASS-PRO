@@ -1287,6 +1287,11 @@
       return getGradeTheme(grade, this.state.gradeColors);
     }
 
+    getSchoolUnits() {
+      const count = Math.max(1, Math.min(6, Number(this.state.settings?.unitCount) || 4));
+      return Array.from({ length: count }, (_, i) => i + 1);
+    }
+
     getUnitLabel(unit = this.state.settings.activeUnit || 1) {
       return `Unidad ${unitRoman(unit)}`;
     }
@@ -2069,6 +2074,48 @@
 
     getSectionBehaviorLogs(grade, section) {
       return (this.state.behaviorLogs || []).filter((b) => b.grade === grade && b.section === section);
+    }
+
+    // Pestañas personalizables de Recursos por grado y materia
+    getResourceTabs(grade, subject) {
+      const defaults = [
+        { id: 'contenido', label: 'Contenidos', icon: '📘', kind: 'files', keepRawFormat: false, isDefault: true },
+        { id: 'actividad', label: 'Actividades', icon: '📝', kind: 'files', keepRawFormat: false, isDefault: true },
+        { id: 'material', label: 'Material', icon: '🧰', kind: 'files', keepRawFormat: true, isDefault: true },
+        { id: 'anuncio', label: 'Anuncios', icon: '📢', kind: 'anuncio', keepRawFormat: true, isDefault: true }
+      ];
+      const g = String(grade || '').trim();
+      const s = String(subject || '').trim().toLowerCase();
+      const custom = (this.state.resourceTabs || []).filter(
+        (t) => t.grade === g && String(t.subject || '').toLowerCase() === s
+      );
+      return [...defaults, ...custom];
+    }
+
+    addResourceTab({ grade, subject, label, icon = '📁', kind = 'files', keepRawFormat = true }) {
+      const cleanLabel = String(label || '').trim();
+      if (!cleanLabel) throw new Error('Escribe un nombre para la pestaña.');
+      if (!Array.isArray(this.state.resourceTabs)) this.state.resourceTabs = [];
+      const item = {
+        id: generateId('RTB'),
+        tenantId: this.state.tenantId,
+        grade: String(grade || '').trim(),
+        subject: String(subject || '').trim(),
+        label: cleanLabel,
+        icon: String(icon || '📁').trim() || '📁',
+        kind: kind === 'anuncio' ? 'anuncio' : 'files',
+        keepRawFormat: Boolean(keepRawFormat),
+        isDefault: false
+      };
+      this.state.resourceTabs.push(item);
+      this._persist('add-resource-tab');
+      return item;
+    }
+
+    deleteResourceTab(id) {
+      if (!Array.isArray(this.state.resourceTabs)) return;
+      this.state.resourceTabs = this.state.resourceTabs.filter((t) => t.id !== id);
+      this._persist('delete-resource-tab');
     }
 
     // Biblioteca de Recursos (Contenidos / Actividades + Carpetas + Fijado por Unidad)

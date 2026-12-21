@@ -745,13 +745,18 @@
         return r.targetSection ? `Solo ${r.targetSection}` : `Todo ${activeSection.grade}`;
       };
       const linkifyEsc = (txt) => esc(txt).replace(/(https?:\/\/[^\s<]+)/gi, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;word-break:break-all;">$1</a>');
-      const isMaterialCat = resCategory === 'material';
-      const isAnnouncementCat = resCategory === 'anuncio';
-      const childFolders = isMaterialCat ? folders.filter((f) => (f.parentFolderId || '') === (resFolderId || '')) : [];
+      const schoolUnits = db.getSchoolUnits();
+      const resourceTabs = db.getResourceTabs(activeSection.grade, selectedSubject);
+      if (!resourceTabs.some((tb) => tb.id === resCategory)) resCategory = 'contenido';
+      const activeResTab = resourceTabs.find((tb) => tb.id === resCategory) || resourceTabs[0];
+      const isAnnouncementCat = activeResTab.kind === 'anuncio';
+      const keepRawFormat = Boolean(activeResTab.keepRawFormat);
+      const isMaterialCat = !isAnnouncementCat && keepRawFormat;
+      const childFolders = !isAnnouncementCat ? folders.filter((f) => (f.parentFolderId || '') === (resFolderId || '')) : [];
       const activeFolderObj = resFolderId ? folders.find((f) => f.id === resFolderId) : null;
-      const folderChips = isMaterialCat ? childFolders : folders;
+      const folderChips = childFolders;
       const folderBreadcrumb = (() => {
-        if (!isMaterialCat || !activeFolderObj) return [];
+        if (isAnnouncementCat || !activeFolderObj) return [];
         const trail = [];
         let cur = activeFolderObj;
         let guard = 0;
@@ -768,7 +773,7 @@
             r.subject.toLowerCase() === selectedSubject.toLowerCase() &&
             Number(r.unit) === activeResUnit &&
             r.category === resCategory &&
-            (!resFolderId ? (!isMaterialCat || !r.folderId) : r.folderId === resFolderId) &&
+            (!resFolderId ? (isAnnouncementCat || !r.folderId) : r.folderId === resFolderId) &&
             isResInSec(r, activeSection.section)
         )
         .sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
@@ -782,23 +787,26 @@
             </div>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
               <select id="res-unit-select" class="select" style="width:auto;padding:0.25rem 0.5rem;font-size:0.8rem;">
-                ${[1, 2, 3, 4].map((u) => `<option value="${u}" ${activeResUnit === u ? 'selected' : ''}>${esc(db.getUnitLabel(u))}</option>`).join('')}
+                ${schoolUnits.map((u) => `<option value="${u}" ${activeResUnit === u ? 'selected' : ''}>${esc(db.getUnitLabel(u))}</option>`).join('')}
               </select>
-              ${!isAnnouncementCat ? `<button type="button" id="res-add-folder-btn" class="btn btn-sm">${isMaterialCat && resFolderId ? '+ Subcarpeta' : '+ Carpeta'}</button>` : ''}
+              ${!isAnnouncementCat ? `<button type="button" id="res-add-folder-btn" class="btn btn-sm">${resFolderId ? '+ Subcarpeta' : '+ Carpeta'}</button>` : ''}
               ${!isAnnouncementCat ? `<button type="button" id="res-add-file-btn" class="btn btn-sm btn-primary">+ Subir / Enlace</button>` : ''}
             </div>
           </div>
 
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.7rem;">
-            <button type="button" class="btn btn-sm ${resCategory === 'contenido' ? 'btn-primary' : ''}" data-res-cat="contenido">📘 Contenidos</button>
-            <button type="button" class="btn btn-sm ${resCategory === 'actividad' ? 'btn-primary' : ''}" data-res-cat="actividad">📝 Actividades</button>
-            <button type="button" class="btn btn-sm ${resCategory === 'material' ? 'btn-primary' : ''}" data-res-cat="material">🧰 Material</button>
-            <button type="button" class="btn btn-sm ${resCategory === 'anuncio' ? 'btn-primary' : ''}" data-res-cat="anuncio">📢 Anuncios</button>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;margin-bottom:0.7rem;">
+            ${resourceTabs.map((tb) => `
+              <span style="display:inline-flex;align-items:center;gap:0.12rem;">
+                <button type="button" class="btn btn-sm ${resCategory === tb.id ? 'btn-primary' : ''}" data-res-cat="${esc(tb.id)}">${esc(tb.icon)} ${esc(tb.label)}</button>
+                ${!tb.isDefault ? `<button type="button" data-del-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.85rem;padding:0 0.2rem;" title="Quitar pestaña">×</button>` : ''}
+              </span>
+            `).join('')}
+            <button type="button" id="res-add-tab-btn" class="btn btn-sm" style="border-style:dashed;" title="Crear pestaña personalizada">+ Pestaña</button>
           </div>
 
           ${!isAnnouncementCat && (folderBreadcrumb.length > 0 || folderChips.length > 0) ? `
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;">
-              <button type="button" class="btn btn-sm ${!resFolderId ? 'btn-primary' : ''}" data-res-folder="" style="min-height:28px;font-size:0.76rem;">📂 ${isMaterialCat ? 'Raíz' : 'Todas'}</button>
+              <button type="button" class="btn btn-sm ${!resFolderId ? 'btn-primary' : ''}" data-res-folder="" style="min-height:28px;font-size:0.76rem;">📂 Raíz</button>
               ${folderBreadcrumb.map((bc) => `<span style="color:var(--text-muted);font-size:0.8rem;">›</span><button type="button" class="btn btn-sm ${resFolderId === bc.id ? 'btn-primary' : ''}" data-res-folder="${esc(bc.id)}" style="min-height:28px;font-size:0.76rem;">📁 ${esc(bc.name)}</button>`).join('')}
               ${folderChips.map((f) => `<span style="display:inline-flex;align-items:center;gap:0.15rem;">
                 <button type="button" class="btn btn-sm ${resFolderId === f.id ? 'btn-primary' : ''}" data-res-folder="${esc(f.id)}" style="min-height:28px;font-size:0.76rem;">📁 ${esc(f.name)}</button>
@@ -809,9 +817,17 @@
 
           ${isAnnouncementCat ? `
             <form id="res-announcement-form" style="border:1px solid var(--border);border-radius:14px;padding:0.8rem;margin-bottom:0.85rem;background:var(--surface-muted);">
-              <div class="field" style="margin-bottom:0.5rem;">
-                <label for="ann-title" style="font-size:0.82rem;">Título del anuncio</label>
-                <input id="ann-title" class="input" placeholder="ej. Enlace de la clase / Aviso importante" required />
+              <div class="grid-2" style="gap:0.5rem;margin-bottom:0.5rem;">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="ann-title" style="font-size:0.82rem;">Título</label>
+                  <input id="ann-title" class="input" placeholder="ej. Enlace de la clase / Aviso importante" required />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="ann-unit" style="font-size:0.82rem;">Unidad</label>
+                  <select id="ann-unit" class="select">
+                    ${schoolUnits.map((u) => `<option value="${u}" ${activeResUnit === u ? 'selected' : ''}>${esc(db.getUnitLabel(u))}</option>`).join('')}
+                  </select>
+                </div>
               </div>
               <div class="field" style="margin-bottom:0.5rem;">
                 <label for="ann-body" style="font-size:0.82rem;">Mensaje (puedes pegar enlaces aquí; se volverán clicables)</label>
@@ -831,7 +847,7 @@
                   <input id="ann-visible-students" type="checkbox" /> Visible para alumnos
                 </label>
               </div>
-              <button type="submit" class="btn btn-sm btn-primary">Publicar anuncio</button>
+              <button type="submit" class="btn btn-sm btn-primary">Publicar</button>
             </form>
           ` : isMaterialCat ? `
             <div id="res-dropzone" class="res-dropzone" tabindex="0">
@@ -873,11 +889,11 @@
               </div>
             </div>
           ` : `
-            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : resCategory === 'actividad' ? 'actividades' : resCategory === 'material' ? 'materiales en esta carpeta' : 'anuncios'} en ${esc(db.getUnitLabel(activeResUnit))}.</div>
+            <div class="empty-state">No hay elementos en ${esc(activeResTab.label)} (${esc(db.getUnitLabel(activeResUnit))}).</div>
           `) : `
             <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
               ${resList.map((r, rIdx) => {
-                const icon = r.category === 'anuncio' ? '📢' : r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : r.fileType === 'file' ? '📦' : '🔗';
+                const icon = (r.category === 'anuncio' || r.fileType === 'anuncio') ? '📢' : r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : r.fileType === 'file' ? '📦' : '🔗';
                 const fObj = r.folderId ? folders.find((f) => f.id === r.folderId) : null;
                 const isOnlySec = Boolean(r.targetSection || (Array.isArray(r.targetSections) && r.targetSections.length > 0 && r.targetSections.length < gradeSections.length));
                 const isStudentVisible = r.visibleToStudents === true;
@@ -1324,7 +1340,8 @@
     async function processDroppedFiles(fileList) {
       const files = Array.from(fileList || []);
       if (!files.length) return;
-      const isMat = resCategory === 'material';
+      const curTabObj = db.getResourceTabs(activeSection.grade, selectedSubject).find((tb) => tb.id === resCategory);
+      const isMat = Boolean(curTabObj && curTabObj.keepRawFormat && curTabObj.kind !== 'anuncio');
       let savedCount = 0;
       let docxCount = 0;
       for (const file of files) {
@@ -1414,6 +1431,69 @@
     container.querySelectorAll('[data-res-cat]').forEach((b) => {
       b.addEventListener('click', () => { if (ctx.sound) ctx.sound.tap(); resCategory = b.dataset.resCat; resFolderId = ''; ctx.render(); });
     });
+    container.querySelectorAll('[data-del-res-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!confirm('¿Quitar esta pestaña personalizada? Los archivos ya guardados seguirán en el sistema.')) return;
+        db.deleteResourceTab(b.dataset.delResTab);
+        if (resCategory === b.dataset.delResTab) resCategory = 'contenido';
+        resFolderId = '';
+        ctx.render();
+      });
+    });
+    const addTabBtn = container.querySelector('#res-add-tab-btn');
+    if (addTabBtn) {
+      addTabBtn.addEventListener('click', () => {
+        const iconChoices = ['📁', '📚', '🧪', '🎥', '📄', '💡', '🎯', '🛠️', '🏆', '📎'];
+        ctx.openModal(`
+          <h3 style="margin-top:0;">➕ Nueva pestaña en ${esc(selectedSubject)}</h3>
+          <form id="new-res-tab-form">
+            <div class="field">
+              <label for="nrt-label">Nombre</label>
+              <input id="nrt-label" class="input" placeholder="ej. Laboratorios, Videos, Guías..." required />
+            </div>
+            <div class="field">
+              <label for="nrt-icon">Ícono</label>
+              <select id="nrt-icon" class="select">
+                ${iconChoices.map((ic) => `<option value="${ic}">${ic}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="nrt-kind">Tipo de espacio</label>
+              <select id="nrt-kind" class="select">
+                <option value="files">Archivos y enlaces (con carpetas)</option>
+                <option value="anuncio">Anuncios / cuadro de texto con enlaces</option>
+              </select>
+            </div>
+            <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.84rem;font-weight:700;margin-bottom:0.85rem;cursor:pointer;">
+              <input id="nrt-raw" type="checkbox" checked /> Conservar formato original al subir archivos
+            </label>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+              <button type="button" class="btn" data-close-modal>Cancelar</button>
+              <button type="submit" class="btn btn-primary">Crear pestaña</button>
+            </div>
+          </form>
+        `, (modal) => {
+          modal.querySelector('#new-res-tab-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            try {
+              const created = db.addResourceTab({
+                grade: activeSection.grade,
+                subject: selectedSubject,
+                label: modal.querySelector('#nrt-label').value,
+                icon: modal.querySelector('#nrt-icon').value,
+                kind: modal.querySelector('#nrt-kind').value,
+                keepRawFormat: modal.querySelector('#nrt-raw').checked
+              });
+              resCategory = created.id;
+              resFolderId = '';
+              if (ctx.sound) ctx.sound.success();
+              ctx.closeModal();
+              ctx.render();
+            } catch (err) { ctx.toast(err.message); }
+          });
+        });
+      });
+    }
     container.querySelectorAll('[data-res-folder]').forEach((b) => {
       b.addEventListener('click', () => { resFolderId = b.dataset.resFolder; ctx.render(); });
     });
@@ -1423,10 +1503,10 @@
     const addFolderBtn = container.querySelector('#res-add-folder-btn');
     if (addFolderBtn) {
       addFolderBtn.addEventListener('click', () => {
-        const isMat = resCategory === 'material';
-        const isSub = isMat && Boolean(resFolderId);
+        const curTab = db.getResourceTabs(activeSection.grade, selectedSubject).find((tb) => tb.id === resCategory);
+        const isSub = Boolean(resFolderId);
         ctx.openModal(`
-          <h3 style="margin-top:0;">📁 ${isSub ? 'Nueva Subcarpeta' : `Nueva Carpeta (${resCategory === 'contenido' ? 'Contenidos' : resCategory === 'actividad' ? 'Actividades' : 'Material'})`}</h3>
+          <h3 style="margin-top:0;">📁 ${isSub ? 'Nueva Subcarpeta' : `Nueva Carpeta (${esc(curTab ? curTab.label : 'Recursos')})`}</h3>
           <form id="new-folder-form">
             <div class="field"><label for="nf-name">Nombre de ${isSub ? 'subcarpeta' : 'carpeta'}</label><input id="nf-name" class="input" placeholder="ej. Semana 1 / Guías de Lab" required /></div>
             <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
@@ -1461,6 +1541,7 @@
         const title = container.querySelector('#ann-title').value.trim();
         const body = container.querySelector('#ann-body').value.trim();
         const url = container.querySelector('#ann-url').value.trim();
+        const targetUnit = Number(container.querySelector('#ann-unit')?.value) || activeResUnit;
         const allGradeSecs = sections.filter((s) => s.grade === activeSection.grade).map((s) => s.section);
         const pickedSecs = Array.from(container.querySelectorAll('.ann-sec-check:checked')).map((el) => el.value);
         if (!pickedSecs.length) return ctx.toast('Marca al menos una sección.');
@@ -1470,8 +1551,8 @@
           db.addResource({
             grade: activeSection.grade,
             subject: selectedSubject,
-            unit: activeResUnit,
-            category: 'anuncio',
+            unit: targetUnit,
+            category: resCategory,
             title,
             body,
             fileType: 'anuncio',
@@ -1481,8 +1562,9 @@
             targetSections: allPicked ? null : pickedSecs,
             visibleToStudents
           });
+          resUnit = targetUnit;
           if (ctx.sound) ctx.sound.success();
-          ctx.toast(visibleToStudents ? 'Anuncio publicado para alumnos.' : 'Anuncio guardado (🔒 Solo docente).');
+          ctx.toast(visibleToStudents ? 'Publicado para alumnos.' : 'Guardado (🔒 Solo docente).');
           ctx.render();
         } catch (err) { ctx.toast(err.message); }
       });
@@ -1513,6 +1595,12 @@
           <h3 style="margin-top:0;">➕ Agregar ${resCategory === 'contenido' ? 'Contenido' : 'Actividad'} · ${esc(db.getUnitLabel(activeResUnit))}</h3>
           <form id="new-res-form">
             <div class="field"><label for="nr-title">Título</label><input id="nr-title" class="input" placeholder="ej. Guía 1 - Historia de la Computadora" required /></div>
+            <div class="field">
+              <label for="nr-unit">Unidad</label>
+              <select id="nr-unit" class="select">
+                ${db.getSchoolUnits().map((u) => `<option value="${u}" ${activeResUnit === u ? 'selected' : ''}>${esc(db.getUnitLabel(u))}</option>`).join('')}
+              </select>
+            </div>
             ${folders.length ? `
               <div class="field">
                 <label for="nr-folder">Carpeta (opcional)</label>
@@ -1553,6 +1641,7 @@
           modal.querySelector('#new-res-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const title = modal.querySelector('#nr-title').value.trim();
+            const targetUnit = Number(modal.querySelector('#nr-unit')?.value) || activeResUnit;
             const folderId = modal.querySelector('#nr-folder')?.value || '';
             const file = modal.querySelector('#nr-file').files?.[0] || null;
             const url = modal.querySelector('#nr-url').value.trim();
@@ -1566,6 +1655,8 @@
             const pinnedToUnit = isAllSecs;
             if (!file && !url) return ctx.toast('Sube un archivo PDF/Word o pega un enlace.');
 
+            const curTabModal = db.getResourceTabs(activeSection.grade, selectedSubject).find((tb) => tb.id === resCategory);
+            const isMatModal = Boolean(curTabModal && curTabModal.keepRawFormat && curTabModal.kind !== 'anuncio');
             try {
               let blobId = '';
               let fileType = 'link';
@@ -1573,7 +1664,7 @@
               let fileSize = 0;
               let wasDocx = false;
               if (file) {
-                const isMat = resCategory === 'material';
+                const isMat = isMatModal;
                 const lower = file.name.toLowerCase();
                 if (!isMat && !lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
                   return ctx.toast('Solo se admiten archivos PDF, Word (.docx) o enlaces. Para otros formatos usa Material.');
@@ -1597,7 +1688,7 @@
               db.addResource({
                 grade: activeSection.grade,
                 subject: selectedSubject,
-                unit: activeResUnit,
+                unit: targetUnit,
                 category: resCategory,
                 folderId,
                 title,

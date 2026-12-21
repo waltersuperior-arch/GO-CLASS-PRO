@@ -94,8 +94,8 @@
       }
       return !r.targetSection || r.targetSection === student.section;
     });
-    const myAnnouncements = myResources.filter((r) => r.category === 'anuncio');
-    const myFiles = myResources.filter((r) => r.category !== 'anuncio');
+    const myAnnouncements = myResources.filter((r) => r.category === 'anuncio' || r.fileType === 'anuncio');
+    const myFiles = myResources.filter((r) => r.category !== 'anuncio' && r.fileType !== 'anuncio');
     const linkifyEsc = (txt) => esc(txt).replace(/(https?:\/\/[^\s<]+)/gi, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;word-break:break-all;">$1</a>');
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const scn = (name, size = 96) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
