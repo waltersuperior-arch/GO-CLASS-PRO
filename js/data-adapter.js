@@ -2099,7 +2099,7 @@
       this._persist('delete-resource-folder');
     }
 
-    addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '', visibleToStudents = false }) {
+    addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '', targetSections = null, visibleToStudents = false }) {
       const cleanTitle = String(title || '').trim();
       if (!cleanTitle) throw new Error('Escribe un título para el recurso.');
       if (!Array.isArray(this.state.resources)) this.state.resources = [];
@@ -2107,15 +2107,19 @@
         (r) => r.grade === String(grade || '').trim() && r.subject.toLowerCase() === String(subject || '').trim().toLowerCase() && Number(r.unit) === (Number(unit) || 1) && r.category === category
       );
       const maxOrder = sameBucket.reduce((m, r) => Math.max(m, Number(r.order) || 0), 0);
+      const cleanSections = Array.isArray(targetSections)
+        ? targetSections.map((s) => String(s || '').trim()).filter(Boolean)
+        : null;
       const item = {
         id: generateId('REC'),
         tenantId: this.state.tenantId,
         grade: String(grade || '').trim(),
         subject: String(subject || '').trim(),
         unit: Number(unit) || 1,
-        category, // 'contenido' | 'actividad'
+        category, // 'contenido' | 'actividad' | 'material' | 'cuadro'
         folderId: String(folderId || '').trim(),
         targetSection: String(targetSection || '').trim(), // '' = todas las secciones del grado
+        targetSections: cleanSections && cleanSections.length > 0 ? cleanSections : null, // null = todas / usa targetSection
         visibleToStudents: Boolean(visibleToStudents), // false = solo docente por defecto
         title: cleanTitle,
         fileType, // 'pdf' | 'docx' | 'link'

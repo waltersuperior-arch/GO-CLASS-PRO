@@ -708,6 +708,18 @@
         (f) => f.grade === activeSection.grade && f.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(f.unit) === activeResUnit && f.category === resCategory
       );
       if (resFolderId && !folders.some((f) => f.id === resFolderId)) resFolderId = '';
+      const gradeSections = sections.filter((s) => s.grade === activeSection.grade).map((s) => s.section);
+      const isResInSec = (r, secName) => {
+        if (Array.isArray(r.targetSections) && r.targetSections.length > 0) return r.targetSections.includes(secName);
+        return !r.targetSection || r.targetSection === secName;
+      };
+      const formatResScope = (r) => {
+        if (Array.isArray(r.targetSections) && r.targetSections.length > 0) {
+          if (gradeSections.length > 0 && r.targetSections.length >= gradeSections.length) return `Todo ${activeSection.grade}`;
+          return `Secc. ${r.targetSections.join(', ')}`;
+        }
+        return r.targetSection ? `Solo ${r.targetSection}` : `Todo ${activeSection.grade}`;
+      };
       const resList = (state.resources || [])
         .filter(
           (r) =>
@@ -716,7 +728,7 @@
             Number(r.unit) === activeResUnit &&
             r.category === resCategory &&
             (!resFolderId || r.folderId === resFolderId) &&
-            (!r.targetSection || r.targetSection === activeSection.section)
+            isResInSec(r, activeSection.section)
         )
         .sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
 
@@ -739,6 +751,7 @@
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.7rem;">
             <button type="button" class="btn btn-sm ${resCategory === 'contenido' ? 'btn-primary' : ''}" data-res-cat="contenido">📘 Contenidos</button>
             <button type="button" class="btn btn-sm ${resCategory === 'actividad' ? 'btn-primary' : ''}" data-res-cat="actividad">📝 Actividades</button>
+            <button type="button" class="btn btn-sm ${resCategory === 'material' ? 'btn-primary' : ''}" data-res-cat="material">🧰 Material</button>
           </div>
 
           ${folders.length > 0 ? `
@@ -783,13 +796,13 @@
               </div>
             </div>
           ` : `
-            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : 'actividades'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar un PDF, Word (solo texto) o enlace de Google Drive.</div>
+            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : resCategory === 'actividad' ? 'actividades' : 'materiales'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar un PDF, Word (solo texto) o enlace de Google Drive.</div>
           `) : `
             <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
               ${resList.map((r, rIdx) => {
                 const icon = r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : '🔗';
                 const fObj = r.folderId ? folders.find((f) => f.id === r.folderId) : null;
-                const isOnlySec = Boolean(r.targetSection);
+                const isOnlySec = Boolean(r.targetSection || (Array.isArray(r.targetSections) && r.targetSections.length > 0 && r.targetSections.length < gradeSections.length));
                 const isStudentVisible = r.visibleToStudents === true;
                 return `<div class="student-row res-drag-row" draggable="true" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;">
                   <div style="min-width:0;">
@@ -800,8 +813,8 @@
                       <button type="button" class="badge ${isStudentVisible ? 'badge-success' : 'badge-neutral'}" data-toggle-res-visible="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Mostrar u ocultar este recurso para estudiantes">
                         ${isStudentVisible ? 'Visible para alumnos' : '🔒 Solo docente'}
                       </button>
-                      <button type="button" class="badge ${isOnlySec ? 'badge-warning' : 'badge-primary'}" data-toggle-res-scope="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Cambiar entre todo el grado o solo esta sección">
-                        ${isOnlySec ? `Solo ${esc(r.targetSection)}` : `📌 Todo ${esc(activeSection.grade)}`}
+                      <button type="button" class="badge ${isOnlySec ? 'badge-warning' : 'badge-primary'}" data-toggle-res-scope="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Elegir en qué secciones está disponible">
+                        ${isOnlySec ? esc(formatResScope(r)) : `📌 ${esc(formatResScope(r))}`}
                       </button>
                       ${fObj ? `<span class="badge badge-neutral" style="font-size:0.66rem;">📁 ${esc(fObj.name)}</span>` : ''}
                     </div>
@@ -1379,11 +1392,14 @@
               <input id="nr-url" type="url" class="input" placeholder="https://drive.google.com/..." />
             </div>
             <div class="field">
-              <label for="nr-scope">Secciones</label>
-              <select id="nr-scope" class="select">
-                <option value="">Todas las secciones de ${esc(activeSection.grade)} (${esc(db.getUnitLabel(activeResUnit))})</option>
-                <option value="${esc(activeSection.section)}">Solo ${esc(activeSection.grade)} · ${esc(activeSection.section)}</option>
-              </select>
+              <label>Disponible en secciones de ${esc(activeSection.grade)}</label>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.25rem;">
+                ${sections.filter((s) => s.grade === activeSection.grade).map((s) => `
+                  <label style="display:inline-flex;align-items:center;gap:0.3rem;padding:0.28rem 0.6rem;border:1px solid var(--border);border-radius:999px;font-size:0.82rem;cursor:pointer;background:var(--surface-muted);">
+                    <input type="checkbox" class="nr-sec-check" value="${esc(s.section)}" checked /> Sección ${esc(s.section)}
+                  </label>
+                `).join('')}
+              </div>
             </div>
             <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.86rem;font-weight:700;margin-bottom:0.85rem;cursor:pointer;">
               <input id="nr-visible-students" type="checkbox" /> Visible para estudiantes (si no marcas, solo lo verás tú)
@@ -1400,9 +1416,14 @@
             const folderId = modal.querySelector('#nr-folder')?.value || '';
             const file = modal.querySelector('#nr-file').files?.[0] || null;
             const url = modal.querySelector('#nr-url').value.trim();
-            const targetSection = modal.querySelector('#nr-scope')?.value || '';
+            const allGradeSecs = sections.filter((s) => s.grade === activeSection.grade).map((s) => s.section);
+            const checkedSecs = Array.from(modal.querySelectorAll('.nr-sec-check:checked')).map((el) => el.value);
+            if (!checkedSecs.length) return ctx.toast('Marca al menos una sección.');
+            const isAllSecs = checkedSecs.length >= allGradeSecs.length;
+            const targetSection = isAllSecs ? '' : (checkedSecs.length === 1 ? checkedSecs[0] : '');
+            const targetSections = isAllSecs ? null : checkedSecs;
             const visibleToStudents = Boolean(modal.querySelector('#nr-visible-students')?.checked);
-            const pinnedToUnit = !targetSection;
+            const pinnedToUnit = isAllSecs;
             if (!file && !url) return ctx.toast('Sube un archivo PDF/Word o pega un enlace.');
 
             try {
@@ -1446,6 +1467,7 @@
                 externalUrl: url,
                 pinnedToUnit,
                 targetSection,
+                targetSections,
                 visibleToStudents
               });
               if (ctx.sound) ctx.sound.success();
@@ -1480,11 +1502,44 @@
       b.addEventListener('click', () => {
         const r = (state.resources || []).find((x) => x.id === b.dataset.toggleResScope);
         if (!r) return;
-        const nextSec = r.targetSection ? '' : activeSection.section;
-        db.updateResource(r.id, { targetSection: nextSec, pinnedToUnit: !nextSec });
-        if (ctx.sound) ctx.sound.tap();
-        ctx.toast(nextSec ? `Recurso visible solo en ${activeSection.grade} · ${nextSec}.` : `Recurso fijado para todo ${activeSection.grade}.`);
-        ctx.render();
+        const gSecs = sections.filter((s) => s.grade === activeSection.grade).map((s) => s.section);
+        const curSet = new Set(
+          Array.isArray(r.targetSections) && r.targetSections.length > 0
+            ? r.targetSections
+            : (r.targetSection ? [r.targetSection] : gSecs)
+        );
+        ctx.openModal(`
+          <h3 style="margin-top:0;">📌 Secciones disponibles</h3>
+          <p style="font-size:0.84rem;color:var(--text-muted);margin-top:-0.3rem;">${esc(r.title)}</p>
+          <form id="res-scope-form">
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin:0.8rem 0 1rem;">
+              ${gSecs.map((sn) => `
+                <label style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.35rem 0.7rem;border:1px solid var(--border);border-radius:999px;font-size:0.86rem;cursor:pointer;background:var(--surface-muted);">
+                  <input type="checkbox" class="rs-check" value="${esc(sn)}" ${curSet.has(sn) ? 'checked' : ''} /> Sección ${esc(sn)}
+                </label>
+              `).join('')}
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+              <button type="button" class="btn" data-close-modal>Cancelar</button>
+              <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+          </form>
+        `, (modal) => {
+          modal.querySelector('#res-scope-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const picked = Array.from(modal.querySelectorAll('.rs-check:checked')).map((el) => el.value);
+            if (!picked.length) return ctx.toast('Marca al menos una sección.');
+            const allPicked = picked.length >= gSecs.length;
+            db.updateResource(r.id, {
+              targetSection: allPicked ? '' : (picked.length === 1 ? picked[0] : ''),
+              targetSections: allPicked ? null : picked,
+              pinnedToUnit: allPicked
+            });
+            if (ctx.sound) ctx.sound.success();
+            ctx.closeModal();
+            ctx.render();
+          });
+        });
       });
     });
     container.querySelectorAll('[data-move-res]').forEach((b) => {

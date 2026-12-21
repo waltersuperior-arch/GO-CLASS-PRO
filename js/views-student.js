@@ -87,9 +87,13 @@
     const levelLabel = metrics.streak >= 20 ? 'Leyenda' : metrics.streak >= 10 ? 'Constante' : metrics.streak >= 3 ? 'En Racha' : 'Iniciando';
     const todayIso = t.getCurrentDate().toISOString().slice(0, 10);
 
-    const myResources = (state.resources || []).filter(
-      (r) => r.visibleToStudents === true && r.grade === student.grade && (!r.targetSection || r.targetSection === student.section)
-    );
+    const myResources = (state.resources || []).filter((r) => {
+      if (r.visibleToStudents !== true || r.grade !== student.grade) return false;
+      if (Array.isArray(r.targetSections) && r.targetSections.length > 0) {
+        return r.targetSections.includes(student.section);
+      }
+      return !r.targetSection || r.targetSection === student.section;
+    });
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const scn = (name, size = 96) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
     const todayKey = t.getCurrentDayKey();
