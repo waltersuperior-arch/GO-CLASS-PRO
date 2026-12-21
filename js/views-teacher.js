@@ -554,31 +554,6 @@
     if (teacherTab === 'clase') {
       tabBody = `
         <div style="display:flex;flex-direction:column;gap:0.85rem;">
-          ${!isOtherDayPeriod ? `
-          <!-- PASO 1: ASISTENCIA DEL DÍA -->
-          <section class="card ${!dailyAttStatus.complete && sectionStudents.length > 0 ? 'att-urgent-pulse' : ''}" style="padding:0.85rem 1rem;${dailyAttStatus.complete ? 'border-left:4px solid var(--success);' : ''}">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
-              <div>
-                <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:${dailyAttStatus.complete ? 'var(--success)' : 'var(--danger)'};">Paso 1 · Asistencia de hoy (${esc(t.getDayLabel(todayKey))})</div>
-                ${dailyAttStatus.complete ? `
-                  <div style="font-size:0.88rem;font-weight:700;margin-top:0.15rem;">
-                    ✅ Ya fue tomada${dailyAttStatus.takenByName ? ` por ${esc(dailyAttStatus.takenByName)}` : ''}${todayAbsents.length === 0 ? ' · Todos llegaron' : ''}
-                  </div>
-                  ${todayAbsents.length > 0 ? `<div style="font-size:0.8rem;color:var(--danger);font-weight:700;margin-top:0.2rem;">No llegaron (${todayAbsents.length}): ${todayAbsents.map((st) => `${esc(st.fullName)}${attMap.get(st.id)?.status === 'absent_excused' ? ' (Permiso)' : ''}`).join(', ')}</div>` : ''}
-                  ${todayLates.length > 0 ? `<div style="font-size:0.78rem;color:var(--warning);font-weight:700;margin-top:0.1rem;">Tarde (${todayLates.length}): ${todayLates.map((st) => esc(st.fullName)).join(', ')}</div>` : ''}
-                ` : `
-                  <div style="font-size:0.9rem;font-weight:800;color:var(--danger);margin-top:0.15rem;">
-                    ${dailyAttStatus.taken ? `⚠️ Faltan estudiantes (${dailyAttStatus.count}/${dailyAttStatus.total} marcados)` : '🚨 Nadie ha pasado la asistencia de esta sección hoy'}
-                  </div>
-                `}
-              </div>
-              ${!dailyAttStatus.complete
-                ? '<button type="button" id="go-pass-att-btn" class="btn btn-danger btn-sm">🚨 Pasar asistencia →</button>'
-                : '<button type="button" id="go-pass-att-btn" class="btn btn-sm">Ver lista</button>'}
-            </div>
-          </section>
-          ` : ''}
-
           <!-- PASO 2: LO QUE DEJASTE EN LA CLASE ANTERIOR (Lunes -> Miércoles) -->
           ${(progress.whereWeLeftOff || progress.nextClassPending || pendingReminders.length > 0 || hasGradeAlerts) ? `
             <section class="card" style="padding:0.85rem 1rem;border-left:4px solid var(--brand-primary);background:var(--brand-primary-soft);">
@@ -1166,8 +1141,7 @@
         <button type="button" class="tc-tab-btn ${teacherTab === 'lista' ? 'is-active' : ''} ${!dailyAttStatus.complete && sectionStudents.length ? 'is-urgent' : ''}" data-tc-tab="lista">
           <span class="tc-tile-label">${global.GoClassIcons ? global.GoClassIcons.icon('checkSquare', 13) : ''} Lista</span>
           <span class="tc-tile-num">${dailyAttStatus.count}/${sectionStudents.length}</span>
-          <span class="tc-tile-sub">${dailyAttStatus.complete ? 'Listo' : 'Hoy'}</span>
-          ${!dailyAttStatus.complete && sectionStudents.length ? '<span class="tc-tab-dot is-danger"></span>' : ''}
+          <span class="tc-tile-sub">${dailyAttStatus.complete ? 'Completa' : 'Pasar asistencia'}</span>
         </button>
         ` : ''}
         <button type="button" class="tc-tab-btn ${teacherTab === 'recursos' ? 'is-active' : ''}" data-tc-tab="recursos">
