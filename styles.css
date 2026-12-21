@@ -2024,15 +2024,98 @@ body {
 }
 
 .tc-tabs {
-  background: var(--glass-bg);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  padding: 0.28rem;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+  background: transparent;
+  backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 1rem;
 }
 
 .tc-tab-btn {
-  border-radius: 999px;
+  --tab-accent: var(--brand-primary);
+  --tab-soft: rgba(37, 99, 235, 0.12);
+  position: relative;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.84rem;
+  padding: 0.82rem 0.45rem;
+  border-radius: 18px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+}
+
+.tc-tab-btn[data-tc-tab="clase"] { --tab-accent: #2563eb; --tab-soft: rgba(37, 99, 235, 0.13); }
+.tc-tab-btn[data-tc-tab="lista"] { --tab-accent: #16a34a; --tab-soft: rgba(22, 163, 74, 0.13); }
+.tc-tab-btn[data-tc-tab="recursos"] { --tab-accent: #d97706; --tab-soft: rgba(217, 119, 6, 0.14); }
+.tc-tab-btn[data-tc-tab="cuadros"] { --tab-accent: #7c3aed; --tab-soft: rgba(124, 58, 237, 0.13); }
+.tc-tab-btn[data-tc-tab="tareas"] { --tab-accent: #e11d48; --tab-soft: rgba(225, 29, 72, 0.13); }
+
+.tc-tab-btn .ui-icon {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--tab-soft);
+  color: var(--tab-accent);
+  box-sizing: border-box;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.tc-tab-btn:hover {
+  border-color: var(--tab-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.09);
+}
+
+.tc-tab-btn.is-active {
+  background: var(--tab-soft);
+  border-color: var(--tab-accent);
+  color: var(--tab-accent);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+}
+
+.tc-tab-btn.is-active .ui-icon {
+  background: var(--tab-accent);
+  color: #ffffff;
+}
+
+.tc-tab-btn .tc-tab-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+}
+
+@media (max-width: 640px) {
+  .tc-tabs {
+    gap: 0.35rem;
+  }
+
+  .tc-tab-btn {
+    padding: 0.58rem 0.2rem;
+    border-radius: 14px;
+    font-size: 0.7rem;
+    gap: 0.28rem;
+  }
+
+  .tc-tab-btn .ui-icon {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+    border-radius: 10px;
+  }
 }
 
 /* Estilo App Store: Tarjeta de Evento en Vivo + Filas Squircle */
