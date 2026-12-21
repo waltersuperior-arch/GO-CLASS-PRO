@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Limpieza en `Cuadros` (`js/views-teacher.js`):** Eliminado el bloque `Mi Excel de Notas` que ya no era necesario al contar con pestañas y carpetas personalizables en `Recursos`.
 - **Archivos dentro del árbol de carpetas + dropzone bajo demanda (`js/views-teacher.js`, `styles.css`):** Al desplegar `Carpeta principal` o cualquier subcarpeta se muestran y ocultan justo debajo sus archivos y subcarpetas indentados; el recuadro `Arrastra y suelta` solo aparece al tocar la carpeta destino; flecha oculta en carpetas vacías; etiqueta de sección en neutro (verde exclusivo para `VISIBLE PARA ALUMNOS`); botón `📁` para mover archivos entre carpetas.
 - **Árbol de carpetas estilo Archivos de iOS (`js/views-teacher.js`, `styles.css`):** Reemplazadas las píldoras horizontales por una lista vertical expandible con flecha (`›` / `⌄`), ícono SVG celeste de carpeta, contador de elementos, subcarpetas indentadas y botones rápidos `+` (crear subcarpeta) y `×` (eliminar).
 - **Pestaña `📢 Anuncios` fija y texto público limpio (`js/data-adapter.js`, `js/views-teacher.js`):** La pestaña `Anuncios` quedó fija (sin editar ni eliminar) para mantenerla siempre accesible, y se eliminó la mención interna a `"Veyon"` en el cuadro de texto de anuncios.
