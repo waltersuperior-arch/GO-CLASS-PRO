@@ -744,6 +744,23 @@
         }
         return r.targetSection ? `Solo ${r.targetSection}` : `Todo ${activeSection.grade}`;
       };
+      const linkifyEsc = (txt) => esc(txt).replace(/(https?:\/\/[^\s<]+)/gi, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;word-break:break-all;">$1</a>');
+      const isMaterialCat = resCategory === 'material';
+      const isAnnouncementCat = resCategory === 'anuncio';
+      const childFolders = isMaterialCat ? folders.filter((f) => (f.parentFolderId || '') === (resFolderId || '')) : [];
+      const activeFolderObj = resFolderId ? folders.find((f) => f.id === resFolderId) : null;
+      const folderChips = isMaterialCat ? childFolders : folders;
+      const folderBreadcrumb = (() => {
+        if (!isMaterialCat || !activeFolderObj) return [];
+        const trail = [];
+        let cur = activeFolderObj;
+        let guard = 0;
+        while (cur && guard++ < 10) {
+          trail.unshift(cur);
+          cur = cur.parentFolderId ? folders.find((x) => x.id === cur.parentFolderId) : null;
+        }
+        return trail;
+      })();
       const resList = (state.resources || [])
         .filter(
           (r) =>
@@ -751,7 +768,7 @@
             r.subject.toLowerCase() === selectedSubject.toLowerCase() &&
             Number(r.unit) === activeResUnit &&
             r.category === resCategory &&
-            (!resFolderId || r.folderId === resFolderId) &&
+            (!resFolderId ? (!isMaterialCat || !r.folderId) : r.folderId === resFolderId) &&
             isResInSec(r, activeSection.section)
         )
         .sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
@@ -767,8 +784,8 @@
               <select id="res-unit-select" class="select" style="width:auto;padding:0.25rem 0.5rem;font-size:0.8rem;">
                 ${[1, 2, 3, 4].map((u) => `<option value="${u}" ${activeResUnit === u ? 'selected' : ''}>${esc(db.getUnitLabel(u))}</option>`).join('')}
               </select>
-              <button type="button" id="res-add-folder-btn" class="btn btn-sm">+ Carpeta</button>
-              <button type="button" id="res-add-file-btn" class="btn btn-sm btn-primary">+ Subir / Enlace</button>
+              ${!isAnnouncementCat ? `<button type="button" id="res-add-folder-btn" class="btn btn-sm">${isMaterialCat && resFolderId ? '+ Subcarpeta' : '+ Carpeta'}</button>` : ''}
+              ${!isAnnouncementCat ? `<button type="button" id="res-add-file-btn" class="btn btn-sm btn-primary">+ Subir / Enlace</button>` : ''}
             </div>
           </div>
 
@@ -776,23 +793,59 @@
             <button type="button" class="btn btn-sm ${resCategory === 'contenido' ? 'btn-primary' : ''}" data-res-cat="contenido">📘 Contenidos</button>
             <button type="button" class="btn btn-sm ${resCategory === 'actividad' ? 'btn-primary' : ''}" data-res-cat="actividad">📝 Actividades</button>
             <button type="button" class="btn btn-sm ${resCategory === 'material' ? 'btn-primary' : ''}" data-res-cat="material">🧰 Material</button>
+            <button type="button" class="btn btn-sm ${resCategory === 'anuncio' ? 'btn-primary' : ''}" data-res-cat="anuncio">📢 Anuncios</button>
           </div>
 
-          ${folders.length > 0 ? `
+          ${!isAnnouncementCat && (folderBreadcrumb.length > 0 || folderChips.length > 0) ? `
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;">
-              <button type="button" class="btn btn-sm ${!resFolderId ? 'btn-primary' : ''}" data-res-folder="" style="min-height:28px;font-size:0.76rem;">📂 Todas</button>
-              ${folders.map((f) => `<span style="display:inline-flex;align-items:center;gap:0.15rem;">
+              <button type="button" class="btn btn-sm ${!resFolderId ? 'btn-primary' : ''}" data-res-folder="" style="min-height:28px;font-size:0.76rem;">📂 ${isMaterialCat ? 'Raíz' : 'Todas'}</button>
+              ${folderBreadcrumb.map((bc) => `<span style="color:var(--text-muted);font-size:0.8rem;">›</span><button type="button" class="btn btn-sm ${resFolderId === bc.id ? 'btn-primary' : ''}" data-res-folder="${esc(bc.id)}" style="min-height:28px;font-size:0.76rem;">📁 ${esc(bc.name)}</button>`).join('')}
+              ${folderChips.map((f) => `<span style="display:inline-flex;align-items:center;gap:0.15rem;">
                 <button type="button" class="btn btn-sm ${resFolderId === f.id ? 'btn-primary' : ''}" data-res-folder="${esc(f.id)}" style="min-height:28px;font-size:0.76rem;">📁 ${esc(f.name)}</button>
                 <button type="button" data-del-folder="${esc(f.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.8rem;" title="Quitar carpeta">×</button>
               </span>`).join('')}
             </div>
           ` : ''}
 
-          <div id="res-dropzone" class="res-dropzone" tabindex="0">
-            <strong>Arrastra y suelta aquí tus archivos PDF o Word (.docx)</strong>
-            <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · En Word solo se conserva texto; si tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;" onclick="event.stopPropagation();">Convertir Word a PDF ↗</a></div>
-            <input type="file" id="res-drop-input" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" />
-          </div>
+          ${isAnnouncementCat ? `
+            <form id="res-announcement-form" style="border:1px solid var(--border);border-radius:14px;padding:0.8rem;margin-bottom:0.85rem;background:var(--surface-muted);">
+              <div class="field" style="margin-bottom:0.5rem;">
+                <label for="ann-title" style="font-size:0.82rem;">Título del anuncio</label>
+                <input id="ann-title" class="input" placeholder="ej. Enlace de la clase / Aviso importante" required />
+              </div>
+              <div class="field" style="margin-bottom:0.5rem;">
+                <label for="ann-body" style="font-size:0.82rem;">Mensaje (puedes pegar enlaces aquí; se volverán clicables)</label>
+                <textarea id="ann-body" class="textarea" rows="3" placeholder="Escribe instrucciones o pega el enlace si Veyon no está disponible..." required></textarea>
+              </div>
+              <div class="field" style="margin-bottom:0.55rem;">
+                <label for="ann-url" style="font-size:0.82rem;">Enlace directo opcional</label>
+                <input id="ann-url" type="url" class="input" placeholder="https://..." />
+              </div>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;margin-bottom:0.6rem;">
+                ${sections.filter((s) => s.grade === activeSection.grade).map((s) => `
+                  <label style="display:inline-flex;align-items:center;gap:0.3rem;padding:0.25rem 0.58rem;border:1px solid var(--border);border-radius:999px;font-size:0.8rem;cursor:pointer;background:var(--surface);">
+                    <input type="checkbox" class="ann-sec-check" value="${esc(s.section)}" checked /> Secc. ${esc(s.section)}
+                  </label>
+                `).join('')}
+                <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.82rem;font-weight:700;cursor:pointer;margin-left:0.3rem;">
+                  <input id="ann-visible-students" type="checkbox" /> Visible para alumnos
+                </label>
+              </div>
+              <button type="submit" class="btn btn-sm btn-primary">Publicar anuncio</button>
+            </form>
+          ` : isMaterialCat ? `
+            <div id="res-dropzone" class="res-dropzone" tabindex="0">
+              <strong>Arrastra y suelta aquí cualquier material (sin cambiar formato)</strong>
+              <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · Se guarda exacto para que el estudiante lo descargue (.pdf, .docx, .xlsx, .pptx, .zip, imágenes, etc.)</div>
+              <input type="file" id="res-drop-input" multiple style="display:none;" />
+            </div>
+          ` : `
+            <div id="res-dropzone" class="res-dropzone" tabindex="0">
+              <strong>Arrastra y suelta aquí tus archivos PDF o Word (.docx)</strong>
+              <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · En Word solo se conserva texto; si tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;" onclick="event.stopPropagation();">Convertir Word a PDF ↗</a></div>
+              <input type="file" id="res-drop-input" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" />
+            </div>
+          `}
 
           ${resList.length === 0 ? (global.__goClassTourActive ? `
             <div style="margin-bottom:0.55rem;"><span class="badge badge-primary">Vista previa de ejemplo · Solo visible durante la guía</span></div>
@@ -820,16 +873,16 @@
               </div>
             </div>
           ` : `
-            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : resCategory === 'actividad' ? 'actividades' : 'materiales'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar un PDF, Word (solo texto) o enlace de Google Drive.</div>
+            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : resCategory === 'actividad' ? 'actividades' : resCategory === 'material' ? 'materiales en esta carpeta' : 'anuncios'} en ${esc(db.getUnitLabel(activeResUnit))}.</div>
           `) : `
             <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
               ${resList.map((r, rIdx) => {
-                const icon = r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : '🔗';
+                const icon = r.category === 'anuncio' ? '📢' : r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : r.fileType === 'file' ? '📦' : '🔗';
                 const fObj = r.folderId ? folders.find((f) => f.id === r.folderId) : null;
                 const isOnlySec = Boolean(r.targetSection || (Array.isArray(r.targetSections) && r.targetSections.length > 0 && r.targetSections.length < gradeSections.length));
                 const isStudentVisible = r.visibleToStudents === true;
-                return `<div class="student-row res-drag-row ${isStudentVisible ? 'res-row-public' : 'res-row-private'}" draggable="true" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;">
-                  <div style="min-width:0;">
+                return `<div class="student-row res-drag-row ${isStudentVisible ? 'res-row-public' : 'res-row-private'}" draggable="true" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;${r.category === 'anuncio' ? 'align-items:flex-start;' : ''}">
+                  <div style="min-width:0;flex:1;">
                     <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
                       <span class="res-drag-handle" title="Arrastra para reordenar">⋮⋮</span>
                       <span style="font-size:0.74rem;font-weight:800;color:var(--text-muted);">${rIdx + 1}.</span>
@@ -842,14 +895,16 @@
                       </button>
                       ${fObj ? `<span class="badge badge-neutral" style="font-size:0.66rem;">📁 ${esc(fObj.name)}</span>` : ''}
                     </div>
+                    ${r.body ? `<div style="font-size:0.84rem;margin-top:0.35rem;white-space:pre-wrap;word-break:break-word;line-height:1.45;">${linkifyEsc(r.body)}</div>` : ''}
                     <div style="font-size:0.75rem;color:var(--text-muted);">
-                      ${r.fileName ? `${esc(r.fileName)}${r.fileSize ? ` · ${global.GoClassFiles.formatBytes(r.fileSize)}` : ''}` : 'Enlace externo / Google Drive'}
+                      ${r.category === 'anuncio' ? (r.externalUrl ? `Enlace: ${esc(r.externalUrl)}` : 'Anuncio de clase') : (r.fileName ? `${esc(r.fileName)}${r.fileSize ? ` · ${global.GoClassFiles.formatBytes(r.fileSize)}` : ''}` : 'Enlace externo / Google Drive')}
                     </div>
                   </div>
                   <div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;">
                     <button type="button" class="btn btn-sm" data-move-res="${esc(r.id)}" data-move-d="-1" ${rIdx === 0 ? 'disabled' : ''} style="min-height:28px;padding:0 0.45rem;" title="Subir">↑</button>
                     <button type="button" class="btn btn-sm" data-move-res="${esc(r.id)}" data-move-d="1" ${rIdx === resList.length - 1 ? 'disabled' : ''} style="min-height:28px;padding:0 0.45rem;" title="Bajar">↓</button>
-                    <button type="button" class="btn btn-sm btn-primary" data-view-res="${esc(r.id)}">👁️ Ver</button>
+                    ${r.externalUrl ? `<a href="${esc(r.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">Abrir ↗</a>` : ''}
+                    ${r.blobId && r.fileType === 'file' ? `<button type="button" class="btn btn-sm btn-primary" data-dl-res="${esc(r.id)}">⬇️ Descargar</button>` : (r.blobId ? `<button type="button" class="btn btn-sm btn-primary" data-view-res="${esc(r.id)}">👁️ Ver</button><button type="button" class="btn btn-sm" data-dl-res="${esc(r.id)}" title="Descargar">⬇️</button>` : '')}
                     <button type="button" class="btn btn-sm btn-danger" data-del-res="${esc(r.id)}">×</button>
                   </div>
                 </div>`;
@@ -1269,12 +1324,13 @@
     async function processDroppedFiles(fileList) {
       const files = Array.from(fileList || []);
       if (!files.length) return;
+      const isMat = resCategory === 'material';
       let savedCount = 0;
       let docxCount = 0;
       for (const file of files) {
         const lower = file.name.toLowerCase();
-        if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
-          ctx.toast(`"${file.name}" omitido: sube PDF o Word (.docx).`);
+        if (!isMat && !lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
+          ctx.toast(`"${file.name}" omitido: sube PDF o Word (.docx). Para otros formatos usa la pestaña Material.`);
           continue;
         }
         if (file.size > global.GoClassFiles.MAX_FILE_BYTES) {
@@ -1283,10 +1339,11 @@
         }
         try {
           const blobId = `BLOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-          const baseTitle = file.name.replace(/\.(pdf|docx)$/i, '');
+          const baseTitle = isMat ? file.name.replace(/\.[^/.]+$/, '') : file.name.replace(/\.(pdf|docx)$/i, '');
           let fileToStore = file;
           let finalName = file.name;
-          if (lower.endsWith('.docx')) {
+          let storedType = isMat ? 'file' : 'pdf';
+          if (!isMat && lower.endsWith('.docx')) {
             fileToStore = await global.GoClassFiles.convertDocxToPdfBlob(file, baseTitle);
             finalName = `${baseTitle}.pdf`;
             docxCount++;
@@ -1299,7 +1356,7 @@
             category: resCategory,
             folderId: resFolderId,
             title: baseTitle,
-            fileType: 'pdf',
+            fileType: storedType,
             fileName: finalName,
             fileSize: fileToStore.size,
             blobId,
@@ -1314,9 +1371,11 @@
       }
       if (savedCount > 0) {
         if (ctx.sound) ctx.sound.success();
-        ctx.toast(docxCount > 0
-          ? `${savedCount} archivo(s) guardado(s). Word convertido solo texto: si tenía tablas o imágenes, súbelo como PDF.`
-          : `${savedCount} archivo(s) agregado(s) en formato PDF.`);
+        ctx.toast(isMat
+          ? `${savedCount} material(es) guardado(s) en su formato original (🔒 Solo docente).`
+          : docxCount > 0
+            ? `${savedCount} archivo(s) guardado(s). Word convertido solo texto: si tenía tablas o imágenes, súbelo como PDF.`
+            : `${savedCount} archivo(s) agregado(s) en formato PDF.`);
         ctx.render();
       }
     }
@@ -1364,10 +1423,12 @@
     const addFolderBtn = container.querySelector('#res-add-folder-btn');
     if (addFolderBtn) {
       addFolderBtn.addEventListener('click', () => {
+        const isMat = resCategory === 'material';
+        const isSub = isMat && Boolean(resFolderId);
         ctx.openModal(`
-          <h3 style="margin-top:0;">📁 Nueva Carpeta (${resCategory === 'contenido' ? 'Contenidos' : 'Actividades'})</h3>
+          <h3 style="margin-top:0;">📁 ${isSub ? 'Nueva Subcarpeta' : `Nueva Carpeta (${resCategory === 'contenido' ? 'Contenidos' : resCategory === 'actividad' ? 'Actividades' : 'Material'})`}</h3>
           <form id="new-folder-form">
-            <div class="field"><label for="nf-name">Nombre de carpeta</label><input id="nf-name" class="input" placeholder="ej. Semana 1 / Guías de Lab" required /></div>
+            <div class="field"><label for="nf-name">Nombre de ${isSub ? 'subcarpeta' : 'carpeta'}</label><input id="nf-name" class="input" placeholder="ej. Semana 1 / Guías de Lab" required /></div>
             <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
               <button type="button" class="btn" data-close-modal>Cancelar</button>
               <button type="submit" class="btn btn-primary">Crear</button>
@@ -1382,6 +1443,7 @@
                 subject: selectedSubject,
                 unit: activeResUnit,
                 category: resCategory,
+                parentFolderId: isSub ? resFolderId : '',
                 name: modal.querySelector('#nf-name').value
               });
               if (ctx.sound) ctx.sound.success();
@@ -1392,6 +1454,55 @@
         });
       });
     }
+    const annForm = container.querySelector('#res-announcement-form');
+    if (annForm) {
+      annForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = container.querySelector('#ann-title').value.trim();
+        const body = container.querySelector('#ann-body').value.trim();
+        const url = container.querySelector('#ann-url').value.trim();
+        const allGradeSecs = sections.filter((s) => s.grade === activeSection.grade).map((s) => s.section);
+        const pickedSecs = Array.from(container.querySelectorAll('.ann-sec-check:checked')).map((el) => el.value);
+        if (!pickedSecs.length) return ctx.toast('Marca al menos una sección.');
+        const allPicked = pickedSecs.length >= allGradeSecs.length;
+        const visibleToStudents = Boolean(container.querySelector('#ann-visible-students')?.checked);
+        try {
+          db.addResource({
+            grade: activeSection.grade,
+            subject: selectedSubject,
+            unit: activeResUnit,
+            category: 'anuncio',
+            title,
+            body,
+            fileType: 'anuncio',
+            externalUrl: url,
+            pinnedToUnit: allPicked,
+            targetSection: allPicked ? '' : (pickedSecs.length === 1 ? pickedSecs[0] : ''),
+            targetSections: allPicked ? null : pickedSecs,
+            visibleToStudents
+          });
+          if (ctx.sound) ctx.sound.success();
+          ctx.toast(visibleToStudents ? 'Anuncio publicado para alumnos.' : 'Anuncio guardado (🔒 Solo docente).');
+          ctx.render();
+        } catch (err) { ctx.toast(err.message); }
+      });
+    }
+    container.querySelectorAll('[data-dl-res]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const r = (state.resources || []).find((x) => x.id === b.dataset.dlRes);
+        if (!r || !r.blobId) return;
+        const blob = await global.GoClassFiles.getBlob(r.blobId);
+        if (!blob) return ctx.toast('Archivo guardado solo en el dispositivo donde se subió.');
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = r.fileName || r.title || 'archivo';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2500);
+      });
+    });
     const addFileBtn = container.querySelector('#res-add-file-btn');
     if (addFileBtn) {
       addFileBtn.addEventListener('click', () => {
@@ -1412,9 +1523,9 @@
               </div>
             ` : ''}
             <div class="field">
-              <label for="nr-file">Subir archivo PDF o Word (.docx) — Máximo 5 MB</label>
-              <input id="nr-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="input" />
-              <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">En Word solo se conserva el texto. Si tu documento tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;">Convertir Word a PDF ↗</a></div>
+              <label for="nr-file">${resCategory === 'material' ? 'Subir archivo (formato original, sin convertir) — Máximo 5 MB' : 'Subir archivo PDF o Word (.docx) — Máximo 5 MB'}</label>
+              <input id="nr-file" type="file" ${resCategory === 'material' ? '' : 'accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"'} class="input" />
+              <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">${resCategory === 'material' ? 'Se conserva tal cual para que el estudiante lo descargue en su formato original.' : 'En Word solo se conserva el texto. Si tu documento tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;">Convertir Word a PDF ↗</a>'}</div>
             </div>
             <div class="field">
               <label for="nr-url">O pegar enlace de Google Drive / Docs (0 MB, visible en todos tus dispositivos)</label>
@@ -1462,9 +1573,10 @@
               let fileSize = 0;
               let wasDocx = false;
               if (file) {
+                const isMat = resCategory === 'material';
                 const lower = file.name.toLowerCase();
-                if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
-                  return ctx.toast('Solo se admiten archivos PDF, Word (.docx) o enlaces.');
+                if (!isMat && !lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
+                  return ctx.toast('Solo se admiten archivos PDF, Word (.docx) o enlaces. Para otros formatos usa Material.');
                 }
                 if (file.size > global.GoClassFiles.MAX_FILE_BYTES) {
                   return ctx.toast('El archivo supera el límite de 5 MB. Usa un enlace de Google Drive.');
@@ -1472,13 +1584,13 @@
                 blobId = `BLOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
                 let fileToStore = file;
                 let finalName = file.name;
-                if (lower.endsWith('.docx')) {
+                if (!isMat && lower.endsWith('.docx')) {
                   fileToStore = await global.GoClassFiles.convertDocxToPdfBlob(file, title);
                   finalName = file.name.replace(/\.docx$/i, '.pdf');
                   wasDocx = true;
                 }
                 await global.GoClassFiles.saveBlob(blobId, fileToStore);
-                fileType = 'pdf';
+                fileType = isMat ? 'file' : 'pdf';
                 fileName = finalName;
                 fileSize = fileToStore.size;
               }

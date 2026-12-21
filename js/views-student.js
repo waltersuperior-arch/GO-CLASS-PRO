@@ -94,6 +94,9 @@
       }
       return !r.targetSection || r.targetSection === student.section;
     });
+    const myAnnouncements = myResources.filter((r) => r.category === 'anuncio');
+    const myFiles = myResources.filter((r) => r.category !== 'anuncio');
+    const linkifyEsc = (txt) => esc(txt).replace(/(https?:\/\/[^\s<]+)/gi, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;word-break:break-all;">$1</a>');
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const scn = (name, size = 96) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
     const todayKey = t.getCurrentDayKey();
@@ -255,16 +258,37 @@
           `}
         </section>
 
+        ${myAnnouncements.length > 0 ? `
+          <section class="card" style="margin-bottom:0.9rem;border-left:4px solid var(--brand-primary);">
+            <div class="card-header">
+              <h3 class="card-title">${ico('megaphone', 17)} Anuncios y Enlaces de Clase</h3>
+              <span class="badge badge-primary">${myAnnouncements.length}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.5rem;">
+              ${myAnnouncements.map((a) => `
+                <div class="student-row" style="flex-direction:column;align-items:flex-start;gap:0.35rem;">
+                  <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;width:100%;justify-content:space-between;">
+                    <strong>${esc(a.title)}</strong>
+                    <span class="badge badge-neutral" style="font-size:0.7rem;">${esc(a.subject)}</span>
+                  </div>
+                  ${a.body ? `<div style="font-size:0.86rem;line-height:1.45;white-space:pre-wrap;word-break:break-word;">${linkifyEsc(a.body)}</div>` : ''}
+                  ${a.externalUrl ? `<a href="${esc(a.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">${ico('link', 13)} Abrir enlace ↗</a>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        ` : ''}
+
         <section class="card" style="margin-bottom:0.9rem;">
           <div class="card-header">
             <h3 class="card-title">${ico('folder', 17)} Formatos y Recursos de Clase</h3>
-            <span class="badge badge-neutral">${myResources.length}</span>
+            <span class="badge badge-neutral">${myFiles.length}</span>
           </div>
-          ${myResources.length === 0 ? `
-            <div class="empty-state" style="padding:0.95rem;">Cuando tu docente comparta guías, formatos o enlaces de clase, aparecerán aquí para descargar.</div>
+          ${myFiles.length === 0 ? `
+            <div class="empty-state" style="padding:0.95rem;">Cuando tu docente comparta guías, materiales o enlaces de clase, aparecerán aquí para descargar.</div>
           ` : `
             <div style="display:flex;flex-direction:column;gap:0.45rem;">
-              ${myResources.map((r) => `
+              ${myFiles.map((r) => `
                 <div class="student-row">
                   <div style="min-width:0;flex:1;">
                     <strong>${esc(r.title)}</strong>
@@ -389,22 +413,24 @@
 
     container.querySelectorAll('[data-st-dl-res]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const res = myResources.find((x) => x.id === btn.dataset.stDlRes);
-        if (!res || !res.blobId || !global.GoClassFiles?.getFileBlob) {
+        const res = myFiles.find((x) => x.id === btn.dataset.stDlRes);
+        if (!res || !res.blobId || !global.GoClassFiles?.getBlob) {
           ctx.toast('Archivo disponible solo en el dispositivo donde fue cargado.');
           return;
         }
         try {
-          const rec = await global.GoClassFiles.getFileBlob(res.blobId);
-          if (!rec || !rec.blob) {
+          const blob = await global.GoClassFiles.getBlob(res.blobId);
+          if (!blob) {
             ctx.toast('Para compartir entre PCs, usa un enlace de Google Drive o archivo en la nube.');
             return;
           }
-          const url = URL.createObjectURL(rec.blob);
+          const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
           a.download = res.fileName || res.title || 'recurso';
+          document.body.appendChild(a);
           a.click();
+          a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 4000);
         } catch (_) {
           ctx.toast('No se pudo descargar el archivo.');
