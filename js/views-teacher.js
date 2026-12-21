@@ -747,10 +747,10 @@
       const linkifyEsc = (txt) => esc(txt).replace(/(https?:\/\/[^\s<]+)/gi, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;word-break:break-all;">$1</a>');
       const schoolUnits = db.getSchoolUnits();
       const resourceTabs = db.getResourceTabs(activeSection.grade, selectedSubject);
-      if (!resourceTabs.some((tb) => tb.id === resCategory)) resCategory = 'contenido';
-      const activeResTab = resourceTabs.find((tb) => tb.id === resCategory) || resourceTabs[0];
-      const isAnnouncementCat = activeResTab.kind === 'anuncio';
-      const keepRawFormat = Boolean(activeResTab.keepRawFormat);
+      if (resourceTabs.length > 0 && !resourceTabs.some((tb) => tb.id === resCategory)) resCategory = resourceTabs[0].id;
+      const activeResTab = resourceTabs.find((tb) => tb.id === resCategory) || null;
+      const isAnnouncementCat = Boolean(activeResTab && activeResTab.kind === 'anuncio');
+      const keepRawFormat = Boolean(activeResTab && activeResTab.keepRawFormat);
       const isMaterialCat = !isAnnouncementCat && keepRawFormat;
       const childFolders = !isAnnouncementCat ? folders.filter((f) => (f.parentFolderId || '') === (resFolderId || '')) : [];
       const activeFolderObj = resFolderId ? folders.find((f) => f.id === resFolderId) : null;
@@ -798,11 +798,12 @@
             ${resourceTabs.map((tb) => `
               <span style="display:inline-flex;align-items:center;gap:0.12rem;">
                 <button type="button" class="btn btn-sm ${resCategory === tb.id ? 'btn-primary' : ''}" data-res-cat="${esc(tb.id)}">${esc(tb.icon)} ${esc(tb.label)}</button>
-                ${!tb.isDefault ? `<button type="button" data-del-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.85rem;padding:0 0.2rem;" title="Quitar pestaña">×</button>` : ''}
+                ${resCategory === tb.id ? `<button type="button" data-edit-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-size:0.8rem;padding:0 0.15rem;" title="Editar pestaña">✏️</button><button type="button" data-del-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.88rem;padding:0 0.15rem;" title="Eliminar pestaña">×</button>` : ''}
               </span>
             `).join('')}
             <button type="button" id="res-add-tab-btn" class="btn btn-sm" style="border-style:dashed;" title="Crear pestaña personalizada">+ Pestaña</button>
           </div>
+          ${!activeResTab ? '<div class="empty-state">No hay pestañas visibles. Toca <strong>+ Pestaña</strong> para crear una.</div>' : ''}
 
           ${!isAnnouncementCat && (folderBreadcrumb.length > 0 || folderChips.length > 0) ? `
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;">
@@ -889,7 +890,7 @@
               </div>
             </div>
           ` : `
-            <div class="empty-state">No hay elementos en ${esc(activeResTab.label)} (${esc(db.getUnitLabel(activeResUnit))}).</div>
+            <div class="empty-state">No hay elementos en ${esc(activeResTab ? activeResTab.label : 'Recursos')} (${esc(db.getUnitLabel(activeResUnit))}).</div>
           `) : `
             <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
               ${resList.map((r, rIdx) => {
@@ -1431,11 +1432,66 @@
     container.querySelectorAll('[data-res-cat]').forEach((b) => {
       b.addEventListener('click', () => { if (ctx.sound) ctx.sound.tap(); resCategory = b.dataset.resCat; resFolderId = ''; ctx.render(); });
     });
+    container.querySelectorAll('[data-edit-res-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const curTab = db.getResourceTabs(activeSection.grade, selectedSubject).find((tb) => tb.id === b.dataset.editResTab);
+        if (!curTab) return;
+        const iconChoices = ['📘', '📝', '🧰', '📢', '📁', '📚', '🧪', '🎥', '📄', '💡', '🎯', '🛠️', '🏆', '📎'];
+        ctx.openModal(`
+          <h3 style="margin-top:0;">✏️ Editar pestaña</h3>
+          <form id="edit-res-tab-form">
+            <div class="field">
+              <label for="ert-label">Nombre</label>
+              <input id="ert-label" class="input" value="${esc(curTab.label)}" required />
+            </div>
+            <div class="field">
+              <label for="ert-icon">Ícono</label>
+              <select id="ert-icon" class="select">
+                ${iconChoices.map((ic) => `<option value="${ic}" ${curTab.icon === ic ? 'selected' : ''}>${ic}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ert-kind">Tipo de espacio</label>
+              <select id="ert-kind" class="select">
+                <option value="files" ${curTab.kind !== 'anuncio' ? 'selected' : ''}>Archivos y enlaces (con carpetas)</option>
+                <option value="anuncio" ${curTab.kind === 'anuncio' ? 'selected' : ''}>Anuncios / cuadro de texto con enlaces</option>
+              </select>
+            </div>
+            <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.84rem;font-weight:700;margin-bottom:0.85rem;cursor:pointer;">
+              <input id="ert-raw" type="checkbox" ${curTab.keepRawFormat ? 'checked' : ''} /> Conservar formato original al subir archivos
+            </label>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+              <button type="button" class="btn" data-close-modal>Cancelar</button>
+              <button type="submit" class="btn btn-primary">Guardar cambios</button>
+            </div>
+          </form>
+        `, (modal) => {
+          modal.querySelector('#edit-res-tab-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            try {
+              db.updateResourceTab({
+                grade: activeSection.grade,
+                subject: selectedSubject,
+                id: curTab.id,
+                label: modal.querySelector('#ert-label').value,
+                icon: modal.querySelector('#ert-icon').value,
+                kind: modal.querySelector('#ert-kind').value,
+                keepRawFormat: modal.querySelector('#ert-raw').checked
+              });
+              if (ctx.sound) ctx.sound.success();
+              ctx.closeModal();
+              ctx.render();
+            } catch (err) { ctx.toast(err.message); }
+          });
+        });
+      });
+    });
     container.querySelectorAll('[data-del-res-tab]').forEach((b) => {
       b.addEventListener('click', () => {
-        if (!confirm('¿Quitar esta pestaña personalizada? Los archivos ya guardados seguirán en el sistema.')) return;
-        db.deleteResourceTab(b.dataset.delResTab);
-        if (resCategory === b.dataset.delResTab) resCategory = 'contenido';
+        if (!confirm('¿Eliminar esta pestaña de tu materia? Los archivos ya guardados seguirán en el sistema.')) return;
+        db.deleteResourceTab(b.dataset.delResTab, activeSection.grade, selectedSubject);
+        const rem = db.getResourceTabs(activeSection.grade, selectedSubject);
+        resCategory = rem[0]?.id || '';
         resFolderId = '';
         ctx.render();
       });

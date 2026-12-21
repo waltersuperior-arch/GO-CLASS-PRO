@@ -2086,10 +2086,24 @@
       ];
       const g = String(grade || '').trim();
       const s = String(subject || '').trim().toLowerCase();
-      const custom = (this.state.resourceTabs || []).filter(
-        (t) => t.grade === g && String(t.subject || '').toLowerCase() === s
+      const allTabs = Array.isArray(this.state.resourceTabs) ? this.state.resourceTabs : [];
+      const hidden = new Set(
+        (this.state.hiddenResourceTabs || [])
+          .filter((h) => h.grade === g && String(h.subject || '').toLowerCase() === s)
+          .map((h) => h.id)
       );
-      return [...defaults, ...custom];
+      const overrides = new Map(
+        allTabs
+          .filter((t) => t.overrideDefault && t.grade === g && String(t.subject || '').toLowerCase() === s)
+          .map((t) => [t.id, t])
+      );
+      const resolvedDefaults = defaults
+        .filter((d) => !hidden.has(d.id))
+        .map((d) => (overrides.has(d.id) ? { ...d, ...overrides.get(d.id) } : d));
+      const custom = allTabs.filter(
+        (t) => !t.overrideDefault && t.grade === g && String(t.subject || '').toLowerCase() === s
+      );
+      return [...resolvedDefaults, ...custom];
     }
 
     addResourceTab({ grade, subject, label, icon = '📁', kind = 'files', keepRawFormat = true }) {
@@ -2112,7 +2126,60 @@
       return item;
     }
 
-    deleteResourceTab(id) {
+    updateResourceTab({ grade, subject, id, label, icon, kind, keepRawFormat }) {
+      const cleanLabel = String(label || '').trim();
+      if (!cleanLabel) throw new Error('Escribe un nombre para la pestaña.');
+      if (!Array.isArray(this.state.resourceTabs)) this.state.resourceTabs = [];
+      const g = String(grade || '').trim();
+      const s = String(subject || '').trim();
+      const sLow = s.toLowerCase();
+      const isDefaultId = ['contenido', 'actividad', 'material', 'anuncio'].includes(id);
+      const idx = this.state.resourceTabs.findIndex(
+        (t) => t.id === id && (!isDefaultId || (t.grade === g && String(t.subject || '').toLowerCase() === sLow))
+      );
+      const patch = {
+        label: cleanLabel,
+        icon: String(icon || '📁').trim() || '📁',
+        kind: kind === 'anuncio' ? 'anuncio' : 'files',
+        keepRawFormat: Boolean(keepRawFormat)
+      };
+      if (idx >= 0) {
+        this.state.resourceTabs[idx] = { ...this.state.resourceTabs[idx], ...patch };
+      } else if (isDefaultId) {
+        this.state.resourceTabs.push({
+          id,
+          tenantId: this.state.tenantId,
+          grade: g,
+          subject: s,
+          overrideDefault: true,
+          isDefault: true,
+          ...patch
+        });
+      }
+      this._persist('update-resource-tab');
+    }
+
+    deleteResourceTab(id, grade = '', subject = '') {
+      const isDefaultId = ['contenido', 'actividad', 'material', 'anuncio'].includes(id);
+      const g = String(grade || '').trim();
+      const s = String(subject || '').trim();
+      const sLow = s.toLowerCase();
+      if (isDefaultId && g && s) {
+        if (!Array.isArray(this.state.hiddenResourceTabs)) this.state.hiddenResourceTabs = [];
+        const exists = this.state.hiddenResourceTabs.some(
+          (h) => h.id === id && h.grade === g && String(h.subject || '').toLowerCase() === sLow
+        );
+        if (!exists) {
+          this.state.hiddenResourceTabs.push({ id, grade: g, subject: s });
+        }
+        if (Array.isArray(this.state.resourceTabs)) {
+          this.state.resourceTabs = this.state.resourceTabs.filter(
+            (t) => !(t.overrideDefault && t.id === id && t.grade === g && String(t.subject || '').toLowerCase() === sLow)
+          );
+        }
+        this._persist('hide-default-resource-tab');
+        return;
+      }
       if (!Array.isArray(this.state.resourceTabs)) return;
       this.state.resourceTabs = this.state.resourceTabs.filter((t) => t.id !== id);
       this._persist('delete-resource-tab');
