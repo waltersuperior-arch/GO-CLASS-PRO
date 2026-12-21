@@ -752,9 +752,9 @@
           ` : ''}
 
           <div id="res-dropzone" class="res-dropzone" tabindex="0">
-            <strong>Arrastra y suelta aquí tus archivos PDF</strong>
-            <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · Los Word guárdalos antes como PDF (Archivo → Guardar como → PDF) para conservar tablas e imágenes</div>
-            <input type="file" id="res-drop-input" multiple accept=".pdf,application/pdf" style="display:none;" />
+            <strong>Arrastra y suelta aquí tus archivos PDF o Word (.docx)</strong>
+            <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · En Word solo se conserva texto; si tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;" onclick="event.stopPropagation();">Convertir Word a PDF ↗</a></div>
+            <input type="file" id="res-drop-input" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" />
           </div>
 
           ${resList.length === 0 ? (global.__goClassTourActive ? `
@@ -783,7 +783,7 @@
               </div>
             </div>
           ` : `
-            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : 'actividades'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar un PDF o enlace de Google Drive.</div>
+            <div class="empty-state">No hay ${resCategory === 'contenido' ? 'contenidos' : 'actividades'} cargados en ${esc(db.getUnitLabel(activeResUnit))}. Toca <strong>+ Subir / Enlace</strong> para agregar un PDF, Word (solo texto) o enlace de Google Drive.</div>
           `) : `
             <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
               ${resList.map((r, rIdx) => {
@@ -1192,14 +1192,11 @@
       const files = Array.from(fileList || []);
       if (!files.length) return;
       let savedCount = 0;
+      let docxCount = 0;
       for (const file of files) {
         const lower = file.name.toLowerCase();
-        if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
-          ctx.toast(`"${file.name}": guarda tu Word como PDF (Archivo → Guardar como → PDF) para conservar tablas e imágenes, o pega un enlace de Google Docs.`);
-          continue;
-        }
-        if (!lower.endsWith('.pdf')) {
-          ctx.toast(`"${file.name}" omitido: sube un archivo PDF o pega un enlace.`);
+        if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
+          ctx.toast(`"${file.name}" omitido: sube PDF o Word (.docx).`);
           continue;
         }
         if (file.size > global.GoClassFiles.MAX_FILE_BYTES) {
@@ -1208,8 +1205,15 @@
         }
         try {
           const blobId = `BLOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-          const baseTitle = file.name.replace(/\.pdf$/i, '');
-          await global.GoClassFiles.saveBlob(blobId, file);
+          const baseTitle = file.name.replace(/\.(pdf|docx)$/i, '');
+          let fileToStore = file;
+          let finalName = file.name;
+          if (lower.endsWith('.docx')) {
+            fileToStore = await global.GoClassFiles.convertDocxToPdfBlob(file, baseTitle);
+            finalName = `${baseTitle}.pdf`;
+            docxCount++;
+          }
+          await global.GoClassFiles.saveBlob(blobId, fileToStore);
           db.addResource({
             grade: activeSection.grade,
             subject: selectedSubject,
@@ -1218,8 +1222,8 @@
             folderId: resFolderId,
             title: baseTitle,
             fileType: 'pdf',
-            fileName: file.name,
-            fileSize: file.size,
+            fileName: finalName,
+            fileSize: fileToStore.size,
             blobId,
             externalUrl: '',
             pinnedToUnit: true,
@@ -1232,7 +1236,9 @@
       }
       if (savedCount > 0) {
         if (ctx.sound) ctx.sound.success();
-        ctx.toast(`${savedCount} archivo(s) agregado(s) en formato PDF.`);
+        ctx.toast(docxCount > 0
+          ? `${savedCount} archivo(s) guardado(s). Word convertido solo texto: si tenía tablas o imágenes, súbelo como PDF.`
+          : `${savedCount} archivo(s) agregado(s) en formato PDF.`);
         ctx.render();
       }
     }
@@ -1328,9 +1334,9 @@
               </div>
             ` : ''}
             <div class="field">
-              <label for="nr-file">Subir archivo PDF — Máximo 5 MB</label>
-              <input id="nr-file" type="file" accept=".pdf,application/pdf" class="input" />
-              <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.2rem;">Si tienes un Word con tablas o imágenes, guárdalo como PDF primero para conservar su diseño exacto.</div>
+              <label for="nr-file">Subir archivo PDF o Word (.docx) — Máximo 5 MB</label>
+              <input id="nr-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="input" />
+              <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">En Word solo se conserva el texto. Si tu documento tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;">Convertir Word a PDF ↗</a></div>
             </div>
             <div class="field">
               <label for="nr-url">O pegar enlace de Google Drive / Docs (0 MB, visible en todos tus dispositivos)</label>
@@ -1361,29 +1367,34 @@
             const targetSection = modal.querySelector('#nr-scope')?.value || '';
             const visibleToStudents = Boolean(modal.querySelector('#nr-visible-students')?.checked);
             const pinnedToUnit = !targetSection;
-            if (!file && !url) return ctx.toast('Sube un archivo PDF o pega un enlace.');
+            if (!file && !url) return ctx.toast('Sube un archivo PDF/Word o pega un enlace.');
 
             try {
               let blobId = '';
               let fileType = 'link';
               let fileName = '';
               let fileSize = 0;
+              let wasDocx = false;
               if (file) {
                 const lower = file.name.toLowerCase();
-                if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
-                  return ctx.toast('Guarda tu Word como PDF (Archivo → Guardar como → PDF) para conservar tablas e imágenes, o pega un enlace de Google Docs.');
-                }
-                if (!lower.endsWith('.pdf')) {
-                  return ctx.toast('Solo se admiten archivos PDF o enlaces.');
+                if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
+                  return ctx.toast('Solo se admiten archivos PDF, Word (.docx) o enlaces.');
                 }
                 if (file.size > global.GoClassFiles.MAX_FILE_BYTES) {
                   return ctx.toast('El archivo supera el límite de 5 MB. Usa un enlace de Google Drive.');
                 }
                 blobId = `BLOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-                await global.GoClassFiles.saveBlob(blobId, file);
+                let fileToStore = file;
+                let finalName = file.name;
+                if (lower.endsWith('.docx')) {
+                  fileToStore = await global.GoClassFiles.convertDocxToPdfBlob(file, title);
+                  finalName = file.name.replace(/\.docx$/i, '.pdf');
+                  wasDocx = true;
+                }
+                await global.GoClassFiles.saveBlob(blobId, fileToStore);
                 fileType = 'pdf';
-                fileName = file.name;
-                fileSize = file.size;
+                fileName = finalName;
+                fileSize = fileToStore.size;
               }
               db.addResource({
                 grade: activeSection.grade,
@@ -1402,6 +1413,9 @@
                 visibleToStudents
               });
               if (ctx.sound) ctx.sound.success();
+              if (wasDocx) {
+                ctx.toast('Word convertido (solo texto). Si tenía tablas, imágenes o gráficos, súbelo como PDF.');
+              }
               ctx.closeModal();
               ctx.render();
               ctx.toast('Recurso guardado.');
