@@ -528,7 +528,9 @@
       return s === 'late_office' || s === 'late_class' || officeLateSet.has(st.id);
     });
 
-    const pendingReminders = (state.teacherReminders || []).filter((r) => !r.done && r.grade === activeSection.grade && r.section === activeSection.section);
+    const pendingReminders = (state.teacherReminders || []).filter(
+      (r) => !r.done && r.grade === activeSection.grade && r.section === activeSection.section && (!r.subject || String(r.subject).toLowerCase() === selectedSubject.toLowerCase())
+    );
     const pendingGradingAlerts = db.getPendingGradingAlerts(activeSection.grade, activeSection.section);
     const improvementAlerts = db.getImprovementPlanAlerts(activeSection.grade, activeSection.section);
     const topics = db.getLessonTopics(activeSection.grade, selectedSubject);
@@ -559,7 +561,7 @@
             <section class="card" style="padding:0.85rem 1rem;border-left:4px solid var(--brand-primary);background:var(--brand-primary-soft);">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
                 <strong style="font-size:0.9rem;color:var(--brand-primary-dark);">
-                  🔖 Paso 2 · Para recordar hoy${progress.savedDayLabel ? ` (anotado el ${esc(progress.savedDayLabel)})` : ''}
+                  🔖 Para recordar · ${esc(activeSection.grade)} · Secc. ${esc(activeSection.section)} · ${esc(selectedSubject)}${progress.savedDayLabel ? ` (anotado el ${esc(progress.savedDayLabel)})` : ''}
                 </strong>
                 <div style="display:flex;gap:0.35rem;">
                   <button type="button" id="add-reminder-btn" class="btn btn-sm">+ Recordatorio</button>
