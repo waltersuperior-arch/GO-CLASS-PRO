@@ -798,7 +798,7 @@
             ${resourceTabs.map((tb) => `
               <span style="display:inline-flex;align-items:center;gap:0.12rem;">
                 <button type="button" class="btn btn-sm ${resCategory === tb.id ? 'btn-primary' : ''}" data-res-cat="${esc(tb.id)}">${esc(tb.icon)} ${esc(tb.label)}</button>
-                ${resCategory === tb.id ? `<button type="button" data-edit-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-size:0.8rem;padding:0 0.15rem;" title="Editar pestaña">✏️</button><button type="button" data-del-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.88rem;padding:0 0.15rem;" title="Eliminar pestaña">×</button>` : ''}
+                ${resCategory === tb.id && tb.id !== 'anuncio' ? `<button type="button" data-edit-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-size:0.8rem;padding:0 0.15rem;" title="Editar pestaña">✏️</button><button type="button" data-del-res-tab="${esc(tb.id)}" style="border:none;background:none;cursor:pointer;color:var(--text-muted);font-weight:800;font-size:0.88rem;padding:0 0.15rem;" title="Eliminar pestaña">×</button>` : ''}
               </span>
             `).join('')}
             <button type="button" id="res-add-tab-btn" class="btn btn-sm" style="border-style:dashed;" title="Crear pestaña personalizada">+ Pestaña</button>
@@ -832,7 +832,7 @@
               </div>
               <div class="field" style="margin-bottom:0.5rem;">
                 <label for="ann-body" style="font-size:0.82rem;">Mensaje (puedes pegar enlaces aquí; se volverán clicables)</label>
-                <textarea id="ann-body" class="textarea" rows="3" placeholder="Escribe instrucciones o pega el enlace si Veyon no está disponible..." required></textarea>
+                <textarea id="ann-body" class="textarea" rows="3" placeholder="Escribe un aviso, instrucciones o pega enlaces para tus estudiantes..." required></textarea>
               </div>
               <div class="field" style="margin-bottom:0.55rem;">
                 <label for="ann-url" style="font-size:0.82rem;">Enlace directo opcional</label>

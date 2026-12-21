@@ -2098,8 +2098,8 @@
           .map((t) => [t.id, t])
       );
       const resolvedDefaults = defaults
-        .filter((d) => !hidden.has(d.id))
-        .map((d) => (overrides.has(d.id) ? { ...d, ...overrides.get(d.id) } : d));
+        .filter((d) => d.id === 'anuncio' || !hidden.has(d.id))
+        .map((d) => (d.id !== 'anuncio' && overrides.has(d.id) ? { ...d, ...overrides.get(d.id) } : d));
       const custom = allTabs.filter(
         (t) => !t.overrideDefault && t.grade === g && String(t.subject || '').toLowerCase() === s
       );
@@ -2127,6 +2127,7 @@
     }
 
     updateResourceTab({ grade, subject, id, label, icon, kind, keepRawFormat }) {
+      if (id === 'anuncio') return;
       const cleanLabel = String(label || '').trim();
       if (!cleanLabel) throw new Error('Escribe un nombre para la pestaña.');
       if (!Array.isArray(this.state.resourceTabs)) this.state.resourceTabs = [];
@@ -2160,7 +2161,8 @@
     }
 
     deleteResourceTab(id, grade = '', subject = '') {
-      const isDefaultId = ['contenido', 'actividad', 'material', 'anuncio'].includes(id);
+      if (id === 'anuncio') return;
+      const isDefaultId = ['contenido', 'actividad', 'material'].includes(id);
       const g = String(grade || '').trim();
       const s = String(subject || '').trim();
       const sLow = s.toLowerCase();
