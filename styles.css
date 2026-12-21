@@ -2131,11 +2131,7 @@ body {
 }
 
 .tc-tabs.tc-stat-tiles .tc-tab-dot {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 9px;
-  height: 9px;
+  display: none;
 }
 
 @media (max-width: 640px) {
