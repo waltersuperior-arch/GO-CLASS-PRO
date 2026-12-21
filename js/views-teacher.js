@@ -482,13 +482,32 @@
     const periodStatus = t.getActivePeriodStatus(sectionSchedules, settings);
     const recessRange = `${settings.recessStartTime || '15:00'}–${settings.recessEndTime || '15:30'}`;
 
-    const sectionSubjects = Array.from(new Set(sectionSchedules.filter((sc) => !sc.isFree).map((sc) => sc.subject)));
-    if (!selectedSubject || (sectionSubjects.length > 0 && !sectionSubjects.includes(selectedSubject) && !(activeTeacher?.subjects || []).includes(selectedSubject))) {
+    const todayCoveragesHere = db.getTodayCoverages().filter(
+      (cv) => cv.grade === activeSection.grade && cv.section === activeSection.section && cv.coverTeacherId === activeTeacher?.id
+    );
+    const allSectionSubjects = Array.from(new Set(sectionSchedules.filter((sc) => !sc.isFree).map((sc) => sc.subject)));
+    const scheduledForTeacher = activeTeacher
+      ? Array.from(new Set(sectionSchedules.filter((sc) => !sc.isFree && sc.teacherId === activeTeacher.id).map((sc) => sc.subject)))
+      : [];
+    const coveredForTeacher = Array.from(new Set(todayCoveragesHere.map((cv) => cv.subject).filter(Boolean)));
+    const profileSubjectsHere = activeTeacher && Array.isArray(activeTeacher.subjects)
+      ? activeTeacher.subjects.filter((sub) => allSectionSubjects.length === 0 || allSectionSubjects.includes(sub))
+      : [];
+    // Estricto: el docente solo ve sus materias asignadas en el horario (o suplencias de hoy)
+    const sectionSubjects = Array.from(new Set(
+      scheduledForTeacher.length > 0 || coveredForTeacher.length > 0
+        ? [...scheduledForTeacher, ...coveredForTeacher]
+        : profileSubjectsHere
+    ));
+    const hasAssignedClassHere = sectionSubjects.length > 0;
+    if (!selectedSubject || (hasAssignedClassHere && !sectionSubjects.includes(selectedSubject))) {
       selectedSubject =
-        (periodStatus.currentPeriod && !periodStatus.currentPeriod.isFree && periodStatus.currentPeriod.subject) ||
+        (periodStatus.currentPeriod && !periodStatus.currentPeriod.isFree && sectionSubjects.includes(periodStatus.currentPeriod.subject) && periodStatus.currentPeriod.subject) ||
         sectionSubjects[0] ||
-        (activeTeacher?.subjects || [])[0] ||
-        'Clase General';
+        '';
+    }
+    if (!hasAssignedClassHere) {
+      selectedSubject = '';
     }
 
     const dailyAttStatus = db.getSectionDailyAttendanceStatus(activeSection.grade, activeSection.section);
@@ -515,7 +534,9 @@
     const nextTopic = topics[progress.currentTopicIndex + 1] || null;
     const activeResUnit = resUnit || Number(settings.activeUnit || 1);
 
-    const sectionActivities = (state.gradebookActivities || []).filter((a) => a.grade === activeSection.grade && a.section === activeSection.section);
+    const sectionActivities = hasAssignedClassHere
+      ? (state.gradebookActivities || []).filter((a) => a.grade === activeSection.grade && a.section === activeSection.section && String(a.subject || '').toLowerCase() === selectedSubject.toLowerCase())
+      : [];
     if (activeGradebookId && !sectionActivities.some((a) => a.id === activeGradebookId)) activeGradebookId = '';
     if (!activeGradebookId && sectionActivities.length > 0) activeGradebookId = sectionActivities[0].id;
     const activeActivity = sectionActivities.find((a) => a.id === activeGradebookId) || null;
@@ -704,6 +725,9 @@
         </section>
       `;
     } else if (teacherTab === 'recursos') {
+      if (!hasAssignedClassHere) {
+        tabBody = `<section class="card"><div class="empty-state">🔒 No tienes clases asignadas en <strong>${esc(activeSection.grade)} · ${esc(activeSection.section)}</strong>. Solo puedes ver y subir archivos de tus materias asignadas.</div></section>`;
+      } else {
       const folders = (state.resourceFolders || []).filter(
         (f) => f.grade === activeSection.grade && f.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(f.unit) === activeResUnit && f.category === resCategory
       );
@@ -834,7 +858,11 @@
           `}
         </section>
       `;
+      }
     } else if (teacherTab === 'cuadros') {
+      if (!hasAssignedClassHere) {
+        tabBody = `<section class="card"><div class="empty-state">🔒 No tienes clases asignadas en <strong>${esc(activeSection.grade)} · ${esc(activeSection.section)}</strong>. Solo puedes ver y subir cuadros de tus materias asignadas.</div></section>`;
+      } else {
       const gbFiles = (state.resources || []).filter(
         (r) =>
           r.category === 'cuadro' &&
@@ -940,6 +968,7 @@
           ` : '<div class="empty-state">Agrega tu primera actividad para llevar notas y alertas de Plan de Mejora.</div>')}
         </section>
       `;
+      }
     } else {
       tabBody = `
         <div class="grid-2">
@@ -1011,7 +1040,7 @@
             <select id="teacher-subject-select" class="select" style="width:auto;padding:0.28rem 0.55rem;font-size:0.82rem;">
               ${sectionSubjects.map((s) => `<option value="${esc(s)}" ${s === selectedSubject ? 'selected' : ''}>${esc(s)}</option>`).join('')}
             </select>
-          ` : `<span class="badge badge-primary">${esc(selectedSubject)}</span>`}
+          ` : `<span class="badge ${hasAssignedClassHere ? 'badge-primary' : 'badge-neutral'}">${esc(selectedSubject || 'Sin clase asignada')}</span>`}
         </div>
         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
           ${activeRoom ? `<span class="badge badge-neutral">${esc(activeRoom)}</span>` : ''}

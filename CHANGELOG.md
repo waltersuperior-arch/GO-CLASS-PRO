@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Aislamiento estricto por materias asignadas del docente (`js/views-teacher.js`):** El selector de materias, `Recursos` (`Contenidos`, `Actividades`, `Material`) y `Cuadros` ahora filtran únicamente las materias asignadas a ese docente en el horario (o suplencias de hoy), bloqueando el acceso y subida de archivos en secciones/materias ajenas para evitar filtraciones entre docentes.
 - **Pestaña `🧰 Material` + selector múltiple de secciones (`js/data-adapter.js`, `js/views-teacher.js`, `js/views-student.js`):** Agregada la categoría `Material` junto a `Contenidos` y `Actividades`, y casillas por sección (`targetSections`) al subir o editar cualquier recurso para elegir exactamente en qué secciones está disponible.
 - **Subida de Excel de notas en `Cuadros` (`js/views-teacher.js`):** Agregada sección privada `Mi Excel de Notas` dentro de la pestaña `Cuadros` para subir archivos `.xlsx`, `.xls` o `.csv` (máx. 5 MB) o enlaces de Google Sheets, siempre ocultos para estudiantes, con descarga directa y eliminación.
 - **Word (.docx) permitido con aviso claro + enlace a conversor PDF (`js/views-teacher.js`):** Se volvió a habilitar la carga de `.docx` (solo texto) manteniendo `🔒 Solo docente` por defecto, con aviso visible de que si el archivo tiene tablas, imágenes o gráficos conviene subirlo como PDF y un enlace directo a `iLovePDF (Word → PDF)`.
