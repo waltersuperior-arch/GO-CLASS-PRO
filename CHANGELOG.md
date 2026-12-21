@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Bloqueo de privacidad entre estudiantes (`js/views-student.js`):** Cuando la sesión está vinculada a un estudiante real (`ctx.session.userId`), se oculta el selector de compañeros (`#student-switcher`) y se fija exclusivamente a su propio perfil, evitando acceso a asistencia, carné QR, notas o tareas personales de otros alumnos.
 - **Cuadros KPI en las pestañas del Portal Estudiantil (`js/views-student.js`, `styles.css`):** Actualizadas `Horario` (clases de hoy, azul), `Tareas` (tareas y recursos, verde) y `Carné` (`QR` y tutor, morado) al mismo estilo de tarjetas dashboard con número en vivo.
 - **Cuadros KPI en las pestañas internas de `Recursos` (`js/views-teacher.js`, `styles.css`):** Reemplazadas las píldoras con emojis por cuadros KPI con íconos SVG limpios, contador real de elementos por pestaña, colores propios, botones `✎` / `×` discretos en la esquina del cuadro activo y tarjeta `+ Nueva pestaña`.
 - **Eliminada la pestaña `Cuadros` en Docente (`js/views-teacher.js`, `js/views-wizard.js`):** El Aula docente queda más limpia con 4 cuadros (`Clase`, `Lista`, `Recursos`, `Tareas` — o 3 al ver un período de otro día), y se quitó el paso de `Cuadros` del recorrido guiado.

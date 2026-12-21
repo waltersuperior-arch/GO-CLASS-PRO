@@ -30,10 +30,12 @@
       : allStudents;
     const students = scopedStudents.length ? scopedStudents : allStudents;
 
-    if (!selectedStudentId || !students.some((s) => s.id === selectedStudentId)) {
-      selectedStudentId = ctx.session.userId && students.some((s) => s.id === ctx.session.userId)
-        ? ctx.session.userId
-        : (students[0]?.id || '');
+    const hasLinkedStudent = Boolean(ctx.session.userId && allStudents.some((s) => s.id === ctx.session.userId));
+    const canSwitchStudents = !isVeyon && !hasLinkedStudent;
+    if (hasLinkedStudent) {
+      selectedStudentId = ctx.session.userId;
+    } else if (!selectedStudentId || !students.some((s) => s.id === selectedStudentId)) {
+      selectedStudentId = students[0]?.id || '';
     }
 
     const student = students.find((s) => s.id === selectedStudentId) || null;
@@ -366,10 +368,15 @@
             <span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">${esc(student.grade)} · ${esc(student.section)}</span>
             ${myRoom ? `<span style="font-size:0.82rem;color:var(--text-muted);">${ico('mapPin', 14)} ${esc(myRoom)}</span>` : ''}
           </div>
-        ` : `
+        ` : canSwitchStudents ? `
           <select id="student-switcher" class="select" style="width:auto;min-width:210px;font-weight:800;">
             ${students.map((s) => `<option value="${esc(s.id)}" ${s.id === student.id ? 'selected' : ''}>${esc(s.fullName)} · ${esc(s.grade)}</option>`).join('')}
           </select>
+        ` : `
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <strong style="font-size:1rem;">${esc(student.fullName)}</strong>
+            <span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">${esc(student.grade)} · ${esc(student.section)}</span>
+          </div>
         `}
         <button type="button" id="student-manual-refresh" class="btn btn-sm">${ico('refresh', 14)} Actualizar</button>
       </div>
