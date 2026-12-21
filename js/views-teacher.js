@@ -42,6 +42,7 @@
   let resCategory = 'contenido'; // 'contenido' | 'actividad'
   let resUnit = 0; // 0 -> activeUnit
   let resFolderId = '';
+  let resDropzoneOpen = false;
   const expandedFolders = new Set();
   const roulettePickedBySection = new Map();
   let lastAiReply = null;
@@ -806,57 +807,100 @@
           </div>
           ${!activeResTab ? '<div class="empty-state">No hay pestañas visibles. Toca <strong>+ Pestaña</strong> para crear una.</div>' : ''}
 
-          ${!isAnnouncementCat && folders.length > 0 ? (() => {
+          ${!isAnnouncementCat ? (() => {
             const folderIconSvg = '<svg class="ios-folder-svg" viewBox="0 0 36 30" aria-hidden="true"><path d="M2 6a4 4 0 0 1 4-4h7.5l3 3.5H30a4 4 0 0 1 4 4v14.5a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6z" fill="#5ac8fa"/><path d="M2 10.5h32V24a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V10.5z" fill="#64d2ff"/><path d="M2 10.5h32v1.6H2z" fill="rgba(255,255,255,0.45)"/></svg>';
-            const countItemsIn = (fid) => {
-              const allBucketRes = (state.resources || []).filter(
+            const allBucketRes = (state.resources || [])
+              .filter(
                 (r) => r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === resCategory && isResInSec(r, activeSection.section)
-              );
-              const kids = folders.filter((x) => (x.parentFolderId || '') === fid);
-              const direct = allBucketRes.filter((r) => (r.folderId || '') === fid).length;
-              return direct + kids.length;
+              )
+              .sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
+            const renderFileRow = (r, depth) => {
+              const icon = r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : r.fileType === 'file' ? '📦' : '🔗';
+              const isOnlySec = Boolean(r.targetSection || (Array.isArray(r.targetSections) && r.targetSections.length > 0 && r.targetSections.length < gradeSections.length));
+              const isStudentVisible = r.visibleToStudents === true;
+              return `
+                <div class="ios-tree-file-row ${isStudentVisible ? 'res-row-public' : 'res-row-private'}" style="--tree-depth:${depth};" data-res-row-id="${esc(r.id)}">
+                  <div class="ios-tree-file-main">
+                    <div class="ios-tree-file-top">
+                      <strong>${icon} ${esc(r.title)}</strong>
+                      <button type="button" class="badge ${isStudentVisible ? 'badge-success res-vis-pill-on' : 'badge-neutral'}" data-toggle-res-visible="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;font-weight:800;" title="Mostrar u ocultar para alumnos">
+                        ${isStudentVisible ? '👁️ VISIBLE PARA ALUMNOS' : '🔒 Solo docente'}
+                      </button>
+                      <button type="button" class="badge ${isOnlySec ? 'badge-warning' : 'badge-neutral'}" data-toggle-res-scope="${esc(r.id)}" style="font-size:0.65rem;border:none;cursor:pointer;" title="Elegir secciones">
+                        ${isOnlySec ? esc(formatResScope(r)) : `📌 ${esc(formatResScope(r))}`}
+                      </button>
+                    </div>
+                    <div class="ios-tree-sub">${r.fileName ? `${esc(r.fileName)}${r.fileSize ? ` · ${global.GoClassFiles.formatBytes(r.fileSize)}` : ''}` : 'Enlace externo / Google Drive'}</div>
+                  </div>
+                  <div class="ios-tree-actions">
+                    ${folders.length > 0 ? `<button type="button" class="ios-tree-act" data-move-to-folder="${esc(r.id)}" title="Mover a otra carpeta">📁</button>` : ''}
+                    ${r.externalUrl ? `<a href="${esc(r.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;min-height:26px;padding:0 0.5rem;font-size:0.74rem;">Abrir</a>` : ''}
+                    ${r.blobId && r.fileType === 'file' ? `<button type="button" class="btn btn-sm btn-primary" data-dl-res="${esc(r.id)}" style="min-height:26px;padding:0 0.5rem;font-size:0.74rem;">⬇️</button>` : (r.blobId ? `<button type="button" class="btn btn-sm btn-primary" data-view-res="${esc(r.id)}" style="min-height:26px;padding:0 0.5rem;font-size:0.74rem;">Ver</button><button type="button" class="btn btn-sm" data-dl-res="${esc(r.id)}" style="min-height:26px;padding:0 0.4rem;font-size:0.74rem;" title="Descargar">⬇️</button>` : '')}
+                    <button type="button" class="ios-tree-act is-del" data-del-res="${esc(r.id)}" title="Eliminar">×</button>
+                  </div>
+                </div>
+              `;
             };
+            const countIn = (fid) => {
+              const kids = folders.filter((x) => (x.parentFolderId || '') === fid).length;
+              const direct = allBucketRes.filter((r) => (r.folderId || '') === fid).length;
+              return { kids, direct, total: kids + direct };
+            };
+            const renderDropHtml = (folderLabel) => `
+              <div id="res-dropzone" class="res-dropzone ios-tree-drop" tabindex="0">
+                <strong>Arrastra y suelta aquí para subir a «${esc(folderLabel)}»</strong>
+                <div style="font-size:0.74rem;margin-top:0.2rem;">${isMaterialCat ? 'Máx. 5 MB · Se guarda en su formato original para descargar' : 'Máx. 5 MB · En Word solo se conserva texto; si tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;" onclick="event.stopPropagation();">Convertir Word a PDF ↗</a>'}</div>
+                <input type="file" id="res-drop-input" multiple ${isMaterialCat ? '' : 'accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"'} style="display:none;" />
+              </div>
+            `;
             const renderTree = (parentId = '', depth = 0) => {
               const items = folders.filter((f) => (f.parentFolderId || '') === parentId);
               return items.map((f) => {
-                const hasKids = folders.some((x) => (x.parentFolderId || '') === f.id);
-                const isOpen = expandedFolders.has(f.id) || resFolderId === f.id;
-                const isActive = resFolderId === f.id;
-                const cnt = countItemsIn(f.id);
+                const c = countIn(f.id);
+                const isOpen = expandedFolders.has(f.id);
+                const isActive = resDropzoneOpen && resFolderId === f.id;
+                const directFiles = allBucketRes.filter((r) => (r.folderId || '') === f.id);
                 return `
                   <div class="ios-tree-row ${isActive ? 'is-selected' : ''}" style="--tree-depth:${depth};" data-res-folder="${esc(f.id)}">
-                    <button type="button" class="ios-tree-chev ${isOpen ? 'is-open' : ''}" data-toggle-tree="${esc(f.id)}" aria-label="${isOpen ? 'Contraer' : 'Expandir'}">
-                      ${hasKids ? (isOpen ? '⌄' : '›') : '›'}
-                    </button>
+                    ${c.total > 0 ? `<button type="button" class="ios-tree-chev" data-toggle-tree="${esc(f.id)}" aria-label="${isOpen ? 'Contraer' : 'Expandir'}">${isOpen ? '⌄' : '›'}</button>` : '<span class="ios-tree-chev is-empty"></span>'}
                     ${folderIconSvg}
                     <div class="ios-tree-meta">
                       <div class="ios-tree-name">${esc(f.name)}</div>
-                      <div class="ios-tree-sub">${cnt} elemento${cnt === 1 ? '' : 's'}</div>
+                      <div class="ios-tree-sub">${c.direct} archivo${c.direct === 1 ? '' : 's'}${c.kids > 0 ? ` · ${c.kids} subcarpeta${c.kids === 1 ? '' : 's'}` : ''}</div>
                     </div>
                     <div class="ios-tree-actions">
                       <button type="button" class="ios-tree-act" data-add-subfolder="${esc(f.id)}" title="Crear subcarpeta">+</button>
                       <button type="button" class="ios-tree-act is-del" data-del-folder="${esc(f.id)}" title="Eliminar carpeta">×</button>
                     </div>
                   </div>
-                  ${isOpen ? renderTree(f.id, depth + 1) : ''}
+                  ${isActive ? `<div style="--tree-depth:${depth + 1};padding:0.45rem 0.65rem 0.45rem calc(0.65rem + ${(depth + 1)} * 1rem);border-bottom:1px solid var(--border);background:var(--surface-muted);">${renderDropHtml(f.name)}</div>` : ''}
+                  ${isOpen ? `${directFiles.map((r) => renderFileRow(r, depth + 1)).join('')}${renderTree(f.id, depth + 1)}` : ''}
                 `;
               }).join('');
             };
-            const rootCount = (state.resources || []).filter(
-              (r) => r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === resCategory && !r.folderId && isResInSec(r, activeSection.section)
-            ).length;
+            const rootCount = countIn('');
+            const rootOpen = expandedFolders.has('__root__');
+            const rootActive = resDropzoneOpen && !resFolderId;
+            const rootFiles = allBucketRes.filter((r) => !r.folderId);
             return `
               <div class="ios-folder-tree">
-                <div class="ios-tree-row ${!resFolderId ? 'is-selected' : ''}" style="--tree-depth:0;" data-res-folder="">
-                  <span class="ios-tree-chev is-open">⌄</span>
+                <div class="ios-tree-row ${rootActive ? 'is-selected' : ''}" style="--tree-depth:0;" data-res-folder="">
+                  ${rootCount.total > 0 ? `<button type="button" class="ios-tree-chev" data-toggle-tree="__root__" aria-label="${rootOpen ? 'Contraer' : 'Expandir'}">${rootOpen ? '⌄' : '›'}</button>` : '<span class="ios-tree-chev is-empty"></span>'}
                   ${folderIconSvg}
                   <div class="ios-tree-meta">
                     <div class="ios-tree-name">Carpeta principal</div>
-                    <div class="ios-tree-sub">${rootCount} archivo${rootCount === 1 ? '' : 's'} aquí · ${folders.length} carpeta${folders.length === 1 ? '' : 's'}</div>
+                    <div class="ios-tree-sub">${rootCount.direct} archivo${rootCount.direct === 1 ? '' : 's'} · ${rootCount.kids} carpeta${rootCount.kids === 1 ? '' : 's'}</div>
+                  </div>
+                  <div class="ios-tree-actions">
+                    <span style="font-size:0.7rem;color:var(--text-muted);">${rootActive ? 'Subiendo aquí' : 'Toca para subir'}</span>
                   </div>
                 </div>
-                ${renderTree('', 1)}
+                ${rootActive ? `<div style="padding:0.45rem 0.65rem;border-bottom:1px solid var(--border);background:var(--surface-muted);">${renderDropHtml('Carpeta principal')}</div>` : ''}
+                ${rootOpen ? `${rootFiles.map((r) => renderFileRow(r, 1)).join('')}${renderTree('', 1)}` : ''}
               </div>
+              ${allBucketRes.length === 0 && folders.length === 0 && global.__goClassTourActive ? `
+                <div style="margin-top:0.5rem;"><span class="badge badge-primary">Vista previa de ejemplo · Solo visible durante la guía</span></div>
+              ` : ''}
             `;
           })() : ''}
 
@@ -894,84 +938,31 @@
               </div>
               <button type="submit" class="btn btn-sm btn-primary">Publicar</button>
             </form>
-          ` : isMaterialCat ? `
-            <div id="res-dropzone" class="res-dropzone" tabindex="0">
-              <strong>Arrastra y suelta aquí cualquier material (sin cambiar formato)</strong>
-              <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · Se guarda exacto para que el estudiante lo descargue (.pdf, .docx, .xlsx, .pptx, .zip, imágenes, etc.)</div>
-              <input type="file" id="res-drop-input" multiple style="display:none;" />
-            </div>
-          ` : `
-            <div id="res-dropzone" class="res-dropzone" tabindex="0">
-              <strong>Arrastra y suelta aquí tus archivos PDF o Word (.docx)</strong>
-              <div style="font-size:0.75rem;margin-top:0.2rem;">Máx. 5 MB · En Word solo se conserva texto; si tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;" onclick="event.stopPropagation();">Convertir Word a PDF ↗</a></div>
-              <input type="file" id="res-drop-input" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" />
-            </div>
-          `}
-
-          ${resList.length === 0 ? (global.__goClassTourActive ? `
-            <div style="margin-bottom:0.55rem;"><span class="badge badge-primary">Vista previa de ejemplo · Solo visible durante la guía</span></div>
-            <div style="display:flex;flex-direction:column;gap:0.45rem;opacity:0.95;">
-              <div class="student-row" style="padding:0.55rem 0.75rem;border-style:dashed;">
-                <div>
-                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"><strong>PDF · Guía de Repaso Unidad I</strong><span class="badge badge-primary" style="font-size:0.66rem;">Todo ${esc(activeSection.grade)}</span></div>
-                  <div style="font-size:0.75rem;color:var(--text-muted);">Guia_Repaso_Unidad1.pdf · 420 KB</div>
-                </div>
-                <span class="badge badge-neutral">Ver</span>
-              </div>
-              <div class="student-row" style="padding:0.55rem 0.75rem;border-style:dashed;">
-                <div>
-                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"><strong>Word · Formato Informe de Laboratorio</strong><span class="badge badge-warning" style="font-size:0.66rem;">Solo ${esc(activeSection.section)}</span></div>
-                  <div style="font-size:0.75rem;color:var(--text-muted);">Formato_Informe_Lab.docx · 185 KB</div>
-                </div>
-                <span class="badge badge-neutral">Ver</span>
-              </div>
-              <div class="student-row" style="padding:0.55rem 0.75rem;border-style:dashed;">
-                <div>
-                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"><strong>Excel · Plantilla de Presupuesto</strong><span class="badge badge-success" style="font-size:0.66rem;">Hoja / Drive</span></div>
-                  <div style="font-size:0.75rem;color:var(--text-muted);">Plantilla_Presupuesto.xlsx · Enlace externo</div>
-                </div>
-                <span class="badge badge-neutral">Abrir</span>
-              </div>
-            </div>
-          ` : `
-            <div class="empty-state">No hay elementos en ${esc(activeResTab ? activeResTab.label : 'Recursos')} (${esc(db.getUnitLabel(activeResUnit))}).</div>
-          `) : `
-            <div id="res-sortable-list" style="display:flex;flex-direction:column;gap:0.45rem;">
-              ${resList.map((r, rIdx) => {
-                const icon = (r.category === 'anuncio' || r.fileType === 'anuncio') ? '📢' : r.fileType === 'pdf' ? '📕' : r.fileType === 'docx' ? '📘' : r.fileType === 'file' ? '📦' : '🔗';
-                const fObj = r.folderId ? folders.find((f) => f.id === r.folderId) : null;
-                const isOnlySec = Boolean(r.targetSection || (Array.isArray(r.targetSections) && r.targetSections.length > 0 && r.targetSections.length < gradeSections.length));
-                const isStudentVisible = r.visibleToStudents === true;
-                return `<div class="student-row res-drag-row ${isStudentVisible ? 'res-row-public' : 'res-row-private'}" draggable="true" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;${r.category === 'anuncio' ? 'align-items:flex-start;' : ''}">
-                  <div style="min-width:0;flex:1;">
-                    <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
-                      <span class="res-drag-handle" title="Arrastra para reordenar">⋮⋮</span>
-                      <span style="font-size:0.74rem;font-weight:800;color:var(--text-muted);">${rIdx + 1}.</span>
-                      <strong>${icon} ${esc(r.title)}</strong>
-                      <button type="button" class="badge ${isStudentVisible ? 'badge-success res-vis-pill-on' : 'badge-neutral'}" data-toggle-res-visible="${esc(r.id)}" style="font-size:0.68rem;border:none;cursor:pointer;font-weight:800;" title="Mostrar u ocultar este recurso para estudiantes">
-                        ${isStudentVisible ? '👁️ VISIBLE PARA ALUMNOS' : '🔒 Solo docente'}
-                      </button>
-                      <button type="button" class="badge ${isOnlySec ? 'badge-warning' : 'badge-primary'}" data-toggle-res-scope="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;" title="Elegir en qué secciones está disponible">
-                        ${isOnlySec ? esc(formatResScope(r)) : `📌 ${esc(formatResScope(r))}`}
-                      </button>
-                      ${fObj ? `<span class="badge badge-neutral" style="font-size:0.66rem;">📁 ${esc(fObj.name)}</span>` : ''}
+            ${resList.length === 0 ? `<div class="empty-state">No hay anuncios en ${esc(db.getUnitLabel(activeResUnit))}.</div>` : `
+              <div style="display:flex;flex-direction:column;gap:0.45rem;">
+                ${resList.map((r, rIdx) => {
+                  const isOnlySec = Boolean(r.targetSection || (Array.isArray(r.targetSections) && r.targetSections.length > 0 && r.targetSections.length < gradeSections.length));
+                  const isStudentVisible = r.visibleToStudents === true;
+                  return `<div class="student-row ${isStudentVisible ? 'res-row-public' : 'res-row-private'}" data-res-row-id="${esc(r.id)}" style="padding:0.55rem 0.75rem;align-items:flex-start;">
+                    <div style="min-width:0;flex:1;">
+                      <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+                        <strong>📢 ${esc(r.title)}</strong>
+                        <button type="button" class="badge ${isStudentVisible ? 'badge-success res-vis-pill-on' : 'badge-neutral'}" data-toggle-res-visible="${esc(r.id)}" style="font-size:0.68rem;border:none;cursor:pointer;font-weight:800;">
+                          ${isStudentVisible ? '👁️ VISIBLE PARA ALUMNOS' : '🔒 Solo docente'}
+                        </button>
+                        <button type="button" class="badge ${isOnlySec ? 'badge-warning' : 'badge-neutral'}" data-toggle-res-scope="${esc(r.id)}" style="font-size:0.66rem;border:none;cursor:pointer;">
+                          ${isOnlySec ? esc(formatResScope(r)) : `📌 ${esc(formatResScope(r))}`}
+                        </button>
+                      </div>
+                      ${r.body ? `<div style="font-size:0.84rem;margin-top:0.35rem;white-space:pre-wrap;word-break:break-word;line-height:1.45;">${linkifyEsc(r.body)}</div>` : ''}
+                      ${r.externalUrl ? `<div style="margin-top:0.35rem;"><a href="${esc(r.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">Abrir enlace ↗</a></div>` : ''}
                     </div>
-                    ${r.body ? `<div style="font-size:0.84rem;margin-top:0.35rem;white-space:pre-wrap;word-break:break-word;line-height:1.45;">${linkifyEsc(r.body)}</div>` : ''}
-                    <div style="font-size:0.75rem;color:var(--text-muted);">
-                      ${r.category === 'anuncio' ? (r.externalUrl ? `Enlace: ${esc(r.externalUrl)}` : 'Anuncio de clase') : (r.fileName ? `${esc(r.fileName)}${r.fileSize ? ` · ${global.GoClassFiles.formatBytes(r.fileSize)}` : ''}` : 'Enlace externo / Google Drive')}
-                    </div>
-                  </div>
-                  <div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;">
-                    <button type="button" class="btn btn-sm" data-move-res="${esc(r.id)}" data-move-d="-1" ${rIdx === 0 ? 'disabled' : ''} style="min-height:28px;padding:0 0.45rem;" title="Subir">↑</button>
-                    <button type="button" class="btn btn-sm" data-move-res="${esc(r.id)}" data-move-d="1" ${rIdx === resList.length - 1 ? 'disabled' : ''} style="min-height:28px;padding:0 0.45rem;" title="Bajar">↓</button>
-                    ${r.externalUrl ? `<a href="${esc(r.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">Abrir ↗</a>` : ''}
-                    ${r.blobId && r.fileType === 'file' ? `<button type="button" class="btn btn-sm btn-primary" data-dl-res="${esc(r.id)}">⬇️ Descargar</button>` : (r.blobId ? `<button type="button" class="btn btn-sm btn-primary" data-view-res="${esc(r.id)}">👁️ Ver</button><button type="button" class="btn btn-sm" data-dl-res="${esc(r.id)}" title="Descargar">⬇️</button>` : '')}
                     <button type="button" class="btn btn-sm btn-danger" data-del-res="${esc(r.id)}">×</button>
-                  </div>
-                </div>`;
-              }).join('')}
-            </div>
-          `}
+                  </div>`;
+                }).join('')}
+              </div>
+            `}
+          ` : ''}
         </section>
       `;
       }
@@ -1641,9 +1632,54 @@
     container.querySelectorAll('[data-res-folder]').forEach((b) => {
       b.addEventListener('click', () => {
         const fid = b.dataset.resFolder;
-        if (fid) expandedFolders.add(fid);
-        resFolderId = fid;
+        const treeKey = fid || '__root__';
+        if (resFolderId === fid && resDropzoneOpen) {
+          if (expandedFolders.has(treeKey)) expandedFolders.delete(treeKey);
+          else expandedFolders.add(treeKey);
+          resDropzoneOpen = false;
+        } else {
+          resFolderId = fid;
+          expandedFolders.add(treeKey);
+          resDropzoneOpen = true;
+        }
         ctx.render();
+      });
+    });
+    container.querySelectorAll('[data-move-to-folder]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const r = (state.resources || []).find((x) => x.id === b.dataset.moveToFolder);
+        if (!r) return;
+        const allF = (state.resourceFolders || []).filter(
+          (f) => f.grade === activeSection.grade && f.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(f.unit) === activeResUnit && f.category === resCategory
+        );
+        ctx.openModal(`
+          <h3 style="margin-top:0;">📁 Mover archivo</h3>
+          <p style="font-size:0.84rem;color:var(--text-muted);margin-top:-0.3rem;">${esc(r.title)}</p>
+          <form id="move-file-folder-form">
+            <div class="field">
+              <label for="mf-dest">Carpeta destino</label>
+              <select id="mf-dest" class="select">
+                <option value="" ${!r.folderId ? 'selected' : ''}>Carpeta principal</option>
+                ${allF.map((f) => `<option value="${esc(f.id)}" ${r.folderId === f.id ? 'selected' : ''}>📁 ${esc(f.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+              <button type="button" class="btn" data-close-modal>Cancelar</button>
+              <button type="submit" class="btn btn-primary">Mover</button>
+            </div>
+          </form>
+        `, (modal) => {
+          modal.querySelector('#move-file-folder-form').addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const dest = modal.querySelector('#mf-dest').value;
+            db.updateResource(r.id, { folderId: dest });
+            expandedFolders.add(dest || '__root__');
+            if (ctx.sound) ctx.sound.success();
+            ctx.closeModal();
+            ctx.render();
+          });
+        });
       });
     });
     container.querySelectorAll('[data-del-folder]').forEach((b) => {

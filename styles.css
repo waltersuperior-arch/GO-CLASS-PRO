@@ -2806,6 +2806,43 @@ body {
   border-color: #dc2626;
 }
 
+.ios-tree-chev.is-empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ios-tree-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.5rem 0.7rem 0.5rem calc(0.85rem + var(--tree-depth, 1) * 1.15rem);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.ios-tree-file-row:last-child {
+  border-bottom: none;
+}
+
+.ios-tree-file-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.ios-tree-file-top {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.ios-tree-drop {
+  margin-bottom: 0 !important;
+  padding: 0.65rem 0.85rem !important;
+  background: var(--surface) !important;
+}
+
 /* Onda expansiva visible incluso debajo del dedo en tablets y en PC */
 @keyframes goTapRipple {
   0% {
