@@ -86,6 +86,14 @@
     const P = global.GoClassPrint;
     const state = db.state;
     const settings = state.settings;
+    // Abrir automáticamente el Asistente Guiado en la primera entrada del Docente (antes de cualquier return)
+    if (!settings?.teacherWizardDismissed && ctx.session.role === 'teacher' && !global.__goClassTourActive && global.GoClassWizard?.openTeacherWizard) {
+      setTimeout(() => {
+        if (!db.state.settings?.teacherWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          global.GoClassWizard.openTeacherWizard(ctx);
+        }
+      }, 180);
+    }
     const teachers = state.teachers || [];
     const sections = getUniqueSections(state);
     const todayKey = t.getCurrentDayKey();
@@ -2598,15 +2606,6 @@
           btn.textContent = 'Generar Resumen';
         }
       });
-    }
-
-    // Abrir automáticamente el Asistente Guiado en la primera entrada del Docente (obligatorio)
-    if (!state.settings?.teacherWizardDismissed && ctx.session.role === 'teacher' && !global.__goClassTourActive && global.GoClassWizard?.openTeacherWizard) {
-      setTimeout(() => {
-        if (!db.state.settings?.teacherWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
-          global.GoClassWizard.openTeacherWizard(ctx);
-        }
-      }, 180);
     }
   }
 

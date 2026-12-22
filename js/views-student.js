@@ -28,6 +28,14 @@
           (!lockedSection || s.section.toLowerCase() === lockedSection.toLowerCase())
         )
       : allStudents;
+    // Abrir automáticamente el Asistente Guiado en la primera entrada del Estudiante (antes de cualquier return)
+    if (!state.settings?.studentWizardDismissed && ctx.session.role === 'student' && !global.__goClassTourActive && global.GoClassWizard?.openStudentWizard) {
+      setTimeout(() => {
+        if (!db.state.settings?.studentWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          global.GoClassWizard.openStudentWizard(ctx);
+        }
+      }, 180);
+    }
     const students = scopedStudents.length ? scopedStudents : allStudents;
 
     const hasLinkedStudent = Boolean(ctx.session.userId && allStudents.some((s) => s.id === ctx.session.userId));
@@ -508,15 +516,6 @@
           btn.textContent = 'Consultar';
         }
       });
-    }
-
-    // Abrir automáticamente el Asistente Guiado en la primera entrada del Estudiante (obligatorio)
-    if (!state.settings?.studentWizardDismissed && ctx.session.role === 'student' && !global.__goClassTourActive && global.GoClassWizard?.openStudentWizard) {
-      setTimeout(() => {
-        if (!db.state.settings?.studentWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
-          global.GoClassWizard.openStudentWizard(ctx);
-        }
-      }, 180);
     }
   }
 
