@@ -1,10 +1,36 @@
 (function (global) {
   'use strict';
 
-  // Almacenamiento local de archivos (IndexedDB) + límite 5 MB + visor Word (.docx) 100% local sin dependencias
+  // Almacenamiento híbrido de archivos (IndexedDB local + sincronización en la nube Supabase Storage) + límite 5 MB + visor Word (.docx)
   const DB_NAME = 'goclass_files_v06';
   const STORE_NAME = 'blobs';
+  const CLOUD_BUCKET = 'goclass-files';
   const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB máximo por archivo
+
+  function sanitizeSegment(value) {
+    return String(value || '').trim().replace(/[^a-zA-Z0-9._-]/g, '_') || 'default';
+  }
+
+  function getCloudConfig(opts = {}) {
+    try {
+      const db = global.GoClassDB;
+      const url = String(db?.meta?.supabaseUrl || '').trim().replace(/\/+$/, '');
+      const anonKey = String(db?.meta?.supabaseAnonKey || '').trim();
+      if (!url || !anonKey) return null;
+      let authToken = '';
+      try {
+        authToken = localStorage.getItem('goclass_supabase_access_token_v1') || '';
+      } catch (_) {}
+      const tenantId = opts.tenantId || db?.state?.tenantId || db?.meta?.activeTenantId || 'colegio-principal';
+      return { url, anonKey, authToken, tenantId };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function buildObjectPath(cfg, id) {
+    return `${sanitizeSegment(cfg.tenantId)}/${sanitizeSegment(id)}`;
+  }
 
   function openDb() {
     return new Promise((resolve, reject) => {
@@ -20,21 +46,17 @@
     });
   }
 
-  async function saveBlob(id, file) {
-    if (!file) throw new Error('Selecciona un archivo.');
-    if (file.size > MAX_FILE_BYTES) {
-      throw new Error('El archivo supera el límite de 5 MB. Sube un archivo más liviano o pega su enlace de Google Drive.');
-    }
+  async function putLocalBlob(id, blob) {
     const db = await openDb();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(file, id);
+      tx.objectStore(STORE_NAME).put(blob, id);
       tx.oncomplete = () => resolve(id);
       tx.onerror = () => reject(tx.error);
     });
   }
 
-  async function getBlob(id) {
+  async function getLocalBlob(id) {
     const db = await openDb();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
@@ -44,7 +66,7 @@
     });
   }
 
-  async function deleteBlob(id) {
+  async function deleteLocalBlob(id) {
     try {
       const db = await openDb();
       return new Promise((resolve) => {
@@ -54,6 +76,88 @@
         tx.onerror = () => resolve();
       });
     } catch (_) {}
+  }
+
+  async function saveBlob(id, file, opts = {}) {
+    if (!file) throw new Error('Selecciona un archivo.');
+    if (file.size > MAX_FILE_BYTES) {
+      throw new Error('El archivo supera el límite de 5 MB. Sube un archivo más liviano o pega su enlace de Google Drive.');
+    }
+    await putLocalBlob(id, file);
+
+    let cloudSynced = false;
+    const cfg = getCloudConfig(opts);
+    if (cfg && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      const objectPath = buildObjectPath(cfg, id);
+      try {
+        const res = await fetch(`${cfg.url}/storage/v1/object/${CLOUD_BUCKET}/${objectPath}`, {
+          method: 'POST',
+          headers: {
+            apikey: cfg.anonKey,
+            Authorization: `Bearer ${cfg.authToken || cfg.anonKey}`,
+            'x-upsert': 'true',
+            'Content-Type': file.type || 'application/octet-stream'
+          },
+          body: file
+        });
+        if (res.ok) {
+          cloudSynced = true;
+        } else {
+          console.warn('GoClassFiles: cloud upload failed', res.status);
+        }
+      } catch (err) {
+        console.warn('GoClassFiles: cloud upload error', err);
+      }
+    }
+    return { id, cloudSynced };
+  }
+
+  async function getBlob(id, opts = {}) {
+    try {
+      const local = await getLocalBlob(id);
+      if (local) return local;
+    } catch (_) {}
+
+    const cfg = getCloudConfig(opts);
+    if (cfg && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      const objectPath = buildObjectPath(cfg, id);
+      try {
+        let res = await fetch(`${cfg.url}/storage/v1/object/public/${CLOUD_BUCKET}/${objectPath}`);
+        if (!res.ok && cfg.authToken) {
+          res = await fetch(`${cfg.url}/storage/v1/object/authenticated/${CLOUD_BUCKET}/${objectPath}`, {
+            headers: {
+              apikey: cfg.anonKey,
+              Authorization: `Bearer ${cfg.authToken}`
+            }
+          });
+        }
+        if (res.ok) {
+          const blob = await res.blob();
+          putLocalBlob(id, blob).catch(() => {});
+          return blob;
+        }
+      } catch (err) {
+        console.warn('GoClassFiles: cloud download error', err);
+      }
+    }
+    return null;
+  }
+
+  async function deleteBlob(id, opts = {}) {
+    await deleteLocalBlob(id);
+    const cfg = getCloudConfig(opts);
+    if (cfg && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      const objectPath = buildObjectPath(cfg, id);
+      try {
+        await fetch(`${cfg.url}/storage/v1/object/${CLOUD_BUCKET}/${objectPath}`, {
+          method: 'DELETE',
+          headers: {
+            apikey: cfg.anonKey,
+            Authorization: `Bearer ${cfg.authToken || cfg.anonKey}`
+          }
+        });
+      } catch (_) {}
+    }
   }
 
   // Convierte enlaces de Google Drive / Docs a modo vista previa embebible
@@ -328,6 +432,7 @@
   }
 
   global.GoClassFiles = {
+    CLOUD_BUCKET,
     MAX_FILE_BYTES,
     saveBlob,
     getBlob,

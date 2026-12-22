@@ -1374,6 +1374,7 @@
       const isMat = Boolean(curTabObj && curTabObj.keepRawFormat && curTabObj.kind !== 'anuncio');
       let savedCount = 0;
       let docxCount = 0;
+      let cloudCount = 0;
       for (const file of files) {
         const lower = file.name.toLowerCase();
         if (!isMat && !lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
@@ -1395,7 +1396,8 @@
             finalName = `${baseTitle}.pdf`;
             docxCount++;
           }
-          await global.GoClassFiles.saveBlob(blobId, fileToStore);
+          const uploadRes = await global.GoClassFiles.saveBlob(blobId, fileToStore);
+          if (uploadRes && uploadRes.cloudSynced) cloudCount++;
           db.addResource({
             grade: activeSection.grade,
             subject: selectedSubject,
@@ -1418,11 +1420,12 @@
       }
       if (savedCount > 0) {
         if (ctx.sound) ctx.sound.success();
-        ctx.toast(isMat
+        const cloudNote = cloudCount === savedCount ? ' Disponible en la nube.' : ' Guardado en este dispositivo (sin nube).';
+        ctx.toast((isMat
           ? `${savedCount} material(es) guardado(s) en su formato original (🔒 Solo docente).`
           : docxCount > 0
             ? `${savedCount} archivo(s) guardado(s). Word convertido solo texto: si tenía tablas o imágenes, súbelo como PDF.`
-            : `${savedCount} archivo(s) agregado(s) en formato PDF.`);
+            : `${savedCount} archivo(s) agregado(s) en formato PDF.`) + cloudNote);
         ctx.render();
       }
     }
@@ -1758,7 +1761,7 @@
         const r = (state.resources || []).find((x) => x.id === b.dataset.dlRes);
         if (!r || !r.blobId) return;
         const blob = await global.GoClassFiles.getBlob(r.blobId);
-        if (!blob) return ctx.toast('Archivo guardado solo en el dispositivo donde se subió.');
+        if (!blob) return ctx.toast('Archivo no disponible en la nube ni en este dispositivo.');
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1800,7 +1803,7 @@
               <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">${resCategory === 'material' ? 'Se conserva tal cual para que el estudiante lo descargue en su formato original.' : 'En Word solo se conserva el texto. Si tu documento tiene tablas, imágenes o gráficos, súbelo como PDF. <a href="https://www.ilovepdf.com/es/word_a_pdf" target="_blank" rel="noopener noreferrer" style="color:var(--brand-primary);font-weight:700;">Convertir Word a PDF ↗</a>'}</div>
             </div>
             <div class="field">
-              <label for="nr-url">O pegar enlace de Google Drive / Docs (0 MB, visible en todos tus dispositivos)</label>
+              <label for="nr-url">O pegar enlace de Google Drive / Docs (para archivos mayores a 5 MB)</label>
               <input id="nr-url" type="url" class="input" placeholder="https://drive.google.com/..." />
             </div>
             <div class="field">
@@ -1847,6 +1850,7 @@
               let fileName = '';
               let fileSize = 0;
               let wasDocx = false;
+              let cloudSynced = false;
               if (file) {
                 const isMat = isMatModal;
                 const lower = file.name.toLowerCase();
@@ -1864,7 +1868,8 @@
                   finalName = file.name.replace(/\.docx$/i, '.pdf');
                   wasDocx = true;
                 }
-                await global.GoClassFiles.saveBlob(blobId, fileToStore);
+                const uploadRes = await global.GoClassFiles.saveBlob(blobId, fileToStore);
+                cloudSynced = Boolean(uploadRes && uploadRes.cloudSynced);
                 fileType = isMat ? 'file' : 'pdf';
                 fileName = finalName;
                 fileSize = fileToStore.size;
@@ -1892,7 +1897,7 @@
               }
               ctx.closeModal();
               ctx.render();
-              ctx.toast('Recurso guardado.');
+              ctx.toast(file ? (cloudSynced ? 'Subido y disponible en la nube.' : 'Guardado solo en este dispositivo (sin nube).') : 'Enlace guardado.');
             } catch (err) {
               ctx.toast(err.message);
             }
@@ -2033,7 +2038,7 @@
           let viewerHtml = '';
           if (r.blobId) {
             const blob = await global.GoClassFiles.getBlob(r.blobId);
-            if (!blob) return ctx.toast('Archivo no encontrado en este dispositivo. Usa un enlace de Drive para verlo en varios equipos.');
+            if (!blob) return ctx.toast('Archivo no disponible en la nube ni en este dispositivo.');
             objUrl = URL.createObjectURL(blob);
             if (r.fileType === 'pdf') {
               viewerHtml = `<iframe src="${objUrl}" class="doc-viewer-frame" title="${esc(r.title)}"></iframe>`;

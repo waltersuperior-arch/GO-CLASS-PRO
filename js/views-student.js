@@ -436,13 +436,13 @@
       btn.addEventListener('click', async () => {
         const res = myFiles.find((x) => x.id === btn.dataset.stDlRes);
         if (!res || !res.blobId || !global.GoClassFiles?.getBlob) {
-          ctx.toast('Archivo disponible solo en el dispositivo donde fue cargado.');
+          ctx.toast('Archivo aún no disponible. Pide a tu docente que lo vuelva a subir.');
           return;
         }
         try {
           const blob = await global.GoClassFiles.getBlob(res.blobId);
           if (!blob) {
-            ctx.toast('Para compartir entre PCs, usa un enlace de Google Drive o archivo en la nube.');
+            ctx.toast('Archivo aún no disponible. Pide a tu docente que lo vuelva a subir.');
             return;
           }
           const url = URL.createObjectURL(blob);

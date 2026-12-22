@@ -1,5 +1,10 @@
 # Registro de Cambios · GO CLASS PRO
 
+## v1.2 (2026-12-22)
+### Archivos en la Nube (Supabase Storage)
+- **Almacenamiento en la nube para Recursos (`js/file-store.js`, `js/views-teacher.js`, `js/views-student.js`):** Los archivos PDF, Word convertidos y materiales subidos en `Recursos` (hasta 5 MB) ahora se sincronizan automáticamente con Supabase Storage (`goclass-files`, separados por `tenantId`) para que docentes y estudiantes puedan abrirlos y descargarlos desde cualquier computadora, tablet o teléfono.
+- **Caché local inteligente (ahorro de datos móviles) y respaldo offline:** Al abrir o descargar un recurso por primera vez en otro dispositivo, se guarda en `IndexedDB` para que las siguientes aperturas consuman 0 KB; si no hay conexión o el bucket aún no está creado, el guardado local sigue funcionando sin errores.
+
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
 - **Inicio de sesión directo con Google Identity Services (`index.html`, `js/app.js`):** Integrado `accounts.google.com/gsi/client` + intercambio `id_token` con Supabase para evitar mostrar el dominio técnico `supabase.co` al iniciar sesión, manteniendo respaldo automático al flujo anterior si el script está bloqueado.
