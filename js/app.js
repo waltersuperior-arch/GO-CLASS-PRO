@@ -907,8 +907,7 @@
     const domain = (db.state.settings.oauthDomain || '').trim();
     if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
       const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname + (window.location.search || ''));
-      const scopes = encodeURIComponent('https://www.googleapis.com/auth/drive.file');
-      window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&scopes=${scopes}&redirect_to=${redirectTo}`;
+      window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
       return;
     }
 
