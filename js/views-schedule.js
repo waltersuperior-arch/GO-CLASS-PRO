@@ -2847,7 +2847,7 @@
       <div class="ios-settings-shell">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">
           <h2 style="margin:0;font-size:1.55rem;font-weight:850;letter-spacing:-0.02em;">Configuración</h2>
-          <input type="search" id="ios-cfg-search" class="input ios-search-pill" style="max-width:380px;margin-bottom:0;" placeholder="Buscar (secciones, materias, docentes, recreo...)" />
+          <input type="search" id="ios-cfg-search" class="input ios-search-pill" style="max-width:380px;margin-bottom:0;" placeholder="Buscar ajuste..." />
         </div>
 
         <!-- Tarjeta principal del establecimiento -->

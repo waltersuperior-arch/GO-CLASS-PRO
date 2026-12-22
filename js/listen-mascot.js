@@ -430,6 +430,15 @@
 
       bindInteractive(bar);
 
+      const mascotClick = bar.querySelector('.listen-context-mascot');
+      if (mascotClick) {
+        mascotClick.style.cursor = 'pointer';
+        mascotClick.addEventListener('click', () => {
+          playListenVoice();
+          if (typeof tip.actionFn === 'function') tip.actionFn();
+        });
+      }
+
       const actBtn = bar.querySelector('[data-listen-action]');
       if (actBtn && typeof tip.actionFn === 'function') {
         actBtn.addEventListener('click', () => tip.actionFn());

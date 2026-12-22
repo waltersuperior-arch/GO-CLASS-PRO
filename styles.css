@@ -1947,6 +1947,14 @@ body {
   border-right-color: rgba(148, 163, 184, 0.42);
 }
 
+[data-theme="dark"] .sg-block-title {
+  color: color-mix(in srgb, var(--block-color, #93c5fd) 58%, #ffffff) !important;
+}
+
+[data-theme="dark"] .sg-block-meta {
+  color: rgba(241, 245, 249, 0.86) !important;
+}
+
 /* Tarjetas, Modales y Barra Superior en Liquid Glass */
 .card,
 .auth-card,
