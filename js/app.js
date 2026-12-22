@@ -827,6 +827,7 @@
           ${uniqueSubNames.length ? `
             <div class="field">
               <label>Materias que impartes (opcional)</label>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">Dirección asignará tus días, horas y secciones en el horario.</div>
               <div style="display:flex;gap:0.35rem;flex-wrap:wrap;max-height:140px;overflow:auto;padding:0.2rem 0;">
                 ${uniqueSubNames.map((sub) => `
                   <label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.78rem;background:var(--surface-muted);padding:0.22rem 0.5rem;border-radius:8px;border:1px solid var(--border);cursor:pointer;">

@@ -165,7 +165,12 @@
         return { day: d, raw, effById, cellMap: P.computeCellMap(raw, slots), isRed: t.isReducedActiveForDay(settings, d.key) };
       });
       if (!dayCols.some((c) => c.raw.length > 0)) {
-        return '<div class="empty-state">Aún no tienes períodos asignados en el horario.</div>';
+        const mySubs = Array.isArray(teacher.subjects) ? teacher.subjects.filter(Boolean) : [];
+        return `<div class="empty-state">
+          <strong style="display:block;color:var(--text);margin-bottom:0.25rem;">Pendiente de actualizar el horario por Dirección</strong>
+          <span>Cuando Dirección asigne tus períodos, aparecerán aquí.</span>
+          ${mySubs.length ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;justify-content:center;margin-top:0.65rem;">${mySubs.map((s) => `<span class="badge badge-neutral">${esc(s)}</span>`).join('')}</div>` : ''}
+        </div>`;
       }
       let out = `<div class="sg-wrap"><table class="sg-table"><thead><tr><th class="sg-time">Hora</th>${dayCols.map((c) => `<th><strong>${esc(c.day.label)}</strong>${c.isRed ? ` <span class="badge badge-warning" style="font-size:0.65rem;">${settings.reducedPeriodMinutes}m</span>` : ''}</th>`).join('')}</tr></thead><tbody>`;
       slots.forEach((sl, i) => {

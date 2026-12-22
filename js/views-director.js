@@ -54,6 +54,10 @@
     const reduced = state.settings.reducedPeriodMinutes;
     const needsInitialAcademicSetup =
       (state.subjects || []).length === 0 || state.teachers.length === 0 || state.schedules.length === 0;
+    const assignedTeacherIds = new Set(
+      (state.schedules || []).filter((sc) => !sc.isFree && sc.teacherId).map((sc) => sc.teacherId)
+    );
+    const teachersWithoutSchedule = (state.teachers || []).filter((tc) => !assignedTeacherIds.has(tc.id));
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const scn = (name, size = 84) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
     const hasRooms = (state.rooms || []).length > 0;
@@ -81,6 +85,21 @@
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
             <button type="button" id="go-to-academic-setup" class="btn btn-sm btn-primary">Ir a Configuración →</button>
           </div>
+        </section>
+      ` : ''}
+
+      ${!needsInitialAcademicSetup && teachersWithoutSchedule.length > 0 ? `
+        <section class="alert-banner alert-warning" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
+          <div style="min-width:200px;flex:1;">
+            <strong>${ico('calendar', 14)} ${teachersWithoutSchedule.length === 1 ? '1 docente pendiente de horario' : `${teachersWithoutSchedule.length} docentes pendientes de horario`}</strong>
+            <div style="font-size:0.8rem;opacity:0.9;margin-top:0.2rem;">
+              ${teachersWithoutSchedule.slice(0, 4).map((tc) => {
+                const subs = Array.isArray(tc.subjects) && tc.subjects.length ? ` (${tc.subjects.join(', ')})` : '';
+                return esc(tc.fullName + subs);
+              }).join(' · ')}${teachersWithoutSchedule.length > 4 ? ` y ${teachersWithoutSchedule.length - 4} más` : ''}
+            </div>
+          </div>
+          <button type="button" id="go-to-pending-schedules" class="btn btn-sm btn-primary">Asignar en Horarios →</button>
         </section>
       ` : ''}
 
@@ -485,6 +504,14 @@
     if (setupBtn) {
       setupBtn.addEventListener('click', () => {
         ctx.session.activeTab = 'director-config';
+        ctx.render();
+      });
+    }
+
+    const pendingSchedBtn = container.querySelector('#go-to-pending-schedules');
+    if (pendingSchedBtn) {
+      pendingSchedBtn.addEventListener('click', () => {
+        ctx.session.activeTab = 'director-teachers';
         ctx.render();
       });
     }
