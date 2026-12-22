@@ -278,6 +278,7 @@
 </head>
 <body>
   <div class="toolbar no-print">
+    <button type="button" class="sec-btn" onclick="goBackFromPrint()">← Volver</button>
     <button onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button>
     ${allowOrientationToggle ? `<button type="button" class="sec-btn" id="toggle-orient-btn" onclick="toggleOrient()">🔄 Cambiar a Carta Vertical</button>` : ''}
     <span class="paper-tag" id="paper-tag">📄 ${esc(paperLabel)}</span>
@@ -290,6 +291,15 @@
     </div>
   </header>
   ${bodyHtml}
+  <script>
+    function goBackFromPrint() {
+      try { window.close(); } catch (_) {}
+      setTimeout(function() {
+        if (window.history.length > 1) window.history.back();
+        else if (window.opener) window.opener.focus();
+      }, 150);
+    }
+  </script>
   ${allowOrientationToggle ? `<script>
     var isPortrait = false;
     function toggleOrient() {
