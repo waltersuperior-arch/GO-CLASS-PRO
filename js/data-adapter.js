@@ -424,6 +424,7 @@
     }
 
     async _pushSupabaseSnapshotIfConfigured() {
+      if (global.__goClassTesterMode) return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       this._lastCloudPushAt = Date.now();
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
@@ -447,6 +448,7 @@
     }
 
     async _pullSupabaseSnapshotIfConfigured() {
+      if (global.__goClassTesterMode) return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`;
       const res = await fetch(endpoint, {

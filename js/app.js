@@ -15,6 +15,48 @@
   const labBar = document.getElementById('lab-bar');
 
   const SESSION_STORAGE_KEY = 'goclass_session_v06';
+  const TESTER_BACKUP_KEY = 'goclass_tester_backup_v1';
+  const TESTER_MODE_KEY = 'goclass_tester_mode_v1';
+  try {
+    if (sessionStorage.getItem(TESTER_MODE_KEY) === '1') {
+      global.__goClassTesterMode = true;
+    }
+  } catch (_) {}
+
+  function beginTesterSandbox() {
+    try {
+      if (!sessionStorage.getItem(TESTER_BACKUP_KEY)) {
+        sessionStorage.setItem(TESTER_BACKUP_KEY, JSON.stringify({
+          tenantId: db.state.tenantId,
+          storageKey: `goclass_tenant_${db.state.tenantId}_v05`,
+          state: db.state
+        }));
+      }
+      sessionStorage.setItem(TESTER_MODE_KEY, '1');
+      global.__goClassTesterMode = true;
+    } catch (_) {}
+  }
+
+  function restoreTesterSandbox() {
+    let restored = false;
+    try {
+      const raw = sessionStorage.getItem(TESTER_BACKUP_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.state && parsed.storageKey) {
+          localStorage.setItem(parsed.storageKey, JSON.stringify(parsed.state));
+          if (db.state && db.state.tenantId === parsed.tenantId) {
+            db.state = parsed.state;
+          }
+          restored = true;
+        }
+      }
+      sessionStorage.removeItem(TESTER_BACKUP_KEY);
+      sessionStorage.removeItem(TESTER_MODE_KEY);
+    } catch (_) {}
+    global.__goClassTesterMode = false;
+    return restored;
+  }
   const SOUND_PREF_KEY = 'goclass_sound_v06';
   const THEME_PREF_KEY = 'goclass_theme_v06';
   const ico = (name, size = 18) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
@@ -428,6 +470,7 @@
     session.role = role;
     session.userId = extra.userId || null;
     session.email = extra.email || null;
+    session.isTester = Boolean(extra.isTester || global.__goClassTesterMode);
     session.veyon = Boolean(extra.veyon);
     session.lockedGrade = extra.lockedGrade || '';
     session.lockedSection = extra.lockedSection || '';
@@ -447,20 +490,28 @@
   }
 
   function logoutToRoleSelect() {
+    const wasTester = Boolean(session.isTester || global.__goClassTesterMode);
     session.role = null;
     session.activeTab = null;
     session.userId = null;
     session.email = null;
+    session.isTester = false;
     session.veyon = false;
     session.lockedGrade = '';
     session.lockedSection = '';
     saveSession();
     if (db.setAuthToken) db.setAuthToken('');
     if (db.setGoogleDriveToken) db.setGoogleDriveToken('');
+    if (wasTester) {
+      restoreTesterSandbox();
+    }
     db.configureRoleSync(null);
     appShell.classList.add('hidden');
     authView.classList.remove('hidden');
     applyBranding();
+    if (wasTester) {
+      toast('Cambios de prueba borrados. Todo volvió a su estado normal.');
+    }
   }
 
   function renderNav(tabs) {
@@ -591,11 +642,13 @@
     lastAnimatedTab = session.activeTab;
     mainContent.classList.remove('is-tab-entering');
 
+    const isTesterNow = Boolean(session.isTester || global.__goClassTesterMode);
     document.getElementById('topbar-role-badge').textContent =
+      isTesterNow ? `${roleLabel(session.role)} · Tester` :
       (db.isMasterEmail(session.email) && session.role === 'admin') ? 'Hola Master' : roleLabel(session.role);
     const masterSwitch = document.getElementById('master-mode-switcher');
     if (masterSwitch) {
-      const isMaster = db.isMasterEmail(session.email) && !session.veyon;
+      const isMaster = !isTesterNow && db.isMasterEmail(session.email) && !session.veyon;
       masterSwitch.classList.toggle('hidden', !isMaster);
       if (isMaster) masterSwitch.value = session.role;
     }
@@ -829,6 +882,56 @@
         });
       });
       modal.querySelector('#tc-ob-new-btn').addEventListener('click', () => renderCreateForm(modal));
+    });
+  }
+
+  // Botón temporal: Invitado Tester (aísla los cambios y los borra al salir)
+  const guestTesterBtn = document.getElementById('open-guest-tester-btn');
+  if (guestTesterBtn) {
+    guestTesterBtn.addEventListener('click', () => {
+      openModal(`
+        <h3 style="margin-top:0;">Invitado Tester</h3>
+        <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
+          Prueba la experiencia como usuario nuevo. Los cambios no se suben a la nube y se borran al salir.
+        </p>
+        <form id="guest-tester-form">
+          <div class="field">
+            <label for="gt-email">Correo para la prueba</label>
+            <input id="gt-email" type="email" class="input" placeholder="ej. tu-correo@gmail.com" required />
+          </div>
+          <div class="field">
+            <label for="gt-role">Rol a probar</label>
+            <select id="gt-role" class="select">
+              <option value="teacher">Docente</option>
+              <option value="director">Director / Coordinador</option>
+              <option value="student">Estudiante</option>
+            </select>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.85rem;">
+            <button type="button" class="btn" data-close-modal>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Entrar como tester</button>
+          </div>
+        </form>
+      `, (modal) => {
+        modal.querySelector('#guest-tester-form').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const email = modal.querySelector('#gt-email').value.trim().toLowerCase();
+          const role = modal.querySelector('#gt-role').value;
+          if (!email) return toast('Escribe un correo.');
+          beginTesterSandbox();
+          if (db.state && db.state.settings) {
+            if (role === 'director') db.state.settings.wizardDismissed = false;
+            if (role === 'teacher') db.state.settings.teacherWizardDismissed = false;
+          }
+          closeModal();
+          if (role === 'teacher') {
+            openTeacherOnboardingModal({ email, fullName: email.split('@')[0] });
+            return;
+          }
+          enterRole(role, { email, userId: null, isTester: true });
+          toast('Modo Tester activo: al salir se borran los cambios.');
+        });
+      });
     });
   }
 
