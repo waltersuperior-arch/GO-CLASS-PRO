@@ -804,7 +804,8 @@
     const uniqueSubNames = Array.from(new Set(subjects.map((s) => s.name).filter(Boolean)));
 
     const renderCreateForm = (modal) => {
-      modal.innerHTML = `
+      const target = modal.querySelector('.modal-card') || modal;
+      target.innerHTML = `
         <h3 style="margin-top:0;">Registro de Docente Nuevo</h3>
         <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
           Completa tus datos para crear y vincular tu perfil docente.
@@ -840,17 +841,19 @@
           </div>
         </form>
       `;
-      const backBtn = modal.querySelector('#tc-ob-back-list');
+      const cancelBtn = target.querySelector('[data-close-modal]');
+      if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+      const backBtn = target.querySelector('#tc-ob-back-list');
       if (backBtn) backBtn.addEventListener('click', () => openTeacherOnboardingModal({ email, fullName }));
-      modal.querySelector('#tc-onboard-create-form').addEventListener('submit', (e) => {
+      target.querySelector('#tc-onboard-create-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const nameVal = modal.querySelector('#tc-ob-name').value.trim();
+        const nameVal = target.querySelector('#tc-ob-name').value.trim();
         if (!nameVal) return toast('Escribe tu nombre completo.');
-        const pickedSubs = Array.from(modal.querySelectorAll('input[name="tc-ob-subs"]:checked')).map((i) => i.value);
+        const pickedSubs = Array.from(target.querySelectorAll('input[name="tc-ob-subs"]:checked')).map((i) => i.value);
         const [created] = db.addTeachersBulkOrSingle([{
           fullName: nameVal,
           email,
-          specialty: modal.querySelector('#tc-ob-spec').value.trim() || 'General',
+          specialty: target.querySelector('#tc-ob-spec').value.trim() || 'General',
           subjects: pickedSubs
         }]);
         closeModal();
