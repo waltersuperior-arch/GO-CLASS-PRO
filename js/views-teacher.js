@@ -99,8 +99,12 @@
     const todayKey = t.getCurrentDayKey();
     const nowMin = t.getMinutesOfDay();
 
-    if (!selectedTeacherId || !teachers.some((tc) => tc.id === selectedTeacherId)) {
-      const fromSession = ctx.session.userId && teachers.some((tc) => tc.id === ctx.session.userId) ? ctx.session.userId : '';
+    const hasLinkedTeacher = Boolean(ctx.session.userId && teachers.some((tc) => tc.id === ctx.session.userId));
+    const canSwitchTeachers = ctx.session.role === 'admin' || !hasLinkedTeacher;
+    if (hasLinkedTeacher && ctx.session.role !== 'admin') {
+      selectedTeacherId = ctx.session.userId;
+    } else if (!selectedTeacherId || !teachers.some((tc) => tc.id === selectedTeacherId)) {
+      const fromSession = hasLinkedTeacher ? ctx.session.userId : '';
       const fromStore = loadRememberedTeacherId();
       selectedTeacherId = fromSession || (teachers.some((tc) => tc.id === fromStore) ? fromStore : (teachers[0]?.id || ''));
     }
@@ -259,11 +263,11 @@
           <div>
             <div class="ios-kicker"><span class="live-dot"></span> ${esc(t.getDayLabel(todayKey))} · ${esc(t.formatMinutes(nowMin))}${todayReduced ? ` · Reducido ${settings.reducedPeriodMinutes}m` : ''}</div>
             <div style="display:flex;align-items:center;gap:0.5rem;margin-top:0.2rem;flex-wrap:wrap;">
-              ${teachers.length ? `
+              ${teachers.length ? (canSwitchTeachers ? `
                 <select id="teacher-identity-select" class="select" style="width:auto;min-width:190px;font-weight:800;font-size:1.05rem;border:none;background:transparent;padding:0.1rem 1.4rem 0.1rem 0;">
                   ${teachers.map((tc) => `<option value="${esc(tc.id)}" ${tc.id === selectedTeacherId ? 'selected' : ''}>${esc(tc.fullName)}</option>`).join('')}
                 </select>
-              ` : '<span class="badge badge-warning">Sin docentes registrados</span>'}
+              ` : `<div style="font-weight:800;font-size:1.08rem;">${esc(activeTeacher ? activeTeacher.fullName : '')}</div>`) : '<span class="badge badge-warning">Sin docentes registrados</span>'}
             </div>
           </div>
         </div>
