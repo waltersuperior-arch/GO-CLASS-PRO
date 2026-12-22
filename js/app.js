@@ -663,6 +663,8 @@
       if (labBtnTop) labBtnTop.classList.toggle('hidden', !showTechBadges);
       const guideBtnTop = document.getElementById('open-role-guide-btn');
       if (guideBtnTop) guideBtnTop.classList.toggle('hidden', !showTechBadges);
+      const clockTop = document.getElementById('topbar-clock');
+      if (clockTop) clockTop.classList.toggle('hidden', session.role === 'teacher');
     }
 
     const tabs = getTabsForRole(session.role);
