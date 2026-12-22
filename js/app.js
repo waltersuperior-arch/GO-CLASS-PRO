@@ -899,6 +899,32 @@
     });
   });
 
+  // Inicio de sesión con Google directo vía Google Identity Services (evita mostrar supabase.co)
+  const GOOGLE_GIS_CLIENT_ID = '473771087833-i23j4ukg8fq6n44qp7icdb304696075j.apps.googleusercontent.com';
+  async function exchangeGoogleIdToken(idToken) {
+    const base = db.meta.supabaseUrl.replace(/\/$/, '');
+    const res = await fetch(`${base}/auth/v1/token?grant_type=id_token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: db.meta.supabaseAnonKey
+      },
+      body: JSON.stringify({ provider: 'google', id_token: idToken })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) {
+      throw new Error(data.error_description || data.msg || data.error || 'No se pudo validar tu cuenta con Google.');
+    }
+    closeModal();
+    window.location.hash = `access_token=${encodeURIComponent(data.access_token)}`;
+    await handleSupabaseOAuthCallback();
+  }
+
+  function startLegacySupabaseOAuth() {
+    const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname + (window.location.search || ''));
+    window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
+  }
+
   // Inicio de sesión con Google (acepta cuentas personales @gmail.com o dominio opcional)
   document.getElementById('google-oauth-btn').addEventListener('click', (e) => {
     if (e && e.isTrusted) {
@@ -906,8 +932,46 @@
     }
     const domain = (db.state.settings.oauthDomain || '').trim();
     if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
-      const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname + (window.location.search || ''));
-      window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
+      if (window.google?.accounts?.id && GOOGLE_GIS_CLIENT_ID) {
+        openModal(`
+          <h3 style="margin-top:0;text-align:center;">Ingresar con Google</h3>
+          <p style="font-size:0.86rem;color:var(--text-muted);text-align:center;margin-bottom:1rem;">
+            Continúa con tu cuenta de Google para acceder a <strong>GO CLASS</strong>.
+          </p>
+          <div id="gis-btn-slot" style="display:flex;justify-content:center;min-height:44px;margin-bottom:0.85rem;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" id="gis-fallback-btn" class="btn btn-sm" style="font-size:0.74rem;color:var(--text-muted);">Acceso alternativo</button>
+            <button type="button" class="btn btn-sm" data-close-modal>Cancelar</button>
+          </div>
+        `, (modal) => {
+          modal.querySelector('#gis-fallback-btn').addEventListener('click', startLegacySupabaseOAuth);
+          try {
+            window.google.accounts.id.initialize({
+              client_id: GOOGLE_GIS_CLIENT_ID,
+              callback: async (resp) => {
+                if (!resp || !resp.credential) return toast('No se recibió respuesta de Google.');
+                try {
+                  await exchangeGoogleIdToken(resp.credential);
+                } catch (err) {
+                  toast(err.message || 'No se pudo iniciar sesión con Google.');
+                }
+              },
+              ux_mode: 'popup'
+            });
+            window.google.accounts.id.renderButton(modal.querySelector('#gis-btn-slot'), {
+              theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'filled_black' : 'outline',
+              size: 'large',
+              shape: 'pill',
+              text: 'continue_with',
+              locale: 'es'
+            });
+          } catch (_) {
+            startLegacySupabaseOAuth();
+          }
+        });
+        return;
+      }
+      startLegacySupabaseOAuth();
       return;
     }
 
