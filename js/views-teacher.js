@@ -255,7 +255,7 @@
       };
 
       container.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+        <div class="tc-home-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-bottom:0.75rem;">
           <div>
             <div class="ios-kicker"><span class="live-dot"></span> ${esc(t.getDayLabel(todayKey))} · ${esc(t.formatMinutes(nowMin))}${todayReduced ? ` · Reducido ${settings.reducedPeriodMinutes}m` : ''}</div>
             <div style="display:flex;align-items:center;gap:0.5rem;margin-top:0.2rem;flex-wrap:wrap;">
@@ -268,7 +268,6 @@
           </div>
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
             ${activeTeacher ? `<button type="button" id="open-my-week-btn" class="btn btn-sm">${ico('calendar', 15)} Horario</button>` : ''}
-            <button type="button" id="open-teacher-wizard-btn" class="btn btn-sm">${ico('sparkles', 15)} Guía</button>
           </div>
         </div>
 
@@ -342,7 +341,7 @@
           ` : `
             <section class="card" style="text-align:center;padding:1.5rem 1rem;margin-bottom:1rem;">
               <h3 style="margin:0 0 0.25rem;">${heroState === 'done' ? 'Clases de hoy completadas' : 'Sin clases programadas hoy'}</h3>
-              <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">Puedes abrir cualquier sección abajo para revisar tus temas, recursos o cuadros.</p>
+              <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">Puedes abrir cualquier sección abajo para revisar tus temas, recursos o tareas.</p>
             </section>
           `}
 
@@ -677,7 +676,7 @@
           ${isOtherDayPeriod ? `
             <div class="alert-banner alert-warning" style="margin-bottom:0.7rem;font-size:0.82rem;">
               <span>🗓️</span>
-              <span>Estás viendo un período de <strong>${esc(t.getDayLabel(enteredFromDayKey))}</strong> (hoy es <strong>${esc(t.getDayLabel(todayKey))}</strong>). La asistencia solo se toma en el día actual; puedes seguir usando <strong>Clase</strong>, <strong>Recursos</strong>, <strong>Cuadros</strong> y <strong>Tareas</strong>.</span>
+              <span>Estás viendo un período de <strong>${esc(t.getDayLabel(enteredFromDayKey))}</strong> (hoy es <strong>${esc(t.getDayLabel(todayKey))}</strong>). La asistencia solo se toma en el día actual; puedes seguir usando <strong>Clase</strong>, <strong>Recursos</strong> y <strong>Tareas</strong>.</span>
             </div>
           ` : attendanceLocked ? `
             <div class="alert-banner alert-info" style="margin-bottom:0.7rem;font-size:0.82rem;">

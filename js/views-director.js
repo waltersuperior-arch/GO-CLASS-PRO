@@ -79,8 +79,7 @@
             <strong>🚀 Configuración inicial pendiente</strong>
           </div>
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-            <button type="button" id="open-setup-wizard-btn" class="btn btn-primary btn-sm">🧙 Asistente Guiado</button>
-            <button type="button" id="go-to-academic-setup" class="btn btn-sm">Ir a Configuración →</button>
+            <button type="button" id="go-to-academic-setup" class="btn btn-sm btn-primary">Ir a Configuración →</button>
           </div>
         </section>
       ` : ''}

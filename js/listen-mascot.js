@@ -461,7 +461,12 @@
     };
 
     drawBar();
-    container.prepend(bar);
+    const tcHead = container.querySelector('.tc-home-header');
+    if (tcHead && tcHead.parentElement === container) {
+      tcHead.insertAdjacentElement('afterend', bar);
+    } else {
+      container.prepend(bar);
+    }
   }
 
   global.GoClassListen = { render, playListenVoice, bindInteractive, burstStars, mountContextBar };
