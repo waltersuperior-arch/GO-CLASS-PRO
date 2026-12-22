@@ -299,6 +299,25 @@
         else if (window.opener) window.opener.focus();
       }, 150);
     }
+    (function() {
+      var sx = 0, sy = 0, tracking = false;
+      document.addEventListener('touchstart', function(e) {
+        var t = e.touches && e.touches[0];
+        if (!t) return;
+        tracking = t.clientX < 36;
+        sx = t.clientX;
+        sy = t.clientY;
+      }, { passive: true });
+      document.addEventListener('touchend', function(e) {
+        if (!tracking) return;
+        tracking = false;
+        var t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        var dx = t.clientX - sx;
+        var dy = Math.abs(t.clientY - sy);
+        if (dx > 75 && dx > dy * 1.4) goBackFromPrint();
+      }, { passive: true });
+    })();
   </script>
   ${allowOrientationToggle ? `<script>
     var isPortrait = false;
