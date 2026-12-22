@@ -266,9 +266,6 @@
               ` : '<span class="badge badge-warning">Sin docentes registrados</span>'}
             </div>
           </div>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-            ${activeTeacher ? `<button type="button" id="open-my-week-btn" class="btn btn-sm">${ico('calendar', 15)} Horario</button>` : ''}
-          </div>
         </div>
 
         ${activeTeacher ? `
@@ -382,11 +379,11 @@
             </section>
           ` : ''}
 
-          <div class="ios-section-head" style="margin-top:1.1rem;">
+          <div id="tc-home-week-section" class="ios-section-head" style="margin-top:1.1rem;">
             <h3 class="ios-section-title">Mi horario semanal</h3>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-              <button type="button" id="tc-home-print-week" class="btn btn-sm">🖨️ Imprimir</button>
-              <button type="button" id="tc-home-csv-week" class="btn btn-sm">⬇️ Excel</button>
+              <button type="button" id="tc-home-print-week" class="btn btn-sm">Imprimir Carta</button>
+              <button type="button" id="tc-home-csv-week" class="btn btn-sm">Excel</button>
             </div>
           </div>
           <section class="card" style="padding:0.75rem;">
@@ -427,8 +424,8 @@
       const seeWeekLink = container.querySelector('#ios-see-week-link');
       if (seeWeekLink) seeWeekLink.addEventListener('click', () => {
         if (ctx.sound) ctx.sound.tap();
-        teacherScreen = 'schedule';
-        ctx.render();
+        const wkEl = container.querySelector('#tc-home-week-section');
+        if (wkEl) wkEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       const homePrintWeek = container.querySelector('#tc-home-print-week');
       if (homePrintWeek && activeTeacher) homePrintWeek.addEventListener('click', () => P.printTeacherWeek(db, activeTeacher.id));

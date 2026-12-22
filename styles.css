@@ -320,12 +320,7 @@ textarea {
 }
 
 .tc-home-header {
-  position: sticky;
-  top: 60px;
-  z-index: 30;
-  background: var(--bg);
-  padding: 0.5rem 0 0.55rem;
-  border-bottom: 1px solid var(--border);
+  padding: 0.25rem 0 0.45rem;
 }
 
 .app-body {
