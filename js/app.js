@@ -420,7 +420,8 @@
     document.getElementById('splash-title').textContent = 'GO CLASS';
     document.getElementById('auth-school-name').textContent = 'GO CLASS';
     document.getElementById('auth-school-tagline').textContent = 'Plataforma Escolar';
-    document.getElementById('auth-oauth-domain').textContent = isInsideApp && settings.oauthDomain ? `@${settings.oauthDomain}` : '';
+    const oauthDomEl = document.getElementById('auth-oauth-domain');
+    if (oauthDomEl) oauthDomEl.textContent = isInsideApp && settings.oauthDomain ? `@${settings.oauthDomain}` : '';
     document.getElementById('topbar-school-name').textContent = displaySchoolName;
   }
 
@@ -973,22 +974,23 @@
           return;
         }
         const dirCode = role === 'director' ? db.getDirectorAccessCode() : '';
+        if (!dirCode) {
+          try { sessionStorage.setItem('goclass_pending_role', role); } catch (_) {}
+          openGoogleSignInModal(role);
+          return;
+        }
         openModal(`
-          <h3 style="margin-top:0;">${dirCode ? 'Acceso a Dirección' : 'Acceso con correo requerido'}</h3>
+          <h3 style="margin-top:0;">Acceso a Dirección</h3>
           <p style="font-size:0.86rem;color:var(--text-muted);">
-            ${dirCode
-              ? 'Ingresa con la contraseña de Dirección o inicia sesión con tu correo de Google.'
-              : `Para proteger la información de tus estudiantes, inicia sesión con tu correo de Google para entrar como <strong>${role === 'director' ? 'Director / Coordinador' : 'Docente'}</strong>.`}
+            Ingresa con la contraseña de Dirección o inicia sesión con tu correo de Google.
           </p>
-          ${dirCode ? `
-            <form id="dir-code-login-form" style="display:flex;gap:0.45rem;margin:0.75rem 0;">
-              <input id="dir-code-input" type="password" class="input" placeholder="Contraseña de Dirección" required />
-              <button type="submit" class="btn btn-primary">Entrar</button>
-            </form>
-          ` : ''}
+          <form id="dir-code-login-form" style="display:flex;gap:0.45rem;margin:0.75rem 0;">
+            <input id="dir-code-input" type="password" class="input" placeholder="Contraseña de Dirección" required />
+            <button type="submit" class="btn btn-primary">Entrar</button>
+          </form>
           <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
             <button type="button" class="btn" data-close-modal>Cancelar</button>
-            <button type="button" id="role-req-google-btn" class="btn ${dirCode ? '' : 'btn-primary'}">Ingresar con Google</button>
+            <button type="button" id="role-req-google-btn" class="btn">Ingresar con Google</button>
           </div>
         `, (modal) => {
           const codeForm = modal.querySelector('#dir-code-login-form');
@@ -1008,7 +1010,7 @@
           modal.querySelector('#role-req-google-btn').addEventListener('click', () => {
             try { sessionStorage.setItem('goclass_pending_role', role); } catch (_) {}
             closeModal();
-            document.getElementById('google-oauth-btn')?.click();
+            openGoogleSignInModal(role);
           });
         });
         return;
@@ -1043,18 +1045,16 @@
     window.location.href = `${db.meta.supabaseUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
   }
 
-  // Inicio de sesión con Google (acepta cuentas personales @gmail.com o dominio opcional)
-  document.getElementById('google-oauth-btn').addEventListener('click', (e) => {
-    if (e && e.isTrusted) {
-      try { sessionStorage.removeItem('goclass_pending_role'); } catch (_) {}
-    }
+  // Inicio de sesión con Google directo desde cada rol (acepta cuentas personales @gmail.com o dominio opcional)
+  function openGoogleSignInModal(roleHint = '') {
     const domain = (db.state.settings.oauthDomain || '').trim();
+    const roleLabel = roleHint === 'director' ? 'Director / Coordinador' : roleHint === 'teacher' ? 'Docente' : '';
     if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
       if (window.google?.accounts?.id && GOOGLE_GIS_CLIENT_ID) {
         openModal(`
           <h3 style="margin-top:0;text-align:center;">Ingresar con Google</h3>
           <p style="font-size:0.86rem;color:var(--text-muted);text-align:center;margin-bottom:1rem;">
-            Continúa con tu cuenta de Google para acceder a <strong>GO CLASS</strong>.
+            Continúa con tu cuenta de Google para acceder${roleLabel ? ` como <strong>${roleLabel}</strong>` : ' a <strong>GO CLASS</strong>'}.
           </p>
           <div id="gis-btn-slot" style="display:flex;justify-content:center;min-height:44px;margin-bottom:0.85rem;"></div>
           <div style="display:flex;justify-content:flex-end;align-items:center;gap:0.5rem;flex-wrap:wrap;">
@@ -1138,7 +1138,7 @@
         toast(`Sesión iniciada como ${email}`);
       });
     });
-  });
+  }
 
   const masterSwitchEl = document.getElementById('master-mode-switcher');
   if (masterSwitchEl) {
