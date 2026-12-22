@@ -1469,7 +1469,7 @@
             setTimeout(() => {
               if (!needsInfo) {
                 db.updateSettings({ studentWizardDismissed: true });
-                startStudentSpotlight(ctx);
+                startStudentSpotlight(ctx, { allowClose: false });
               } else {
                 step = 1;
                 draw();
@@ -1484,7 +1484,7 @@
         const next = modal.querySelector('#swiz-next');
         if (next) next.addEventListener('click', () => {
           db.updateSettings({ studentWizardDismissed: true });
-          startStudentSpotlight(ctx);
+          startStudentSpotlight(ctx, { allowClose: false });
         });
         const done = modal.querySelector('#swiz-done');
         if (done) {
@@ -1498,7 +1498,7 @@
         if (liveBtn) {
           liveBtn.addEventListener('click', () => {
             db.updateSettings({ studentWizardDismissed: true });
-            startStudentSpotlight(ctx);
+            startStudentSpotlight(ctx, { allowClose: false });
           });
         }
 
@@ -1613,7 +1613,7 @@
         startBtn.addEventListener('click', () => {
           if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
           modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
-          setTimeout(() => startDirectorSpotlight(ctx), 260);
+          setTimeout(() => startDirectorSpotlight(ctx, { allowClose: false }), 260);
         });
       }
     }, { fullscreen: true });

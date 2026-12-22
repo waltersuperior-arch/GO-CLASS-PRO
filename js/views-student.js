@@ -509,6 +509,15 @@
         }
       });
     }
+
+    // Abrir automáticamente el Asistente Guiado en la primera entrada del Estudiante (obligatorio)
+    if (!state.settings?.studentWizardDismissed && ctx.session.role === 'student' && !global.__goClassTourActive && global.GoClassWizard?.openStudentWizard) {
+      setTimeout(() => {
+        if (!db.state.settings?.studentWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          global.GoClassWizard.openStudentWizard(ctx);
+        }
+      }, 180);
+    }
   }
 
   global.GoClassStudentView = { renderStudentView };

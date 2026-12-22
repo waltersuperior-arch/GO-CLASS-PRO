@@ -473,6 +473,13 @@
           global.GoClassWizard.openSetupWizard(ctx, 0);
         }
       }, 150);
+    } else if (!state.settings.wizardDismissed && ctx.session.role === 'director' && !global.__goClassTourActive && global.GoClassWizard?.startDirectorSpotlight) {
+      setTimeout(() => {
+        if (!db.state.settings.wizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          db.updateSettings({ wizardDismissed: true });
+          global.GoClassWizard.startDirectorSpotlight(ctx, { allowClose: false });
+        }
+      }, 180);
     }
 
     const setupBtn = container.querySelector('#go-to-academic-setup');

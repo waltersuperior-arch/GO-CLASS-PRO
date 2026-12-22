@@ -922,6 +922,7 @@
           if (db.state && db.state.settings) {
             if (role === 'director') db.state.settings.wizardDismissed = false;
             if (role === 'teacher') db.state.settings.teacherWizardDismissed = false;
+            if (role === 'student') db.state.settings.studentWizardDismissed = false;
           }
           closeModal();
           if (role === 'teacher') {

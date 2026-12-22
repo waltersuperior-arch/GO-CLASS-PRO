@@ -2599,6 +2599,15 @@
         }
       });
     }
+
+    // Abrir automáticamente el Asistente Guiado en la primera entrada del Docente (obligatorio)
+    if (!state.settings?.teacherWizardDismissed && ctx.session.role === 'teacher' && !global.__goClassTourActive && global.GoClassWizard?.openTeacherWizard) {
+      setTimeout(() => {
+        if (!db.state.settings?.teacherWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          global.GoClassWizard.openTeacherWizard(ctx);
+        }
+      }, 180);
+    }
   }
 
   function goHome() {
