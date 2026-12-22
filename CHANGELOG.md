@@ -2,6 +2,7 @@
 
 ## v1.1 (2026-12-18)
 ### Optimización Móvil (Batería, Temperatura y Datos) + Estabilidad de Ayuda
+- **Bloqueo de fondo en Spotlight + Paso 1 Docente siempre en `Inicio` (`js/views-wizard.js`, `styles.css`):** Cambiado `.go-spot-root` a `pointer-events: auto` para impedir clics accidentales fuera del asistente mientras la guía está activa; `startTeacherSpotlight` regresa automáticamente a `Inicio` y señala el calendario semanal real (`#tc-home-print-week`), corrigiendo el aviso falso de perfil no vinculado; añadido soporte `allowClose` en `startSpotlightTour`.
 - **Inicio de sesión con Google sin permisos de Drive (`js/app.js`):** Eliminado el scope `drive.file` del login general para que Directores, Docentes y Estudiantes solo compartan nombre y correo básico al entrar; el permiso de Google Drive queda limitado únicamente al botón de respaldo dentro de Admin Master.
 - **Aislamiento de recordatorios por materia y etiqueta clara en `Clase` (`js/views-teacher.js`):** Confirmado que `Nos quedamos en` y `Pendiente para hoy` ya se guardan por `grado + sección + materia`; ahora los recordatorios (`pendingReminders`) también se filtran por materia y la tarjeta muestra explícitamente el grado, sección y materia correspondientes.
 - **Pulso rojo completo en cuadro `Lista` cuando falta asistencia (`styles.css`):** Ahora toda la tarjeta `Lista` (fondo, borde y texto) parpadea entre rojo sólido con texto blanco y rojo suave con texto rojo oscuro hasta que se complete la asistencia.

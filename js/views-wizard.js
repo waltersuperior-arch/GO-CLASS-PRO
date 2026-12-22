@@ -1123,7 +1123,7 @@
             setTimeout(() => {
               if (!needsInfo) {
                 db.updateSettings({ teacherWizardDismissed: true });
-                startTeacherSpotlight(ctx);
+                startTeacherSpotlight(ctx, { allowClose: false });
               } else {
                 step = 1;
                 draw();
@@ -1138,7 +1138,7 @@
         const next = modal.querySelector('#twiz-next');
         if (next) next.addEventListener('click', () => {
           db.updateSettings({ teacherWizardDismissed: true });
-          startTeacherSpotlight(ctx);
+          startTeacherSpotlight(ctx, { allowClose: false });
         });
         const done = modal.querySelector('#twiz-done');
         if (done) {
@@ -1152,7 +1152,7 @@
         if (liveBtn) {
           liveBtn.addEventListener('click', () => {
             db.updateSettings({ teacherWizardDismissed: true });
-            startTeacherSpotlight(ctx);
+            startTeacherSpotlight(ctx, { allowClose: false });
           });
         }
 
@@ -1829,9 +1829,10 @@
     document.addEventListener('touchend', () => { startSpread = 0; fired = false; }, { passive: true });
   })();
 
-  function startSpotlightTour(ctx, steps) {
+  function startSpotlightTour(ctx, steps, opts = {}) {
     if (activeSpotlightCleanup) activeSpotlightCleanup();
     if (!steps || !steps.length) return;
+    const allowClose = opts.allowClose !== false;
     ctx.closeModal();
     const L = global.GoClassListen;
     const hadTourFlag = Boolean(global.__goClassTourActive);
@@ -1971,7 +1972,7 @@
               <div class="go-spot-step">Paso ${idx + 1} de ${steps.length}</div>
               <strong class="go-spot-title">${esc(s.title)}</strong>
             </div>
-            <button type="button" class="btn btn-sm" id="spot-close" style="min-height:28px;padding:0.1rem 0.45rem;" title="Cerrar recorrido">✕</button>
+            ${allowClose ? '<button type="button" class="btn btn-sm" id="spot-close" style="min-height:28px;padding:0.1rem 0.45rem;" title="Cerrar recorrido">✕</button>' : ''}
           </div>
           <p class="go-spot-text">${esc(displayText)}</p>
           ${Array.isArray(s.badges) && s.badges.length ? `
@@ -1991,7 +1992,8 @@
         card.classList.remove('is-step-pop');
         void card.offsetWidth;
         card.classList.add('is-step-pop');
-        card.querySelector('#spot-close').addEventListener('click', cleanup);
+        const closeSpotBtn = card.querySelector('#spot-close');
+        if (closeSpotBtn) closeSpotBtn.addEventListener('click', cleanup);
         const tryBtn = card.querySelector('#spot-try');
         if (tryBtn && currentEl) {
           tryBtn.addEventListener('click', () => {
@@ -2039,15 +2041,20 @@
     showStep();
   }
 
-  function startTeacherSpotlight(ctx) {
+  function startTeacherSpotlight(ctx, opts = {}) {
     startSpotlightTour(ctx, [
       {
         mood: 'calendar',
-        selector: '#open-my-week-btn',
+        selector: '#tc-home-print-week, #open-my-week-btn',
         fallbackSelector: '#teacher-identity-select, #main-content',
         title: 'Tu Horario Semanal',
-        text: 'Toca aquí para ver toda tu semana de clases e imprimirla en hoja carta.',
-        missingText: 'Cuando tengas tu perfil docente vinculado, aquí arriba aparecerá tu botón de Horario semanal.'
+        text: 'En Inicio ves toda tu semana de clases abajo. Toca cualquier período para abrirlo y gestionar tus archivos o tareas.',
+        missingText: 'Tu horario semanal aparecerá en Inicio cuando Dirección asigne tus períodos.',
+        prepare: () => {
+          if (global.GoClassTeacherView?.goHome && global.GoClassTeacherView.goHome()) {
+            ctx.render();
+          }
+        }
       },
       {
         mood: 'teacher',
@@ -2136,10 +2143,10 @@
           if (tab && !tab.classList.contains('is-active')) tab.click();
         }
       }
-    ]);
+    ], opts);
   }
 
-  function startDirectorSpotlight(ctx) {
+  function startDirectorSpotlight(ctx, opts = {}) {
     const db = global.GoClassDB;
     const state = db ? db.getState() : {};
     const sections = db && db.getAllSections ? db.getAllSections() : [];
@@ -2232,7 +2239,7 @@
     startSpotlightTour(ctx, steps);
   }
 
-  function startStudentSpotlight(ctx) {
+  function startStudentSpotlight(ctx, opts = {}) {
     startSpotlightTour(ctx, [
       {
         mood: 'clipboard',
@@ -2285,10 +2292,11 @@
       {
         mood: 'hello',
         selector: '#open-role-guide-btn',
-        title: 'Guía siempre disponible',
-        text: 'Cuando quieras repetir este recorrido, toca el botón Guía aquí arriba.'
+        skipIfMissing: true,
+        title: 'Guía disponible',
+        text: 'Cuando quieras repetir este recorrido, toca el botón Guía en la barra superior.'
       }
-    ]);
+    ], opts);
   }
 
   // ==================== MODO PRÁCTICA INTERACTIVO (SIN AFECTAR DATOS REALES) ====================

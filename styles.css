@@ -4350,7 +4350,12 @@ body::after {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  pointer-events: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.go-spot-card {
+  pointer-events: auto;
 }
 
 .go-spot-ring {
