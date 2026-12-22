@@ -100,13 +100,17 @@
     const nowMin = t.getMinutesOfDay();
 
     const hasLinkedTeacher = Boolean(ctx.session.userId && teachers.some((tc) => tc.id === ctx.session.userId));
-    const canSwitchTeachers = ctx.session.role === 'admin' || !hasLinkedTeacher;
+    const canSwitchTeachers = ctx.session.role === 'admin';
     if (hasLinkedTeacher && ctx.session.role !== 'admin') {
       selectedTeacherId = ctx.session.userId;
-    } else if (!selectedTeacherId || !teachers.some((tc) => tc.id === selectedTeacherId)) {
-      const fromSession = hasLinkedTeacher ? ctx.session.userId : '';
-      const fromStore = loadRememberedTeacherId();
-      selectedTeacherId = fromSession || (teachers.some((tc) => tc.id === fromStore) ? fromStore : (teachers[0]?.id || ''));
+    } else if (ctx.session.role === 'admin') {
+      if (!selectedTeacherId || !teachers.some((tc) => tc.id === selectedTeacherId)) {
+        const fromSession = hasLinkedTeacher ? ctx.session.userId : '';
+        const fromStore = loadRememberedTeacherId();
+        selectedTeacherId = fromSession || (teachers.some((tc) => tc.id === fromStore) ? fromStore : (teachers[0]?.id || ''));
+      }
+    } else {
+      selectedTeacherId = '';
     }
     const activeTeacher = teachers.find((tc) => tc.id === selectedTeacherId) || null;
     const myTodayBlocks = activeTeacher ? getTeacherTodayBlocks(db, activeTeacher.id, todayKey) : [];

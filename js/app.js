@@ -1054,20 +1054,25 @@
             Continúa con tu cuenta de Google para acceder a <strong>GO CLASS</strong>.
           </p>
           <div id="gis-btn-slot" style="display:flex;justify-content:center;min-height:44px;margin-bottom:0.85rem;"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-            <button type="button" id="gis-fallback-btn" class="btn btn-sm" style="font-size:0.74rem;color:var(--text-muted);">Acceso alternativo</button>
+          <div style="display:flex;justify-content:flex-end;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" id="gis-fallback-btn" class="btn btn-sm hidden" style="margin-right:auto;font-size:0.74rem;color:var(--text-muted);">Usar otro método</button>
             <button type="button" class="btn btn-sm" data-close-modal>Cancelar</button>
           </div>
         `, (modal) => {
-          modal.querySelector('#gis-fallback-btn').addEventListener('click', startLegacySupabaseOAuth);
+          const fallbackBtn = modal.querySelector('#gis-fallback-btn');
+          fallbackBtn.addEventListener('click', startLegacySupabaseOAuth);
           try {
             window.google.accounts.id.initialize({
               client_id: GOOGLE_GIS_CLIENT_ID,
               callback: async (resp) => {
-                if (!resp || !resp.credential) return toast('No se recibió respuesta de Google.');
+                if (!resp || !resp.credential) {
+                  fallbackBtn.classList.remove('hidden');
+                  return toast('No se recibió respuesta de Google.');
+                }
                 try {
                   await exchangeGoogleIdToken(resp.credential);
                 } catch (err) {
+                  fallbackBtn.classList.remove('hidden');
                   toast(err.message || 'No se pudo iniciar sesión con Google.');
                 }
               },
@@ -1081,7 +1086,8 @@
               locale: 'es'
             });
           } catch (_) {
-            startLegacySupabaseOAuth();
+            fallbackBtn.classList.remove('hidden');
+            toast('No se pudo cargar el botón de Google. Usa el acceso alternativo.');
           }
         });
         return;

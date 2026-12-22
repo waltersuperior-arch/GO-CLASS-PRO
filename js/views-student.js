@@ -38,12 +38,17 @@
     }
     const students = scopedStudents.length ? scopedStudents : allStudents;
 
+    const isPrivilegedStudentPreview = ctx.session.role === 'admin' || ctx.session.role === 'director';
     const hasLinkedStudent = Boolean(ctx.session.userId && allStudents.some((s) => s.id === ctx.session.userId));
-    const canSwitchStudents = !isVeyon && !hasLinkedStudent;
+    const canSwitchStudents = !isVeyon && isPrivilegedStudentPreview;
     if (hasLinkedStudent) {
       selectedStudentId = ctx.session.userId;
-    } else if (!selectedStudentId || !students.some((s) => s.id === selectedStudentId)) {
-      selectedStudentId = students[0]?.id || '';
+    } else if (isPrivilegedStudentPreview) {
+      if (!selectedStudentId || !students.some((s) => s.id === selectedStudentId)) {
+        selectedStudentId = students[0]?.id || '';
+      }
+    } else {
+      selectedStudentId = '';
     }
 
     const student = students.find((s) => s.id === selectedStudentId) || null;
@@ -51,12 +56,13 @@
 
     if (!student) {
       const scn = (name, size = 104) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
+      const hasAnyStudents = students.length > 0;
       container.innerHTML = `
         <div class="card">
           <div class="empty-state">
             ${scn('empty-schedule', 104)}
-            <h3 style="margin-top:0;">Aún no hay estudiantes registrados</h3>
-            <p>Cuando Dirección registre a los estudiantes, aquí verás tu carné QR, tu horario y tus tareas.</p>
+            <h3 style="margin-top:0;">${hasAnyStudents ? 'Tu cuenta aún no está vinculada' : 'Aún no hay estudiantes registrados'}</h3>
+            <p>${hasAnyStudents ? 'Pide en Dirección que vinculen tu ficha para ver tu horario, tus tareas y tu carné QR.' : 'Cuando Dirección registre a los estudiantes, aquí verás tu carné QR, tu horario y tus tareas.'}</p>
           </div>
         </div>
       `;
