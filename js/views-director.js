@@ -63,6 +63,12 @@
     const hasRooms = (state.rooms || []).length > 0;
     const activeNotices = db.getActiveNoticesFor('director');
     const knownDirGrades = getKnownGradeSections(state).grades;
+    const schoolShareName = state.branding?.schoolName || 'GO CLASS';
+    const schoolDirectUrl = `${window.location.origin}${window.location.pathname}?colegio=${encodeURIComponent(state.tenantId)}`;
+    const shareMessage = `Ingresa a GO CLASS (${schoolShareName}) desde este enlace:\n${schoolDirectUrl}`;
+    const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
+    const mailtoShareUrl = `mailto:?subject=${encodeURIComponent(`Acceso a ${schoolShareName} en GO CLASS`)}&body=${encodeURIComponent(shareMessage)}`;
+    const canNativeShare = Boolean(navigator.share);
     const noticeMeta = {
       general: { icon: ico('megaphone', 13), label: 'General' },
       urgente: { icon: ico('alert', 13), label: 'Urgente' },
@@ -126,6 +132,19 @@
           <div class="stat-value" style="color:${improvementAlerts.length ? 'var(--danger)' : 'var(--success)'};">${improvementAlerts.length}</div>
         </div>
       </div>
+
+      <section class="card" style="padding:0.85rem 1rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+        <div style="min-width:200px;flex:1;">
+          <div style="font-size:0.88rem;font-weight:800;display:flex;align-items:center;gap:0.35rem;">${ico('send', 15)} Enlace de acceso del colegio</div>
+          <div style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;word-break:break-all;">${esc(schoolDirectUrl)}</div>
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="dir-copy-school-link" class="btn btn-sm">${ico('link', 14)} Copiar</button>
+          <a href="${esc(whatsappShareUrl)}" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none;background:rgba(37,211,102,0.14);color:#16a34a;border-color:rgba(37,211,102,0.35);">WhatsApp</a>
+          <a href="${esc(mailtoShareUrl)}" class="btn btn-sm" style="text-decoration:none;">Correo</a>
+          ${canNativeShare ? `<button type="button" id="dir-native-share-link" class="btn btn-sm btn-primary">Compartir</button>` : ''}
+        </div>
+      </section>
 
       <div class="grid-2">
         <section class="card">
@@ -513,6 +532,31 @@
       pendingSchedBtn.addEventListener('click', () => {
         ctx.session.activeTab = 'director-teachers';
         ctx.render();
+      });
+    }
+
+    const dirCopyBtn = container.querySelector('#dir-copy-school-link');
+    if (dirCopyBtn) {
+      dirCopyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(schoolDirectUrl);
+          ctx.toast('Enlace copiado al portapapeles.');
+        } catch (_) {
+          window.prompt('Copia este enlace:', schoolDirectUrl);
+        }
+      });
+    }
+
+    const dirNativeShareBtn = container.querySelector('#dir-native-share-link');
+    if (dirNativeShareBtn && navigator.share) {
+      dirNativeShareBtn.addEventListener('click', async () => {
+        try {
+          await navigator.share({
+            title: `${schoolShareName} · GO CLASS`,
+            text: `Ingresa a ${schoolShareName} en GO CLASS`,
+            url: schoolDirectUrl
+          });
+        } catch (_) {}
       });
     }
 
