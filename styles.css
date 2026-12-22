@@ -319,6 +319,15 @@ textarea {
   flex-wrap: wrap;
 }
 
+.tc-home-header {
+  position: sticky;
+  top: 60px;
+  z-index: 30;
+  background: var(--bg);
+  padding: 0.5rem 0 0.55rem;
+  border-bottom: 1px solid var(--border);
+}
+
 .app-body {
   display: flex;
   flex: 1;

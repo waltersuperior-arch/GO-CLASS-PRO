@@ -652,9 +652,18 @@
       masterSwitch.classList.toggle('hidden', !isMaster);
       if (isMaster) masterSwitch.value = session.role;
     }
-    document.getElementById('topbar-sync-badge').textContent =
-      db.syncMode === 'supabase-realtime-ws' ? 'Supabase WS' :
-      db.syncMode.includes('polling') ? 'Polling 5m' : 'Realtime Local';
+    const syncBadge = document.getElementById('topbar-sync-badge');
+    if (syncBadge) {
+      const showTechBadges = !isTesterNow && db.isMasterEmail(session.email) && session.role === 'admin';
+      syncBadge.classList.toggle('hidden', !showTechBadges);
+      syncBadge.textContent =
+        db.syncMode === 'supabase-realtime-ws' ? 'Supabase WS' :
+        db.syncMode.includes('polling') ? 'Polling 5m' : 'Realtime Local';
+      const labBtnTop = document.getElementById('toggle-lab-btn');
+      if (labBtnTop) labBtnTop.classList.toggle('hidden', !showTechBadges);
+      const guideBtnTop = document.getElementById('open-role-guide-btn');
+      if (guideBtnTop) guideBtnTop.classList.toggle('hidden', !showTechBadges);
+    }
 
     const tabs = getTabsForRole(session.role);
     renderNav(tabs);
