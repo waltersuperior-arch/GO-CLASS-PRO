@@ -2229,7 +2229,7 @@
       this._persist('delete-resource-folder');
     }
 
-    addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, body = '', fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '', targetSections = null, visibleToStudents = false }) {
+    addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, body = '', fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '', targetSections = null, visibleToStudents = false, teacherId = '' }) {
       const cleanTitle = String(title || '').trim();
       if (!cleanTitle) throw new Error('Escribe un título para el recurso.');
       if (!Array.isArray(this.state.resources)) this.state.resources = [];
@@ -2243,6 +2243,7 @@
       const item = {
         id: generateId('REC'),
         tenantId: this.state.tenantId,
+        teacherId: String(teacherId || '').trim(),
         grade: String(grade || '').trim(),
         subject: String(subject || '').trim(),
         unit: Number(unit) || 1,

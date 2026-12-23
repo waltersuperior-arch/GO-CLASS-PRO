@@ -509,15 +509,14 @@
       ? Array.from(new Set(sectionSchedules.filter((sc) => !sc.isFree && sc.teacherId === activeTeacher.id).map((sc) => sc.subject)))
       : [];
     const coveredForTeacher = Array.from(new Set(todayCoveragesHere.map((cv) => cv.subject).filter(Boolean)));
-    const profileSubjectsHere = activeTeacher && Array.isArray(activeTeacher.subjects)
-      ? activeTeacher.subjects.filter((sub) => allSectionSubjects.length === 0 || allSectionSubjects.includes(sub))
-      : [];
-    // Estricto: el docente solo ve sus materias asignadas en el horario (o suplencias de hoy)
-    const sectionSubjects = Array.from(new Set(
-      scheduledForTeacher.length > 0 || coveredForTeacher.length > 0
-        ? [...scheduledForTeacher, ...coveredForTeacher]
-        : profileSubjectsHere
-    ));
+    // Estricto: el docente solo ve sus materias asignadas en el horario (o suplencias de hoy), nunca materias solo marcadas en el perfil
+    const sectionSubjects = Array.from(new Set([...scheduledForTeacher, ...coveredForTeacher]));
+    const canSeeRes = (r) => {
+      if (ctx.session.role === 'admin' || ctx.session.role === 'director') return true;
+      if (!activeTeacher) return false;
+      if (r.teacherId) return r.teacherId === activeTeacher.id;
+      return scheduledForTeacher.some((sub) => String(sub || '').toLowerCase() === String(r.subject || '').toLowerCase());
+    };
     const hasAssignedClassHere = sectionSubjects.length > 0;
     if (!selectedSubject || (hasAssignedClassHere && !sectionSubjects.includes(selectedSubject))) {
       selectedSubject =
@@ -769,6 +768,7 @@
       const resList = (state.resources || [])
         .filter(
           (r) =>
+            canSeeRes(r) &&
             r.grade === activeSection.grade &&
             r.subject.toLowerCase() === selectedSubject.toLowerCase() &&
             Number(r.unit) === activeResUnit &&
@@ -801,7 +801,7 @@
               const tabIcoMap = { contenido: 'book', actividad: 'edit', material: 'folder', anuncio: 'megaphone' };
               const tabIcoName = tabIcoMap[tb.id] || (tb.kind === 'anuncio' ? 'megaphone' : 'folder');
               const tabCount = (state.resources || []).filter(
-                (r) => r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === tb.id && isResInSec(r, activeSection.section)
+                (r) => canSeeRes(r) && r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === tb.id && isResInSec(r, activeSection.section)
               ).length;
               const isAct = resCategory === tb.id;
               return `
@@ -831,7 +831,7 @@
             const folderIconSvg = '<svg class="ios-folder-svg" viewBox="0 0 36 30" aria-hidden="true"><path d="M2 6a4 4 0 0 1 4-4h7.5l3 3.5H30a4 4 0 0 1 4 4v14.5a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6z" fill="#5ac8fa"/><path d="M2 10.5h32V24a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V10.5z" fill="#64d2ff"/><path d="M2 10.5h32v1.6H2z" fill="rgba(255,255,255,0.45)"/></svg>';
             const allBucketRes = (state.resources || [])
               .filter(
-                (r) => r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === resCategory && isResInSec(r, activeSection.section)
+                (r) => canSeeRes(r) && r.grade === activeSection.grade && r.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(r.unit) === activeResUnit && r.category === resCategory && isResInSec(r, activeSection.section)
               )
               .sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
             const renderFileRow = (r, depth) => {
@@ -1123,7 +1123,7 @@
     }
 
     const tileResCount = hasAssignedClassHere
-      ? (state.resources || []).filter((r) => r.grade === activeSection.grade && String(r.subject || '').toLowerCase() === selectedSubject.toLowerCase()).length
+      ? (state.resources || []).filter((r) => canSeeRes(r) && r.grade === activeSection.grade && String(r.subject || '').toLowerCase() === selectedSubject.toLowerCase()).length
       : 0;
     const tileTasksCount = (state.assignmentLogs || []).filter(
       (a) => a.grade === activeSection.grade && a.section === activeSection.section && (!hasAssignedClassHere || String(a.subject || '').toLowerCase() === selectedSubject.toLowerCase())
@@ -1416,6 +1416,7 @@
           const uploadRes = await global.GoClassFiles.saveBlob(blobId, fileToStore);
           if (uploadRes && uploadRes.cloudSynced) cloudCount++;
           db.addResource({
+            teacherId: activeTeacher?.id || '',
             grade: activeSection.grade,
             subject: selectedSubject,
             unit: activeResUnit,
@@ -1753,6 +1754,7 @@
         const visibleToStudents = Boolean(container.querySelector('#ann-visible-students')?.checked);
         try {
           db.addResource({
+            teacherId: activeTeacher?.id || '',
             grade: activeSection.grade,
             subject: selectedSubject,
             unit: targetUnit,
@@ -1892,6 +1894,7 @@
                 fileSize = fileToStore.size;
               }
               db.addResource({
+                teacherId: activeTeacher?.id || '',
                 grade: activeSection.grade,
                 subject: selectedSubject,
                 unit: targetUnit,
