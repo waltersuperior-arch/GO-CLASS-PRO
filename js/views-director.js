@@ -991,6 +991,12 @@
           <div id="students-grouped-list" style="display:flex;flex-direction:column;gap:0.7rem;">
             ${(() => {
               const groups = new Map();
+              if (studentDirFilter === 'all') {
+                for (const sec of db.getAllSections()) {
+                  const key = `${sec.grade}|||${sec.section}`;
+                  if (!groups.has(key)) groups.set(key, { key, grade: sec.grade, section: sec.section, items: [] });
+                }
+              }
               for (const item of filteredStudents) {
                 const key = `${item.s.grade}|||${item.s.section}`;
                 if (!groups.has(key)) groups.set(key, { key, grade: item.s.grade, section: item.s.section, items: [] });
@@ -1007,16 +1013,20 @@
                     <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;list-style:none;">
                       <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
                         ${gradePillHtml(grp.grade, grp.section)}
-                        <span class="badge badge-neutral">${grp.items.length} alumno${grp.items.length === 1 ? '' : 's'}</span>
+                        <span class="badge ${grp.items.length === 0 ? 'badge-warning' : 'badge-neutral'}">${grp.items.length} alumno${grp.items.length === 1 ? '' : 's'}</span>
                         ${room ? `<span class="badge badge-neutral">📍 ${esc(room)}</span>` : ''}
                         ${alertCount ? `<span class="badge badge-danger">⚠️ ${alertCount} Plan Mejora</span>` : ''}
                       </div>
                       <span style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">Ver lista ▾</span>
                     </summary>
                     <div style="margin-top:0.75rem;border-top:1px solid var(--border);padding-top:0.7rem;display:flex;flex-direction:column;gap:0.5rem;">
-                      <div style="display:flex;justify-content:flex-end;">
-                        <button type="button" class="btn btn-sm btn-danger" data-clear-group="${esc(grp.key)}">Vaciar ${esc(grp.grade)} · ${esc(grp.section)}</button>
-                      </div>
+                      ${grp.items.length === 0 ? `
+                        <div class="empty-state" style="padding:0.75rem;">Aún no hay estudiantes registrados en esta sección. Ábrela en <strong>Cargar / Agregar Estudiantes</strong> abajo para registrarlos.</div>
+                      ` : `
+                        <div style="display:flex;justify-content:flex-end;">
+                          <button type="button" class="btn btn-sm btn-danger" data-clear-group="${esc(grp.key)}">Vaciar ${esc(grp.grade)} · ${esc(grp.section)}</button>
+                        </div>
+                      `}
                       ${sortedItems.map(({ s, m, unexcused, points }) => `
                         <div class="student-row student-item-row ${m.needsImprovementPlan ? 'is-improvement-alert' : ''}" data-search="${esc((s.fullName + ' ' + s.id + ' ' + s.grade + ' ' + s.section).toLowerCase())}" style="padding:0.6rem 0.75rem;">
                           <div>
