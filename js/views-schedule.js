@@ -47,6 +47,10 @@
     annualEditMode = true;
   }
 
+  function openConfigSection(subView = 'schedule') {
+    configSubView = subView || 'schedule';
+  }
+
   function gradePill(grade, section) {
     const gt = global.GoClassDB.getGradeTheme(grade);
     return `<span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">${esc(grade)}${section ? ` · ${esc(section)}` : ''}</span>`;
@@ -698,7 +702,8 @@
       if (el) el.addEventListener('click', fn);
     };
     on('#open-schedule-editor-btn', () => {
-      openAnnualEditor();
+      configSubView = 'schedule';
+      ctx.session.activeTab = 'director-config';
       ctx.render();
     });
     on('#pr-day', () => P.printDayGeneral(db, boardDay));
@@ -2978,6 +2983,28 @@
       }
 
       host.prepend(backBar);
+      if (configSubView === 'schedule') {
+        const cfgDb = global.GoClassDB;
+        const cfgState = cfgDb?.state || {};
+        const assignedIds = new Set(
+          (cfgState.schedules || []).filter((sc) => !sc.isFree && sc.teacherId).map((sc) => sc.teacherId)
+        );
+        const pendingTeachers = (cfgState.teachers || []).filter((tc) => !assignedIds.has(tc.id));
+        if (pendingTeachers.length > 0) {
+          const pendingAlert = document.createElement('section');
+          pendingAlert.className = 'alert-banner alert-warning';
+          pendingAlert.style.cssText = 'margin-bottom:0.85rem;align-items:flex-start;flex-direction:column;gap:0.25rem;';
+          const namesTxt = pendingTeachers.slice(0, 4).map((tc) => {
+            const subs = Array.isArray(tc.subjects) && tc.subjects.length ? ` (${tc.subjects.join(', ')})` : '';
+            return esc(tc.fullName + subs);
+          }).join(' · ') + (pendingTeachers.length > 4 ? ` y ${pendingTeachers.length - 4} más` : '');
+          pendingAlert.innerHTML = `
+            <strong>${ico('calendar', 14)} ${pendingTeachers.length === 1 ? '1 docente pendiente de horario' : `${pendingTeachers.length} docentes pendientes de horario`}: ${namesTxt}</strong>
+            <span style="font-size:0.8rem;opacity:0.9;">Usa <strong>Horario Manual</strong> para asignarles períodos o <strong>Horario Automático</strong> para redistribuir.</span>
+          `;
+          backBar.insertAdjacentElement('afterend', pendingAlert);
+        }
+      }
       const backBtn = backBar.querySelector('#ios-cfg-back');
       if (backBtn) {
         backBtn.addEventListener('click', () => {
@@ -3017,6 +3044,7 @@
     renderBoardOnly,
     renderConfigOnly,
     openAnnualEditor,
+    openConfigSection,
     renderSectionWeekGrid,
     renderSubjectsGroupedByGradePicker,
     bindSubjectPickerEvents,
