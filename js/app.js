@@ -650,8 +650,11 @@
     const masterSwitch = document.getElementById('master-mode-switcher');
     if (masterSwitch) {
       const isMaster = !isTesterNow && db.isMasterEmail(session.email) && !session.veyon;
-      masterSwitch.classList.toggle('hidden', !isMaster);
-      if (isMaster) masterSwitch.value = session.role;
+      const canShowSwitch = (isMaster || isTesterNow) && !session.veyon;
+      masterSwitch.classList.toggle('hidden', !canShowSwitch);
+      const adminOpt = masterSwitch.querySelector('option[value="admin"]');
+      if (adminOpt) adminOpt.hidden = isTesterNow && !db.isMasterEmail(session.email);
+      if (canShowSwitch) masterSwitch.value = session.role;
     }
     const syncBadge = document.getElementById('topbar-sync-badge');
     if (syncBadge) {
@@ -1144,14 +1147,19 @@
   const masterSwitchEl = document.getElementById('master-mode-switcher');
   if (masterSwitchEl) {
     masterSwitchEl.addEventListener('change', () => {
-      if (!db.isMasterEmail(session.email)) return;
+      const isTesterNow = Boolean(session.isTester || global.__goClassTesterMode);
+      const isMaster = db.isMasterEmail(session.email);
+      if (!isMaster && !isTesterNow) return;
       const nextRole = masterSwitchEl.value;
-      const matchedTc = db.state.teachers.find((t) => (t.email || '').toLowerCase() === session.email.toLowerCase());
+      if (isTesterNow && !isMaster && nextRole === 'admin') return;
+      const matchedTc = db.state.teachers.find((t) => (t.email || '').toLowerCase() === (session.email || '').toLowerCase());
+      const matchedSt = db.state.students.find((s) => (s.email || '').toLowerCase() === (session.email || '').toLowerCase());
       enterRole(nextRole, {
         email: session.email,
-        userId: nextRole === 'teacher' ? (matchedTc?.id || null) : null
+        userId: nextRole === 'teacher' ? (matchedTc?.id || null) : nextRole === 'student' ? (matchedSt?.id || null) : null,
+        isTester: isTesterNow
       });
-      toast(`Hola Master · ${roleLabel(nextRole)}`);
+      toast(`${isTesterNow ? 'Tester' : 'Hola Master'} · ${roleLabel(nextRole)}`);
     });
   }
 
