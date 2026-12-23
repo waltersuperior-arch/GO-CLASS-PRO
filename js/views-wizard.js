@@ -48,14 +48,12 @@
       db.updateSettings({ wizardDismissed: true });
       ctx.closeModal();
       if (goToSchedule) {
-        global.GoClassScheduleViews.openAnnualEditor();
-        ctx.session.activeTab = 'director-teachers';
+        if (global.GoClassScheduleViews?.openConfigSection) {
+          global.GoClassScheduleViews.openConfigSection('schedule');
+        }
+        ctx.session.activeTab = 'director-config';
         ctx.render();
-        ctx.toast('Estás en el Constructor de Horarios.');
-        setTimeout(() => {
-          const target = document.getElementById('schedule-builder-card');
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 120);
+        ctx.toast('Estás en Crear Horario.');
         return;
       }
       ctx.render();
@@ -468,11 +466,16 @@
                 <span>→</span>
               </button>
               <button type="button" id="wiz-finish-schedule" class="btn btn-primary" style="justify-content:space-between;">
-                <span>Abrir Constructor Manual</span>
+                <span>Abrir Crear Horario</span>
                 <span>→</span>
               </button>
             </div>
           ` : ''}
+          <div class="alert-banner alert-info" style="margin-top:0.8rem;flex-direction:column;align-items:flex-start;gap:0.25rem;font-size:0.8rem;">
+            <strong>📌 Siguientes pasos clave:</strong>
+            <span>1. <strong>Estudiantes:</strong> agrega tus alumnos en lote en <em>Configuración → Grados, Secciones y Estudiantes</em>.</span>
+            <span>2. <strong>Invitar a tu equipo:</strong> comparte el <em>Enlace de acceso del colegio</em> por WhatsApp o Correo desde el panel de <em>Dirección</em>.</span>
+          </div>
         `;
         footerHtml = `
           <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
@@ -2160,7 +2163,7 @@
         mood: 'teacher',
         selector: '[data-nav-tab="director-overview"]',
         title: 'Panel de Dirección',
-        text: 'Aquí supervisas el bloque en vivo, tardanzas del día, alertas y suplencias.',
+        text: 'Aquí ves los Pendientes de Dirección, tardanzas del día, suplencias y avisos.',
         badges: [
           { color: '#ef4444', label: 'Rojo = Sin docente o sin asistencia' },
           { color: '#f59e0b', label: 'Ámbar = Tardanza o dato pendiente' }
@@ -2169,11 +2172,10 @@
       },
       {
         mood: 'clipboard',
-        selector: '[data-nav-tab="director-config"]',
-        title: 'Grados, Secciones y Estudiantes',
-        text: students.length
-          ? `Tienes ${students.length} estudiante(s). Desde Configuración manejas grados, secciones, carnés QR y materias.`
-          : 'Desde Configuración creas grados y secciones, agregas estudiantes en lote o por Excel y generas sus carnés QR.'
+        selector: '#dir-copy-school-link',
+        fallbackSelector: '[data-nav-tab="director-overview"]',
+        title: 'Enlace de acceso del colegio',
+        text: 'Comparte este enlace por WhatsApp o Correo para que docentes y estudiantes entren directo a tu establecimiento.'
       },
       {
         mood: 'calendar',
@@ -2187,10 +2189,12 @@
         ]
       },
       {
-        mood: 'teacher',
-        selector: '[data-nav-tab="director-config"], #ios-cfg-wizard',
-        title: 'Configuración y Asistente Guiado',
-        text: 'Entra aquí para completar los datos del centro con el Asistente.',
+        mood: 'clipboard',
+        selector: '[data-nav-tab="director-config"]',
+        title: 'Configuración y Estudiantes',
+        text: students.length
+          ? `Tienes ${students.length} estudiante(s). Desde Configuración manejas Grados, Secciones y Estudiantes, Materias, Docentes y Crear Horario.`
+          : 'Desde Configuración manejas Grados, Secciones y Estudiantes (con carnés QR), Materias, Docentes y Crear Horario.',
         prepare: () => { ctx.session.activeTab = 'director-config'; ctx.render(); }
       }
     ];
@@ -2202,7 +2206,17 @@
         fallbackSelector: '[data-nav-tab="director-config"]',
         title: 'Falta: Grados y Secciones',
         text: 'Toca aquí para crear tus grados y sus secciones (A, B, C...) primero.',
-        missingText: 'Abre Configuración y entra en Grados y Secciones para crear los grados y secciones.'
+        missingText: 'Abre Configuración y entra en Grados, Secciones y Estudiantes para crear los grados y secciones.'
+      });
+    }
+    if (!students.length) {
+      steps.push({
+        mood: 'alert',
+        selector: '[data-open-cfg="sections"]',
+        fallbackSelector: '[data-nav-tab="director-config"]',
+        title: 'Falta: Estudiantes',
+        text: 'Entra a Grados, Secciones y Estudiantes para cargar tu lista de alumnos y generar sus carnés QR.',
+        missingText: 'Abre Configuración → Grados, Secciones y Estudiantes para agregar a tus alumnos.'
       });
     }
     if (!subjects.length) {
@@ -2236,7 +2250,7 @@
       });
     }
 
-    startSpotlightTour(ctx, steps);
+    startSpotlightTour(ctx, steps, opts);
   }
 
   function startStudentSpotlight(ctx, opts = {}) {

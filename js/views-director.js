@@ -1021,9 +1021,13 @@
                     </summary>
                     <div style="margin-top:0.75rem;border-top:1px solid var(--border);padding-top:0.7rem;display:flex;flex-direction:column;gap:0.5rem;">
                       ${grp.items.length === 0 ? `
-                        <div class="empty-state" style="padding:0.75rem;">Aún no hay estudiantes registrados en esta sección. Ábrela en <strong>Cargar / Agregar Estudiantes</strong> abajo para registrarlos.</div>
+                        <div class="empty-state" style="padding:0.75rem;">
+                          <div>Aún no hay estudiantes registrados en esta sección.</div>
+                          <button type="button" class="btn btn-sm btn-primary" data-quick-add-sec="${esc(grp.grade)}|||${esc(grp.section)}" style="margin-top:0.45rem;">+ Agregar alumnos aquí</button>
+                        </div>
                       ` : `
-                        <div style="display:flex;justify-content:flex-end;">
+                        <div style="display:flex;justify-content:flex-end;gap:0.4rem;flex-wrap:wrap;">
+                          <button type="button" class="btn btn-sm btn-primary" data-quick-add-sec="${esc(grp.grade)}|||${esc(grp.section)}">+ Agregar alumnos</button>
                           <button type="button" class="btn btn-sm btn-danger" data-clear-group="${esc(grp.key)}">Vaciar ${esc(grp.grade)} · ${esc(grp.section)}</button>
                         </div>
                       `}
@@ -1119,6 +1123,23 @@
       b.addEventListener('click', () => {
         studentDirFilter = b.dataset.stDirFilter;
         ctx.render();
+      });
+    });
+    container.querySelectorAll('[data-quick-add-sec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [g, s] = (btn.dataset.quickAddSec || '').split('|||');
+        const det = container.querySelector('#dir-add-students-det');
+        const gInp = container.querySelector('#bulk-grade');
+        const sInp = container.querySelector('#bulk-section');
+        const txt = container.querySelector('#bulk-names-textarea');
+        if (det) {
+          det.open = true;
+          addStudentsPanelOpen = true;
+        }
+        if (gInp && g) gInp.value = g;
+        if (sInp && s) sInp.value = s;
+        if (det) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (txt) setTimeout(() => txt.focus(), 220);
       });
     });
     const sortSel = container.querySelector('#student-sort-select');
