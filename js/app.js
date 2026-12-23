@@ -909,17 +909,13 @@
   if (guestTesterBtn) {
     guestTesterBtn.addEventListener('click', () => {
       openModal(`
-        <h3 style="margin-top:0;">Invitado Tester</h3>
+        <h3 style="margin-top:0;">Invitado como Tester</h3>
         <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
-          Prueba la experiencia como usuario nuevo. Los cambios no se suben a la nube y se borran al salir.
+          Prueba la app como usuario nuevo. Los cambios no se suben a la nube y se borran al cerrar sesión.
         </p>
         <form id="guest-tester-form">
           <div class="field">
-            <label for="gt-email">Correo para la prueba</label>
-            <input id="gt-email" type="email" class="input" placeholder="ej. tu-correo@gmail.com" required />
-          </div>
-          <div class="field">
-            <label for="gt-role">Rol a probar</label>
+            <label for="gt-role">Rol inicial</label>
             <select id="gt-role" class="select">
               <option value="teacher">Docente</option>
               <option value="director">Director / Coordinador</option>
@@ -928,15 +924,14 @@
           </div>
           <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.85rem;">
             <button type="button" class="btn" data-close-modal>Cancelar</button>
-            <button type="submit" class="btn btn-primary">Entrar como tester</button>
+            <button type="submit" class="btn btn-primary">Entrar</button>
           </div>
         </form>
       `, (modal) => {
         modal.querySelector('#guest-tester-form').addEventListener('submit', (ev) => {
           ev.preventDefault();
-          const email = modal.querySelector('#gt-email').value.trim().toLowerCase();
+          const email = 'invitado@tester.local';
           const role = modal.querySelector('#gt-role').value;
-          if (!email) return toast('Escribe un correo.');
           beginTesterSandbox();
           if (db.state && db.state.settings) {
             if (role === 'director') db.state.settings.wizardDismissed = false;
@@ -945,7 +940,7 @@
           }
           closeModal();
           if (role === 'teacher') {
-            openTeacherOnboardingModal({ email, fullName: email.split('@')[0] });
+            openTeacherOnboardingModal({ email, fullName: 'Docente Invitado' });
             return;
           }
           enterRole(role, { email, userId: null, isTester: true });
