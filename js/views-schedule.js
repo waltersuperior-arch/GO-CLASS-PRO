@@ -667,11 +667,12 @@
               ${sections.length} secciones · Jornada ${esc(settings.schoolStartTime)}–${esc(settings.schoolEndTime)} · Recreo ${esc(settings.recessStartTime)}–${esc(settings.recessEndTime)}${hasRooms ? ` · ${esc(db.getUnitLabel())}` : ''}${settings.reducedPeriodMinutes ? ` · <strong style="color:var(--warning);">⏱️ ${esc(t.getDayLabel(settings.reducedPeriodDay || t.getCurrentDayKey()))}: ${settings.reducedPeriodMinutes} min</strong>` : ''}
             </span>
           </div>
-          <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn btn-sm ${boardMode === 'general' ? 'btn-primary' : ''}" data-board-mode="general">Por Día</button>
             <button type="button" class="btn btn-sm ${boardMode === 'week' ? 'btn-primary' : ''}" data-board-mode="week">Semana Completa</button>
             <button type="button" class="btn btn-sm ${boardMode === 'section' ? 'btn-primary' : ''}" data-board-mode="section">Por Grado y Sección</button>
             <button type="button" class="btn btn-sm ${boardMode === 'teacher' ? 'btn-primary' : ''}" data-board-mode="teacher">Por Docente</button>
+            <button type="button" class="btn btn-sm btn-primary" id="open-schedule-editor-btn" style="margin-left:0.25rem;">Editar horario</button>
           </div>
         </div>
         <div class="print-bar">${printBar}</div>
@@ -696,6 +697,10 @@
       const el = container.querySelector(id);
       if (el) el.addEventListener('click', fn);
     };
+    on('#open-schedule-editor-btn', () => {
+      openAnnualEditor();
+      ctx.render();
+    });
     on('#pr-day', () => P.printDayGeneral(db, boardDay));
     on('#pr-week', () => P.printWeekMasterLegal(db));
     on('#pr-week-days', () => P.printWeekGeneralByDay(db));

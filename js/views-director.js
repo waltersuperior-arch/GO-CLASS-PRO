@@ -530,6 +530,9 @@
     const pendingSchedBtn = container.querySelector('#go-to-pending-schedules');
     if (pendingSchedBtn) {
       pendingSchedBtn.addEventListener('click', () => {
+        if (global.GoClassScheduleViews?.openAnnualEditor) {
+          global.GoClassScheduleViews.openAnnualEditor();
+        }
         ctx.session.activeTab = 'director-teachers';
         ctx.render();
       });
