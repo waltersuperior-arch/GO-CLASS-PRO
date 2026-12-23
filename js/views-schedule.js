@@ -1226,8 +1226,8 @@
           </p>
 
           ${sections.length && subjects.length && teachers.length ? `
-            <div style="display:flex;flex-direction:column;gap:0.65rem;margin-bottom:0.85rem;padding:0.75rem;border-radius:12px;background:var(--surface-muted);border:1px solid var(--border);">
-              <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">
+            <div style="display:flex;flex-direction:column;gap:0.75rem;margin-bottom:0.85rem;padding:0.85rem;border-radius:14px;background:var(--surface-muted);border:1px solid var(--border);">
+              <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
                 <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.86rem;font-weight:700;">
                   <input type="checkbox" id="auto-prefer-double" ${autoPreferDouble ? 'checked' : ''} /> ⚡ Períodos dobles (${(Number(settings.defaultPeriodMinutes) || 30) * 2} min)
                 </label>
@@ -1235,16 +1235,20 @@
                   <span>Última clase hasta:</span>
                   <input type="time" id="auto-max-end" class="input" value="${esc(settings.schoolEndTime === '18:00' ? '17:30' : settings.schoolEndTime)}" style="width:112px;padding:0.25rem 0.45rem;font-size:0.82rem;" title="Reserva la última franja sin clases (ej. 17:30)" />
                 </label>
-                <span style="flex:1;"></span>
-                <button type="button" id="run-auto-fill" class="btn btn-primary btn-sm">✨ Generar / Completar Horario</button>
-                <button type="button" id="run-auto-reset" class="btn btn-sm btn-warning">🔄 Regenerar desde cero</button>
               </div>
-              <details id="double-picker-details" style="border-top:1px solid var(--border);padding-top:0.55rem;" ${doublePickerOpen ? 'open' : ''}>
-                <summary style="cursor:pointer;font-size:0.8rem;font-weight:750;color:var(--text-muted);list-style:none;display:flex;justify-content:space-between;align-items:center;">
-                  <span>⚡ Elegir materias con período doble (${subjects.filter((s) => s.allowDouble !== false).length}/${subjects.length})</span>
-                  <span>Abrir ▾</span>
+
+              <details id="double-picker-details" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0.7rem 0.85rem;" ${doublePickerOpen ? 'open' : ''}>
+                <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:0.65rem;">
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                      <strong style="font-size:0.88rem;">⚡ Materias con período doble</strong>
+                      <span class="badge badge-primary" style="font-size:0.7rem;">${subjects.filter((s) => s.allowDouble !== false).length}/${subjects.length}</span>
+                    </div>
+                    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">Elige qué materias pueden ir en bloque doble</div>
+                  </div>
+                  <span class="badge badge-neutral" style="flex-shrink:0;">Elegir ▾</span>
                 </summary>
-                <div style="margin-top:0.55rem;">
+                <div style="margin-top:0.65rem;padding-top:0.65rem;border-top:1px solid var(--border);">
                   <div style="display:flex;gap:0.3rem;margin-bottom:0.45rem;">
                     <button type="button" id="double-all-on" class="btn btn-sm" style="min-height:24px;font-size:0.7rem;padding:0.1rem 0.45rem;">Todas</button>
                     <button type="button" id="double-all-off" class="btn btn-sm" style="min-height:24px;font-size:0.7rem;padding:0.1rem 0.45rem;">Ninguna</button>
@@ -1252,13 +1256,117 @@
                   <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
                     ${subjects.map((sub) => {
                       const allowed = sub.allowDouble !== false;
-                      return `<label style="display:inline-flex;align-items:center;gap:0.28rem;font-size:0.78rem;background:var(--surface);padding:0.2rem 0.5rem;border-radius:8px;border:1.5px solid ${allowed ? db.getSubjectColor(sub.name) : 'var(--border)'};opacity:${allowed ? '1' : '0.6'};cursor:pointer;">
+                      return `<label style="display:inline-flex;align-items:center;gap:0.28rem;font-size:0.78rem;background:var(--surface-muted);padding:0.22rem 0.52rem;border-radius:8px;border:1.5px solid ${allowed ? db.getSubjectColor(sub.name) : 'var(--border)'};opacity:${allowed ? '1' : '0.6'};cursor:pointer;">
                         <input type="checkbox" data-sub-allow-double="${esc(sub.id)}" ${allowed ? 'checked' : ''} /> ${esc(sub.name)}
                       </label>`;
                     }).join('')}
                   </div>
                 </div>
               </details>
+
+              <details style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0.7rem 0.85rem;">
+                <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:0.65rem;">
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                      <strong style="font-size:0.88rem;">⚙️ Docente fijo por sección</strong>
+                      <span class="badge ${curriculum.length ? 'badge-primary' : 'badge-neutral'}" style="font-size:0.7rem;">${curriculum.length}</span>
+                    </div>
+                    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">Opcional: fija un docente específico en una sección antes de generar</div>
+                  </div>
+                  <span class="badge badge-neutral" style="flex-shrink:0;">Configurar ▾</span>
+                </summary>
+                <div style="margin-top:0.7rem;padding-top:0.7rem;border-top:1px solid var(--border);">
+                  <form id="curriculum-form" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.85rem;">
+                    <div style="min-width:190px;flex:1;">
+                      <label class="mini-label">Grado o Sección</label>
+                      <select id="cur-pair" class="select" required>
+                        <optgroup label="⚡ Aplicar a todo el grado (todas sus secciones)">
+                          ${gradesOrdered.map((g) => {
+                            const cnt = sections.filter((p) => p.grade === g).length;
+                            return `<option value="${esc(g)}|||__ALL_GRADE__">✨ Todo ${esc(g)} (${cnt} secc.)</option>`;
+                          }).join('')}
+                        </optgroup>
+                        <optgroup label="Sección específica">
+                          ${sections.map((p) => `<option value="${esc(p.key)}">${esc(p.grade)} · ${esc(p.section)}</option>`).join('')}
+                        </optgroup>
+                      </select>
+                    </div>
+                    <div style="min-width:150px;flex:1;">
+                      <label class="mini-label">Materia</label>
+                      <select id="cur-subject" class="select" required>
+                        <option value="">Selecciona materia…</option>
+                        ${subjects.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div style="min-width:165px;flex:1;">
+                      <label class="mini-label">Docente</label>
+                      <select id="cur-teacher" class="select" required>
+                        <option value="">Selecciona docente…</option>
+                        ${teachers.map((tc) => `<option value="${esc(tc.id)}">${esc(tc.fullName)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div style="width:92px;">
+                      <label class="mini-label">Per./sem</label>
+                      <input id="cur-periods" type="number" min="1" max="15" placeholder="ej. 5" class="input" required />
+                    </div>
+                    <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.82rem;min-height:40px;">
+                      <input type="checkbox" id="cur-double" checked /> Dobles
+                    </label>
+                    <button type="submit" class="btn btn-primary btn-sm" style="min-height:40px;">+ Regla</button>
+                  </form>
+
+                  ${curriculum.length ? `
+                    <div style="display:flex;flex-direction:column;gap:0.5rem;">
+                      ${(() => {
+                        const groups = new Map();
+                        for (const c of curriculum) {
+                          const key = `${c.grade}|||${c.section}`;
+                          if (!groups.has(key)) groups.set(key, { grade: c.grade, section: c.section, items: [] });
+                          groups.get(key).items.push(c);
+                        }
+                        return Array.from(groups.values()).map((grp) => {
+                          const totalPer = grp.items.reduce((acc, x) => acc + (Number(x.periodsPerWeek) || 0), 0);
+                          const weeklyAvailable = slots.filter((sl) => !sl.isRecess).length * activeDays.length;
+                          const exceedsWeek = totalPer > weeklyAvailable;
+                          const gt = db.getGradeTheme(grp.grade);
+                          return `<details class="grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};border:1px solid var(--border);border-left:4px solid ${gt.color};border-radius:12px;padding:0.55rem 0.75rem;">
+                            <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;list-style:none;">
+                              <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
+                                ${gradePill(grp.grade, grp.section)}
+                                <span class="badge ${exceedsWeek ? 'badge-danger' : 'badge-neutral'}">${totalPer} / ${weeklyAvailable} per/sem</span>
+                              </div>
+                              <span style="font-size:0.76rem;color:var(--text-muted);font-weight:700;">Ver ▾</span>
+                            </summary>
+                            <div style="display:flex;flex-direction:column;gap:0.35rem;margin-top:0.55rem;">
+                              ${grp.items.map((c) => {
+                                const tc = teachers.find((x) => x.id === c.teacherId);
+                                const placedBlocks = state.schedules.filter(
+                                  (sc) => !sc.isFree && sc.grade === c.grade && sc.section === c.section && sc.subject === c.subject
+                                );
+                                const placedUnits = placedBlocks.reduce((sum, sc) => sum + db.getPeriodUnits(sc.startTime, sc.endTime), 0);
+                                const isComplete = placedUnits >= c.periodsPerWeek;
+                                return `<div class="student-row" style="padding:0.45rem 0.65rem;">
+                                  <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
+                                    <strong>${esc(c.subject)}</strong>
+                                    <span class="badge ${isComplete ? 'badge-success' : 'badge-warning'}">${placedUnits}/${c.periodsPerWeek}</span>
+                                    <span style="font-size:0.78rem;color:var(--text-muted);">${esc(tc ? tc.fullName : 'Docente')}</span>
+                                  </div>
+                                  <button type="button" class="btn btn-sm btn-danger" data-del-cur="${esc(c.id)}">×</button>
+                                </div>`;
+                              }).join('')}
+                            </div>
+                          </details>`;
+                        }).join('');
+                      })()}
+                    </div>
+                  ` : ''}
+                </div>
+              </details>
+
+              <div style="display:flex;gap:0.55rem;flex-wrap:wrap;padding-top:0.15rem;">
+                <button type="button" id="run-auto-fill" class="btn btn-primary" style="flex:1;min-width:200px;justify-content:center;">✨ Generar / Completar Horario</button>
+                <button type="button" id="run-auto-reset" class="btn btn-warning" style="flex:1;min-width:180px;justify-content:center;">🔄 Regenerar desde cero</button>
+              </div>
             </div>
           ` : '<div class="empty-state" style="padding:0.9rem;margin-bottom:0.8rem;">Agrega primero secciones, materias (con períodos/sem) y docentes para generar el horario en 1 clic.</div>'}
 
@@ -1273,101 +1381,6 @@
               ` : '<span>Todos los períodos quedaron ubicados correctamente en la semana.</span>'}
             </div>
           ` : ''}
-
-          <!-- Opcional: Ajustes avanzados por sección específica -->
-          <details style="border-top:1px solid var(--border);padding-top:0.7rem;">
-            <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--text-muted);list-style:none;">
-              ⚙️ Ajustes avanzados (opcional): asignar un docente específico a una sección concreta (${curriculum.length}) ▾
-            </summary>
-            <div style="margin-top:0.75rem;">
-              ${sections.length && subjects.length && teachers.length ? `
-                <form id="curriculum-form" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.85rem;">
-                  <div style="min-width:190px;flex:1;">
-                    <label class="mini-label">Grado o Sección</label>
-                    <select id="cur-pair" class="select" required>
-                      <optgroup label="⚡ Aplicar a todo el grado (todas sus secciones)">
-                        ${gradesOrdered.map((g) => {
-                          const cnt = sections.filter((p) => p.grade === g).length;
-                          return `<option value="${esc(g)}|||__ALL_GRADE__">✨ Todo ${esc(g)} (${cnt} secc.)</option>`;
-                        }).join('')}
-                      </optgroup>
-                      <optgroup label="Sección específica">
-                        ${sections.map((p) => `<option value="${esc(p.key)}">${esc(p.grade)} · ${esc(p.section)}</option>`).join('')}
-                      </optgroup>
-                    </select>
-                  </div>
-                  <div style="min-width:150px;flex:1;">
-                    <label class="mini-label">Materia</label>
-                    <select id="cur-subject" class="select" required>
-                      <option value="">Selecciona materia…</option>
-                      ${subjects.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}
-                    </select>
-                  </div>
-                  <div style="min-width:165px;flex:1;">
-                    <label class="mini-label">Docente</label>
-                    <select id="cur-teacher" class="select" required>
-                      <option value="">Selecciona docente…</option>
-                      ${teachers.map((tc) => `<option value="${esc(tc.id)}">${esc(tc.fullName)}</option>`).join('')}
-                    </select>
-                  </div>
-                  <div style="width:92px;">
-                    <label class="mini-label">Per./sem</label>
-                    <input id="cur-periods" type="number" min="1" max="15" placeholder="ej. 5" class="input" required />
-                  </div>
-                  <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.82rem;min-height:40px;">
-                    <input type="checkbox" id="cur-double" checked /> Dobles
-                  </label>
-                  <button type="submit" class="btn btn-primary btn-sm" style="min-height:40px;">+ Regla</button>
-                </form>
-              ` : ''}
-
-              ${curriculum.length ? `
-                <div style="display:flex;flex-direction:column;gap:0.5rem;">
-                  ${(() => {
-                    const groups = new Map();
-                    for (const c of curriculum) {
-                      const key = `${c.grade}|||${c.section}`;
-                      if (!groups.has(key)) groups.set(key, { grade: c.grade, section: c.section, items: [] });
-                      groups.get(key).items.push(c);
-                    }
-                    return Array.from(groups.values()).map((grp) => {
-                      const totalPer = grp.items.reduce((acc, x) => acc + (Number(x.periodsPerWeek) || 0), 0);
-                      const weeklyAvailable = slots.filter((sl) => !sl.isRecess).length * activeDays.length;
-                      const exceedsWeek = totalPer > weeklyAvailable;
-                      const gt = db.getGradeTheme(grp.grade);
-                      return `<details class="grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};border:1px solid var(--border);border-left:4px solid ${gt.color};border-radius:12px;padding:0.55rem 0.75rem;">
-                        <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;list-style:none;">
-                          <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
-                            ${gradePill(grp.grade, grp.section)}
-                            <span class="badge ${exceedsWeek ? 'badge-danger' : 'badge-neutral'}">${totalPer} / ${weeklyAvailable} per/sem</span>
-                          </div>
-                          <span style="font-size:0.76rem;color:var(--text-muted);font-weight:700;">Ver ▾</span>
-                        </summary>
-                        <div style="display:flex;flex-direction:column;gap:0.35rem;margin-top:0.55rem;">
-                          ${grp.items.map((c) => {
-                            const tc = teachers.find((x) => x.id === c.teacherId);
-                            const placedBlocks = state.schedules.filter(
-                              (sc) => !sc.isFree && sc.grade === c.grade && sc.section === c.section && sc.subject === c.subject
-                            );
-                            const placedUnits = placedBlocks.reduce((sum, sc) => sum + db.getPeriodUnits(sc.startTime, sc.endTime), 0);
-                            const isComplete = placedUnits >= c.periodsPerWeek;
-                            return `<div class="student-row" style="padding:0.45rem 0.65rem;">
-                              <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
-                                <strong>${esc(c.subject)}</strong>
-                                <span class="badge ${isComplete ? 'badge-success' : 'badge-warning'}">${placedUnits}/${c.periodsPerWeek}</span>
-                                <span style="font-size:0.78rem;color:var(--text-muted);">${esc(tc ? tc.fullName : 'Docente')}</span>
-                              </div>
-                              <button type="button" class="btn btn-sm btn-danger" data-del-cur="${esc(c.id)}">×</button>
-                            </div>`;
-                          }).join('')}
-                        </div>
-                      </details>`;
-                    }).join('');
-                  })()}
-                </div>
-              ` : ''}
-            </div>
-          </details>
         </div>
       </details>
 
