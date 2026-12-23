@@ -2148,7 +2148,7 @@
 
   function startDirectorSpotlight(ctx, opts = {}) {
     const db = global.GoClassDB;
-    const state = db ? db.getState() : {};
+    const state = db ? (db.state || (db.getState ? db.getState() : {})) : {};
     const sections = db && db.getAllSections ? db.getAllSections() : [];
     const subjects = state.subjects || [];
     const teachers = state.teachers || [];

@@ -201,7 +201,7 @@
 
   function getContextTips(ctx) {
     const db = global.GoClassDB;
-    const state = db && db.getState ? db.getState() : {};
+    const state = db ? (db.state || (db.getState ? db.getState() : {})) : {};
     const tab = ctx?.session?.activeTab || '';
     const sections = db && db.getAllSections ? db.getAllSections() : [];
     const subjects = state.subjects || [];
