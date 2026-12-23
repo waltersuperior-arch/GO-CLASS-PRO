@@ -1898,11 +1898,13 @@
       this._persist('delete-lesson-topic');
     }
 
-    getSectionProgress(grade, section, subject) {
+    getSectionProgress(grade, section, subject, teacherId = '') {
       if (!this.state.sectionProgress || typeof this.state.sectionProgress !== 'object') {
         this.state.sectionProgress = {};
       }
-      const key = `${grade}|||${section}|||${String(subject || '').trim().toLowerCase()}`;
+      const baseKey = `${grade}|||${section}|||${String(subject || '').trim().toLowerCase()}`;
+      const tid = String(teacherId || '').trim();
+      const key = tid ? `${baseKey}|||${tid}` : baseKey;
       return this.state.sectionProgress[key] || {
         currentTopicIndex: 0,
         whereWeLeftOff: '',
@@ -1911,12 +1913,14 @@
       };
     }
 
-    updateSectionProgress(grade, section, subject, patch) {
+    updateSectionProgress(grade, section, subject, patch, teacherId = '') {
       if (!this.state.sectionProgress || typeof this.state.sectionProgress !== 'object') {
         this.state.sectionProgress = {};
       }
-      const key = `${grade}|||${section}|||${String(subject || '').trim().toLowerCase()}`;
-      const prev = this.getSectionProgress(grade, section, subject);
+      const baseKey = `${grade}|||${section}|||${String(subject || '').trim().toLowerCase()}`;
+      const tid = String(teacherId || '').trim();
+      const key = tid ? `${baseKey}|||${tid}` : baseKey;
+      const prev = this.getSectionProgress(grade, section, subject, tid);
       this.state.sectionProgress[key] = {
         ...prev,
         ...patch,
@@ -2317,17 +2321,17 @@
     }
 
     // Comparativa automática de avance de contenidos entre secciones del mismo grado
-    getCrossSectionProgress(grade, section, subject) {
+    getCrossSectionProgress(grade, section, subject, teacherId = '') {
       const topics = this.getLessonTopics(grade, subject);
       const total = topics.length;
-      const myProg = this.getSectionProgress(grade, section, subject);
+      const myProg = this.getSectionProgress(grade, section, subject, teacherId);
       const myDone = Math.min(total, Number(myProg.currentTopicIndex) || 0);
       const myPct = total > 0 ? Math.round((myDone / total) * 100) : 0;
 
       const sameGradeSections = this.getAllSections().filter((p) => p.grade === grade && p.section !== section);
       let furthest = null;
       for (const other of sameGradeSections) {
-        const op = this.getSectionProgress(grade, other.section, subject);
+        const op = this.getSectionProgress(grade, other.section, subject, teacherId);
         const oDone = Math.min(total, Number(op.currentTopicIndex) || 0);
         if (oDone > myDone && (!furthest || oDone > furthest.done)) {
           furthest = {

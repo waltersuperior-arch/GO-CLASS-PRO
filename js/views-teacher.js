@@ -545,13 +545,13 @@
     });
 
     const pendingReminders = (state.teacherReminders || []).filter(
-      (r) => !r.done && r.grade === activeSection.grade && r.section === activeSection.section && (!r.subject || String(r.subject).toLowerCase() === selectedSubject.toLowerCase())
+      (r) => canSeeRes(r) && !r.done && r.grade === activeSection.grade && r.section === activeSection.section && (!r.subject || String(r.subject).toLowerCase() === selectedSubject.toLowerCase())
     );
     const pendingGradingAlerts = db.getPendingGradingAlerts(activeSection.grade, activeSection.section);
     const improvementAlerts = db.getImprovementPlanAlerts(activeSection.grade, activeSection.section);
     const topics = db.getLessonTopics(activeSection.grade, selectedSubject);
-    const progress = db.getSectionProgress(activeSection.grade, activeSection.section, selectedSubject);
-    const crossProg = db.getCrossSectionProgress(activeSection.grade, activeSection.section, selectedSubject);
+    const progress = db.getSectionProgress(activeSection.grade, activeSection.section, selectedSubject, activeTeacher?.id || '');
+    const crossProg = db.getCrossSectionProgress(activeSection.grade, activeSection.section, selectedSubject, activeTeacher?.id || '');
     const currentTopic = topics[progress.currentTopicIndex] || null;
     const nextTopic = topics[progress.currentTopicIndex + 1] || null;
     const activeResUnit = resUnit || Number(settings.activeUnit || 1);
@@ -2229,7 +2229,7 @@
           whereWeLeftOff: w,
           nextClassPending: p,
           savedDayLabel: t.getDayLabel(todayKey)
-        });
+        }, activeTeacher?.id || '');
         if (ctx.sound) ctx.sound.success();
         ctx.toast(`Guardado (${t.getDayLabel(todayKey)}) para recordar la próxima clase.`);
         ctx.render();
@@ -2244,7 +2244,7 @@
           whereWeLeftOff: '',
           nextClassPending: container.querySelector('#qc-pending')?.value.trim() || '',
           savedDayLabel: t.getDayLabel(todayKey)
-        });
+        }, activeTeacher?.id || '');
         ctx.toast(`✓ Tema completado en ${activeSection.section}.`);
         ctx.render();
       });

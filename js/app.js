@@ -832,11 +832,25 @@
               <label>Materias que impartes (opcional)</label>
               <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">Dirección asignará tus días, horas y secciones en el horario.</div>
               <div style="display:flex;gap:0.35rem;flex-wrap:wrap;max-height:140px;overflow:auto;padding:0.2rem 0;">
-                ${uniqueSubNames.map((sub) => `
-                  <label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.78rem;background:var(--surface-muted);padding:0.22rem 0.5rem;border-radius:8px;border:1px solid var(--border);cursor:pointer;">
-                    <input type="checkbox" name="tc-ob-subs" value="${escHtml(sub)}" /> ${escHtml(sub)}
-                  </label>
-                `).join('')}
+                ${uniqueSubNames.map((sub) => {
+                  const subLow = sub.toLowerCase();
+                  const assignedOwners = Array.from(new Set(
+                    teachers
+                      .filter((tc) => (tc.subjects || []).some((s) => String(s || '').toLowerCase() === subLow) ||
+                        (db.state.schedules || []).some((sc) => !sc.isFree && sc.teacherId === tc.id && String(sc.subject || '').toLowerCase() === subLow))
+                      .map((tc) => tc.fullName)
+                  ));
+                  const ownerHint = assignedOwners.length === 1
+                    ? `Ya: ${assignedOwners[0]}`
+                    : assignedOwners.length > 1
+                      ? `Ya: ${assignedOwners.length} docentes`
+                      : '';
+                  return `
+                    <label style="display:inline-flex;align-items:center;gap:0.28rem;font-size:0.78rem;background:var(--surface-muted);padding:0.24rem 0.52rem;border-radius:8px;border:1px solid ${ownerHint ? 'rgba(245,158,11,0.45)' : 'var(--border)'};cursor:pointer;">
+                      <input type="checkbox" name="tc-ob-subs" value="${escHtml(sub)}" /> ${escHtml(sub)}${ownerHint ? ` <span style="font-size:0.68rem;color:#d97706;font-weight:700;">(${escHtml(ownerHint)})</span>` : ''}
+                    </label>
+                  `;
+                }).join('')}
               </div>
             </div>
           ` : ''}
