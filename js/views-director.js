@@ -94,20 +94,26 @@
         </section>
       ` : ''}
 
-      ${!needsInitialAcademicSetup && teachersWithoutSchedule.length > 0 ? `
+      ${!needsInitialAcademicSetup && teachersWithoutSchedule.length > 0 ? (() => {
+        const hasNoSubs = teachersWithoutSchedule.some((tc) => !Array.isArray(tc.subjects) || tc.subjects.length === 0);
+        return `
         <section class="alert-banner alert-warning" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
           <div style="min-width:200px;flex:1;">
             <strong>${ico('calendar', 14)} ${teachersWithoutSchedule.length === 1 ? '1 docente pendiente de horario' : `${teachersWithoutSchedule.length} docentes pendientes de horario`}</strong>
             <div style="font-size:0.8rem;opacity:0.9;margin-top:0.2rem;">
               ${teachersWithoutSchedule.slice(0, 4).map((tc) => {
-                const subs = Array.isArray(tc.subjects) && tc.subjects.length ? ` (${tc.subjects.join(', ')})` : '';
+                const subs = Array.isArray(tc.subjects) && tc.subjects.length ? ` (${tc.subjects.join(', ')})` : ' (sin materias asignadas)';
                 return esc(tc.fullName + subs);
               }).join(' · ')}${teachersWithoutSchedule.length > 4 ? ` y ${teachersWithoutSchedule.length - 4} más` : ''}
             </div>
           </div>
-          <button type="button" id="go-to-pending-schedules" class="btn btn-sm btn-primary">Asignar en Horarios →</button>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            ${hasNoSubs ? `<button type="button" id="go-to-pending-teachers" class="btn btn-sm">Ir a Docentes</button>` : ''}
+            <button type="button" id="go-to-pending-schedules" class="btn btn-sm btn-primary">Asignar en Horarios →</button>
+          </div>
         </section>
-      ` : ''}
+      `;
+      })() : ''}
 
       <div class="grid-3 kpi-strip">
         <div class="card kpi-card" style="--kpi-accent:#3b82f6;">
@@ -522,6 +528,17 @@
     const setupBtn = container.querySelector('#go-to-academic-setup');
     if (setupBtn) {
       setupBtn.addEventListener('click', () => {
+        ctx.session.activeTab = 'director-config';
+        ctx.render();
+      });
+    }
+
+    const pendingTeachersBtn = container.querySelector('#go-to-pending-teachers');
+    if (pendingTeachersBtn) {
+      pendingTeachersBtn.addEventListener('click', () => {
+        if (global.GoClassScheduleViews?.openConfigSection) {
+          global.GoClassScheduleViews.openConfigSection('teachers');
+        }
         ctx.session.activeTab = 'director-config';
         ctx.render();
       });

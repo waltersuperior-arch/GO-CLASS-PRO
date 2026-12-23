@@ -2127,6 +2127,25 @@
         const preferDouble = true;
         const maxClassEndTime = container.querySelector('#auto-max-end')?.value || '';
         const built = global.GoClassGenerator.buildDemandsFromCatalog(db, { preferDouble });
+        const curTeacherIds = new Set((db.state.curriculum || []).map((c) => c.teacherId).filter(Boolean));
+        const schedTeacherIdsPre = new Set((db.state.schedules || []).filter((sc) => !sc.isFree && sc.teacherId).map((sc) => sc.teacherId));
+        const teachersNoSubs = (db.state.teachers || []).filter((tc) => {
+          const hasSubs = Array.isArray(tc.subjects) && tc.subjects.some(Boolean);
+          return !hasSubs && !curTeacherIds.has(tc.id) && !schedTeacherIdsPre.has(tc.id);
+        });
+        if (teachersNoSubs.length > 0 || (built.warnings && built.warnings.length > 0)) {
+          const parts = [];
+          if (teachersNoSubs.length > 0) {
+            parts.push(`Docentes sin materias (quedarán sin horario): ${teachersNoSubs.map((tc) => tc.fullName).join(', ')}`);
+          }
+          if (built.warnings && built.warnings.length > 0) {
+            const wSample = built.warnings.slice(0, 5).join('\n• ');
+            parts.push(`Avisos de configuración (${built.warnings.length}):\n• ${wSample}${built.warnings.length > 5 ? `\n…y ${built.warnings.length - 5} más` : ''}`);
+          }
+          if (!confirm(`⚠️ Se detectaron detalles antes de generar:\n\n${parts.join('\n\n')}\n\n¿Deseas continuar de todos modos?`)) {
+            return;
+          }
+        }
         const maxEndMin = maxClassEndTime ? t.parseHHMM(maxClassEndTime) : null;
         const weeklyCap = slots.filter((sl) => !sl.isRecess && (maxEndMin === null || sl.endMin <= maxEndMin)).length * activeDays.length;
         const perSecMap = new Map();
@@ -2142,11 +2161,23 @@
           }
         }
         const res = global.GoClassGenerator.generateAutoSchedule(db, { clearExisting, preferDouble, useCatalogDirect: true, maxClassEndTime });
+        if (!Array.isArray(res.unplaced)) res.unplaced = [];
+        const assignedAfterIds = new Set((db.state.schedules || []).filter((sc) => !sc.isFree && sc.teacherId).map((sc) => sc.teacherId));
+        for (const tc of (db.state.teachers || [])) {
+          if (!assignedAfterIds.has(tc.id)) {
+            const hasSubs = Array.isArray(tc.subjects) && tc.subjects.some(Boolean);
+            res.unplaced.push(
+              hasSubs
+                ? `Docente sin horario: ${tc.fullName} (sus materias ya están cubiertas; asigna en Horario Manual o usa Regenerar desde cero)`
+                : `Docente sin horario: ${tc.fullName} (sin materias asignadas — agrégalas en Configuración → Docentes)`
+            );
+          }
+        }
         lastGenReport = res;
         ctx.render();
         ctx.toast(
           res.unplaced.length
-            ? `✨ ${res.placedPeriods} períodos colocados. Revisa el reporte de ${res.unplaced.length} sin ubicar.`
+            ? `✨ ${res.placedPeriods} períodos colocados. Revisa ${res.unplaced.length} aviso(s) en el reporte.`
             : `✨ ¡Listo! ${res.placedPeriods} períodos distribuidos respetando todas las reglas.`
         );
       } catch (err) {
@@ -3209,13 +3240,14 @@
           const pendingAlert = document.createElement('section');
           pendingAlert.className = 'alert-banner alert-warning';
           pendingAlert.style.cssText = 'margin-bottom:0.85rem;align-items:flex-start;flex-direction:column;gap:0.25rem;';
+          const hasNoSubs = pendingTeachers.some((tc) => !Array.isArray(tc.subjects) || tc.subjects.length === 0);
           const namesTxt = pendingTeachers.slice(0, 4).map((tc) => {
-            const subs = Array.isArray(tc.subjects) && tc.subjects.length ? ` (${tc.subjects.join(', ')})` : '';
+            const subs = Array.isArray(tc.subjects) && tc.subjects.length ? ` (${tc.subjects.join(', ')})` : ' (sin materias asignadas)';
             return esc(tc.fullName + subs);
           }).join(' · ') + (pendingTeachers.length > 4 ? ` y ${pendingTeachers.length - 4} más` : '');
           pendingAlert.innerHTML = `
             <strong>${ico('calendar', 14)} ${pendingTeachers.length === 1 ? '1 docente pendiente de horario' : `${pendingTeachers.length} docentes pendientes de horario`}: ${namesTxt}</strong>
-            <span style="font-size:0.8rem;opacity:0.9;">Usa <strong>Horario Manual</strong> para asignarles períodos o <strong>Horario Automático</strong> para redistribuir.</span>
+            <span style="font-size:0.8rem;opacity:0.9;">${hasNoSubs ? 'Agrega sus materias en <strong>Configuración → Docentes</strong> o usa <strong>Horario Manual</strong> para asignarles períodos.' : 'Usa <strong>Horario Manual</strong> para asignarles períodos o <strong>Horario Automático</strong> para redistribuir.'}</span>
           `;
           backBar.insertAdjacentElement('afterend', pendingAlert);
         }
