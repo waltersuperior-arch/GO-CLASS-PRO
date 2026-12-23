@@ -876,7 +876,7 @@
           subjects: pickedSubs
         }]);
         closeModal();
-        enterRole('teacher', { email, userId: created.id });
+        enterRole('teacher', { email, userId: created.id, isTester: Boolean(global.__goClassTesterMode) });
         toast(`Perfil creado y vinculado: ${created.fullName}`);
       });
     };
@@ -910,7 +910,7 @@
           if (!tc) return;
           db.updateTeacher(tc.id, { email });
           closeModal();
-          enterRole('teacher', { email, userId: tc.id });
+          enterRole('teacher', { email, userId: tc.id, isTester: Boolean(global.__goClassTesterMode) });
           toast(`Cuenta vinculada a ${tc.fullName}.`);
         });
       });
@@ -1163,6 +1163,11 @@
       if (isTesterNow && !isMaster && nextRole === 'admin') return;
       const matchedTc = db.state.teachers.find((t) => (t.email || '').toLowerCase() === (session.email || '').toLowerCase());
       const matchedSt = db.state.students.find((s) => (s.email || '').toLowerCase() === (session.email || '').toLowerCase());
+      if (isTesterNow && nextRole === 'teacher' && !matchedTc) {
+        masterSwitchEl.value = session.role;
+        openTeacherOnboardingModal({ email: session.email || 'invitado@tester.local', fullName: 'Docente Invitado' });
+        return;
+      }
       enterRole(nextRole, {
         email: session.email,
         userId: nextRole === 'teacher' ? (matchedTc?.id || null) : nextRole === 'student' ? (matchedSt?.id || null) : null,
