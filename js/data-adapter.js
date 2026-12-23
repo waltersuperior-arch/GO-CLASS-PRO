@@ -2190,13 +2190,14 @@
     }
 
     // Biblioteca de Recursos (Contenidos / Actividades + Carpetas + Fijado por Unidad)
-    addResourceFolder({ grade, subject, unit = 1, category = 'contenido', name, parentFolderId = '' }) {
+    addResourceFolder({ grade, subject, unit = 1, category = 'contenido', name, parentFolderId = '', teacherId = '' }) {
       const clean = String(name || '').trim();
       if (!clean) throw new Error('Escribe un nombre para la carpeta.');
       if (!Array.isArray(this.state.resourceFolders)) this.state.resourceFolders = [];
       const item = {
         id: generateId('FLD'),
         tenantId: this.state.tenantId,
+        teacherId: String(teacherId || '').trim(),
         grade: String(grade || '').trim(),
         subject: String(subject || '').trim(),
         unit: Number(unit) || 1,

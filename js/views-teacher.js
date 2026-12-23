@@ -728,7 +728,7 @@
         tabBody = `<section class="card"><div class="empty-state">🔒 No tienes clases asignadas en <strong>${esc(activeSection.grade)} · ${esc(activeSection.section)}</strong>. Solo puedes ver y subir archivos de tus materias asignadas.</div></section>`;
       } else {
       const folders = (state.resourceFolders || []).filter(
-        (f) => f.grade === activeSection.grade && f.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(f.unit) === activeResUnit && f.category === resCategory
+        (f) => canSeeRes(f) && f.grade === activeSection.grade && f.subject.toLowerCase() === selectedSubject.toLowerCase() && Number(f.unit) === activeResUnit && f.category === resCategory
       );
       if (resFolderId && !folders.some((f) => f.id === resFolderId)) resFolderId = '';
       const gradeSections = sections.filter((s) => s.grade === activeSection.grade).map((s) => s.section);
@@ -1126,7 +1126,7 @@
       ? (state.resources || []).filter((r) => canSeeRes(r) && r.grade === activeSection.grade && String(r.subject || '').toLowerCase() === selectedSubject.toLowerCase()).length
       : 0;
     const tileTasksCount = (state.assignmentLogs || []).filter(
-      (a) => a.grade === activeSection.grade && a.section === activeSection.section && (!hasAssignedClassHere || String(a.subject || '').toLowerCase() === selectedSubject.toLowerCase())
+      (a) => canSeeRes(a) && a.grade === activeSection.grade && a.section === activeSection.section && (!hasAssignedClassHere || String(a.subject || '').toLowerCase() === selectedSubject.toLowerCase())
     ).length;
     const tileClassVal = topics.length > 0 ? `${Math.min(progress.currentTopicIndex + 1, topics.length)}/${topics.length}` : `${activeResUnit}`;
 
@@ -1627,6 +1627,7 @@
             ev.preventDefault();
             try {
               const created = db.addResourceFolder({
+                teacherId: activeTeacher?.id || '',
                 grade: activeSection.grade,
                 subject: selectedSubject,
                 unit: activeResUnit,
@@ -1724,6 +1725,7 @@
             e.preventDefault();
             try {
               db.addResourceFolder({
+                teacherId: activeTeacher?.id || '',
                 grade: activeSection.grade,
                 subject: selectedSubject,
                 unit: activeResUnit,
