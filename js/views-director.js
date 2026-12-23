@@ -119,9 +119,9 @@
         id: 'sections-no-students',
         title: sectionsNoStudents.length === 1 ? '1 sección sin estudiantes' : `${sectionsNoStudents.length} secciones sin estudiantes`,
         detailItems: sectionsNoStudents.map((sec) => `${sec.grade} · ${sec.section}`),
-        actionLabel: 'Ir a Estudiantes →',
-        targetTab: 'director-students',
-        targetCfg: ''
+        actionLabel: 'Agregar estudiantes →',
+        targetTab: 'director-config',
+        targetCfg: 'sections'
       });
     }
     const totalPendingCount = directorPendingItems.reduce((sum, it) => sum + it.detailItems.length, 0);

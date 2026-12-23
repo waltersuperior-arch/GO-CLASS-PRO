@@ -2169,11 +2169,11 @@
       },
       {
         mood: 'clipboard',
-        selector: '[data-nav-tab="director-students"]',
-        title: 'Estudiantes y Carnés QR',
+        selector: '[data-nav-tab="director-config"]',
+        title: 'Grados, Secciones y Estudiantes',
         text: students.length
-          ? `Tienes ${students.length} estudiante(s). Aquí buscas alumnos e imprimes sus carnés QR.`
-          : 'Aún no hay estudiantes. Entra aquí para agregarlos en lote o importar un Excel y generar sus carnés QR.'
+          ? `Tienes ${students.length} estudiante(s). Desde Configuración manejas grados, secciones, carnés QR y materias.`
+          : 'Desde Configuración creas grados y secciones, agregas estudiantes en lote o por Excel y generas sus carnés QR.'
       },
       {
         mood: 'calendar',

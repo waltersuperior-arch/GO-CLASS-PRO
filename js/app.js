@@ -429,7 +429,6 @@
     if (role === 'director') {
       return [
         { id: 'director-overview', icon: ico('building', 19), label: 'Dirección' },
-        { id: 'director-students', icon: ico('users', 19), label: 'Estudiantes' },
         { id: 'director-teachers', icon: ico('calendar', 19), label: 'Horarios' },
         { id: 'director-config', icon: ico('sliders', 19), label: 'Configuración' }
       ];
@@ -448,7 +447,6 @@
       return [
         { id: 'admin-master', icon: ico('key', 19), label: 'Admin' },
         { id: 'director-overview', icon: ico('building', 19), label: 'Dirección' },
-        { id: 'director-students', icon: ico('users', 19), label: 'Estudiantes' },
         { id: 'director-teachers', icon: ico('calendar', 19), label: 'Horarios' },
         { id: 'director-config', icon: ico('sliders', 19), label: 'Configuración' },
         { id: 'teacher-classroom', icon: ico('book', 19), label: 'Aula' },
@@ -693,7 +691,11 @@
         global.GoClassDirectorViews.renderDirectorOverview(mainContent, ctx);
         break;
       case 'director-students':
-        global.GoClassDirectorViews.renderDirectorStudents(mainContent, ctx);
+        if (global.GoClassScheduleViews?.openConfigSection) {
+          global.GoClassScheduleViews.openConfigSection('sections');
+        }
+        session.activeTab = 'director-config';
+        global.GoClassScheduleViews.renderConfigOnly(mainContent, ctx);
         break;
       case 'director-teachers':
         global.GoClassScheduleViews.renderBoardOnly(mainContent, ctx);

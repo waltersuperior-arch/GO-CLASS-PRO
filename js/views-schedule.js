@@ -3088,7 +3088,7 @@
 
     const groups = [
       [
-        { id: 'sections', label: 'Grados y Secciones', keywords: 'grados secciones ciclo letras colores', color: '#3b82f6', icon: 'users', val: `${sections.length} secc.`, warn: sections.length === 0 },
+        { id: 'sections', label: 'Grados, Secciones y Estudiantes', keywords: 'grados secciones estudiantes alumnos carne qr ciclo letras colores', color: '#3b82f6', icon: 'users', val: `${sections.length} secc. · ${(state.students || []).length} alum.`, warn: sections.length === 0 },
         { id: 'subjects', label: 'Materias y Períodos', keywords: 'materias cursos colores periodos semana dobles prioridad', color: '#8b5cf6', icon: 'book', val: `${subjects.length}`, warn: subjects.length === 0 },
         { id: 'teachers', label: 'Docentes', keywords: 'docentes profesores maestros catedraticos tope preferencias', color: '#10b981', icon: 'graduation', val: `${teachers.length}`, warn: teachers.length === 0 }
       ],
@@ -3184,7 +3184,7 @@
     global.__goClassConfigSubView = configSubView;
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const labels = {
-      sections: 'Grados y Secciones',
+      sections: 'Grados, Secciones y Estudiantes',
       subjects: 'Materias y Períodos',
       teachers: 'Docentes',
       rooms: 'Salones y Espacios Especiales',
@@ -3229,6 +3229,13 @@
       }
 
       host.prepend(backBar);
+      if (configSubView === 'sections' && global.GoClassDirectorViews?.renderDirectorStudents) {
+        const embedBox = document.createElement('div');
+        embedBox.id = 'cfg-students-embed';
+        embedBox.style.marginTop = '0.85rem';
+        host.appendChild(embedBox);
+        global.GoClassDirectorViews.renderDirectorStudents(embedBox, ctx);
+      }
       if (configSubView === 'schedule') {
         const cfgDb = global.GoClassDB;
         const cfgState = cfgDb?.state || {};
