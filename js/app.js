@@ -692,7 +692,7 @@
         break;
       case 'director-students':
         if (global.GoClassScheduleViews?.openConfigSection) {
-          global.GoClassScheduleViews.openConfigSection('sections');
+          global.GoClassScheduleViews.openConfigSection('students');
         }
         session.activeTab = 'director-config';
         global.GoClassScheduleViews.renderConfigOnly(mainContent, ctx);

@@ -473,7 +473,7 @@
           ` : ''}
           <div class="alert-banner alert-info" style="margin-top:0.8rem;flex-direction:column;align-items:flex-start;gap:0.25rem;font-size:0.8rem;">
             <strong>📌 Siguientes pasos clave:</strong>
-            <span>1. <strong>Estudiantes:</strong> agrega tus alumnos en lote en <em>Configuración → Grados, Secciones y Estudiantes</em>.</span>
+            <span>1. <strong>Estudiantes:</strong> agrega tus alumnos en lote en <em>Configuración → Estudiantes</em>.</span>
             <span>2. <strong>Invitar a tu equipo:</strong> comparte el <em>Enlace de acceso del colegio</em> por WhatsApp o Correo desde el panel de <em>Dirección</em>.</span>
           </div>
         `;
@@ -2212,11 +2212,11 @@
     if (!students.length) {
       steps.push({
         mood: 'alert',
-        selector: '[data-open-cfg="sections"]',
+        selector: '[data-open-cfg="students"]',
         fallbackSelector: '[data-nav-tab="director-config"]',
         title: 'Falta: Estudiantes',
-        text: 'Entra a Grados, Secciones y Estudiantes para cargar tu lista de alumnos y generar sus carnés QR.',
-        missingText: 'Abre Configuración → Grados, Secciones y Estudiantes para agregar a tus alumnos.'
+        text: 'Entra a Estudiantes para cargar tu lista de alumnos y generar sus carnés QR.',
+        missingText: 'Abre Configuración → Estudiantes para agregar a tus alumnos.'
       });
     }
     if (!subjects.length) {

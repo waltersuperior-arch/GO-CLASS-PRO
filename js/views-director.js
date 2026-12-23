@@ -121,7 +121,7 @@
         detailItems: sectionsNoStudents.map((sec) => `${sec.grade} · ${sec.section}`),
         actionLabel: 'Agregar estudiantes →',
         targetTab: 'director-config',
-        targetCfg: 'sections'
+        targetCfg: 'students'
       });
     }
     const totalPendingCount = directorPendingItems.reduce((sum, it) => sum + it.detailItems.length, 0);
