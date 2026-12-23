@@ -1475,10 +1475,16 @@
       return { item, mergedDouble: false, mergedFree: false };
     }
 
-    updateScheduleHours(scheduleId, startTime, endTime) {
+    updateScheduleHours(scheduleId, startTime, endTime, newTeacherId = undefined) {
       const idx = this.state.schedules.findIndex((s) => s.id === scheduleId);
       if (idx === -1) throw new Error('Horario no encontrado.');
       const target = this.state.schedules[idx];
+      const effectiveTeacherId = (!target.isFree && newTeacherId !== undefined)
+        ? String(newTeacherId || '').trim()
+        : target.teacherId;
+      if (!target.isFree && !effectiveTeacherId) {
+        throw new Error('Selecciona un docente.');
+      }
       const t = global.GoClassTime;
       const startMin = t.parseHHMM(startTime);
       const endMin = t.parseHHMM(endTime);
@@ -1513,9 +1519,9 @@
         throw new Error(`Ese rango choca con el recreo (${this.state.settings.recessStartTime}–${this.state.settings.recessEndTime}).`);
       }
 
-      if (!target.isFree && target.teacherId) {
+      if (!target.isFree && effectiveTeacherId) {
         const teacherConflict = this.state.schedules.find((sc) => {
-          if (sc.id === scheduleId || sc.isFree || sc.teacherId !== target.teacherId) return false;
+          if (sc.id === scheduleId || sc.isFree || sc.teacherId !== effectiveTeacherId) return false;
           if ((sc.dayOfWeek || 'lunes') !== (target.dayOfWeek || 'lunes')) return false;
           if (sc.grade === target.grade && sc.section === target.section) return false;
           const sMin = t.parseHHMM(sc.startTime) ?? 0;
@@ -1529,6 +1535,7 @@
 
       this.state.schedules[idx] = {
         ...target,
+        teacherId: effectiveTeacherId,
         startTime,
         endTime,
         isDoublePeriod: endMin - startMin >= (Number(this.state.settings.defaultPeriodMinutes) || 30) * 2

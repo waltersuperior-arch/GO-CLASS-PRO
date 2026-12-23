@@ -1228,9 +1228,6 @@
           ${sections.length && subjects.length && teachers.length ? `
             <div style="display:flex;flex-direction:column;gap:0.75rem;margin-bottom:0.85rem;padding:0.85rem;border-radius:14px;background:var(--surface-muted);border:1px solid var(--border);">
               <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
-                <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.86rem;font-weight:700;">
-                  <input type="checkbox" id="auto-prefer-double" ${autoPreferDouble ? 'checked' : ''} /> ⚡ Períodos dobles (${(Number(settings.defaultPeriodMinutes) || 30) * 2} min)
-                </label>
                 <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.8rem;color:var(--text-muted);">
                   <span>Última clase hasta:</span>
                   <input type="time" id="auto-max-end" class="input" value="${esc(settings.schoolEndTime === '18:00' ? '17:30' : settings.schoolEndTime)}" style="width:112px;padding:0.25rem 0.45rem;font-size:0.82rem;" title="Reserva la última franja sin clases (ej. 17:30)" />
@@ -2127,7 +2124,7 @@
     );
     const runAuto = (clearExisting) => {
       try {
-        const preferDouble = container.querySelector('#auto-prefer-double')?.checked !== false;
+        const preferDouble = true;
         const maxClassEndTime = container.querySelector('#auto-max-end')?.value || '';
         const built = global.GoClassGenerator.buildDemandsFromCatalog(db, { preferDouble });
         const maxEndMin = maxClassEndTime ? t.parseHHMM(maxClassEndTime) : null;
@@ -2156,12 +2153,6 @@
         ctx.toast(err.message);
       }
     };
-    const apd = container.querySelector('#auto-prefer-double');
-    if (apd) {
-      apd.addEventListener('change', () => {
-        autoPreferDouble = apd.checked;
-      });
-    }
     const dpd = container.querySelector('#double-picker-details');
     if (dpd) {
       dpd.addEventListener('toggle', () => {
@@ -2412,6 +2403,74 @@
     const { subjects = [], teachers } = db.state;
     const room = db.getSectionRoom(grade, section);
 
+    const formatAssignSubOpt = (s, selSub) => {
+      const spConflict = db.getSpecialSpaceConflict({ subjectName: s.name, dayOfWeek: builderDay, startTime: slot.startTime, endTime: slot.endTime, ignoreGrade: grade, ignoreSection: section });
+      const sp = db.getSpecialSpaceForSubject(s.name);
+      const curUnits = db.getSectionSubjectWeeklyUnits(grade, section, s.name);
+      const limitTag = s.weeklyPeriods
+        ? (curUnits < s.weeklyPeriods ? ` (faltan ${s.weeklyPeriods - curUnits} · ${curUnits}/${s.weeklyPeriods})` : ` (${curUnits}/${s.weeklyPeriods} ✓)`)
+        : '';
+      return `<option value="${esc(s.name)}" ${selSub === s.name && !spConflict ? 'selected' : ''} ${spConflict ? 'disabled' : ''}>${esc(s.name)}${limitTag}${sp ? ` [${esc(sp.name)}]` : ''}${spConflict ? ` — ocupado por ${esc(spConflict.overlapping[0].grade)} ${esc(spConflict.overlapping[0].section)}` : ''}</option>`;
+    };
+
+    const buildAssignSubjectOptionsHtml = (selSub = '', filterTeacherId = '') => {
+      const { matched, others, isFiltered } = db.getSubjectsForGrade(grade);
+      const gradePool = (isFiltered && matched.length > 0) ? matched : subjects;
+      const otherPool = (isFiltered && matched.length > 0) ? others : [];
+      const teacherAssignedSet = filterTeacherId
+        ? new Set(db.getSubjectsForTeacher(filterTeacherId).assigned.map((s) => s.name.toLowerCase()))
+        : null;
+      const sortByPendingAndTeacher = (arr) => arr.slice().sort((a, b) => {
+        if (teacherAssignedSet) {
+          const aT = teacherAssignedSet.has(a.name.toLowerCase()) ? 0 : 1;
+          const bT = teacherAssignedSet.has(b.name.toLowerCase()) ? 0 : 1;
+          if (aT !== bT) return aT - bT;
+        }
+        return String(a.name).localeCompare(String(b.name), 'es');
+      });
+      const pending = sortByPendingAndTeacher(gradePool.filter((s) => s.weeklyPeriods && db.getSectionSubjectWeeklyUnits(grade, section, s.name) < s.weeklyPeriods));
+      const complete = sortByPendingAndTeacher(gradePool.filter((s) => !s.weeklyPeriods || db.getSectionSubjectWeeklyUnits(grade, section, s.name) >= s.weeklyPeriods));
+      let html = '';
+      if (pending.length) html += `<optgroup label="⏳ Pendientes en ${esc(grade)} · ${esc(section)}">${pending.map((s) => formatAssignSubOpt(s, selSub)).join('')}</optgroup>`;
+      if (complete.length) html += `<optgroup label="✓ Completas en ${esc(grade)} · ${esc(section)}">${complete.map((s) => formatAssignSubOpt(s, selSub)).join('')}</optgroup>`;
+      if (otherPool.length) html += `<optgroup label="Otras materias">${sortByPendingAndTeacher(otherPool).map((s) => formatAssignSubOpt(s, selSub)).join('')}</optgroup>`;
+      return html;
+    };
+
+    const formatAssignTeacherOpt = (tc, selId) => {
+      const conflict = db.getTeacherConflict({ teacherId: tc.id, dayOfWeek: builderDay, startTime: slot.startTime, endTime: slot.endTime, ignoreGrade: grade, ignoreSection: section });
+      const load = db.getTeacherWeeklyPeriods(tc.id);
+      const atCap = tc.maxWeeklyPeriods && load >= tc.maxWeeklyPeriods;
+      const disabled = Boolean(conflict || atCap);
+      const zeroTag = load === 0 ? ' · Pendiente sin horario' : '';
+      return `<option value="${esc(tc.id)}" ${selId === tc.id && !disabled ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(tc.fullName)} (${load}${tc.maxWeeklyPeriods ? `/${tc.maxWeeklyPeriods}` : ''})${zeroTag}${conflict ? ` — ocupado en ${esc(conflict.grade)} ${esc(conflict.section)}` : atCap ? ' — tope alcanzado' : ''}</option>`;
+    };
+
+    const buildAssignTeacherOptionsHtml = (subName = '', selId = '') => {
+      const { explicit } = db.getTeachersForSubject(subName === '__LIBRE__' ? '' : subName);
+      const explicitIds = new Set(explicit.map((x) => x.id));
+      const suggested = [];
+      const rest = [];
+      for (const tc of teachers) {
+        const load = db.getTeacherWeeklyPeriods(tc.id);
+        if (load === 0 || explicitIds.has(tc.id)) suggested.push(tc);
+        else rest.push(tc);
+      }
+      suggested.sort((a, b) => {
+        const la = db.getTeacherWeeklyPeriods(a.id);
+        const lb = db.getTeacherWeeklyPeriods(b.id);
+        if ((la === 0) !== (lb === 0)) return la === 0 ? -1 : 1;
+        const ea = explicitIds.has(a.id) ? 0 : 1;
+        const eb = explicitIds.has(b.id) ? 0 : 1;
+        if (ea !== eb) return ea - eb;
+        return String(a.fullName).localeCompare(String(b.fullName), 'es');
+      });
+      let html = '';
+      if (suggested.length) html += `<optgroup label="⏳ Pendientes / Sugeridos">${suggested.map((tc) => formatAssignTeacherOpt(tc, selId)).join('')}</optgroup>`;
+      if (rest.length) html += `<optgroup label="Otros docentes">${rest.map((tc) => formatAssignTeacherOpt(tc, selId)).join('')}</optgroup>`;
+      return html;
+    };
+
     ctx.openModal(`
       <h3 style="margin-top:0;">Asignar período</h3>
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.85rem;">
@@ -2425,32 +2484,14 @@
           <select id="ac-subject" class="select" required>
             <option value="">Selecciona materia…</option>
             <option value="__LIBRE__">🕊️ Libre (sin clase)</option>
-            ${(() => {
-              const { matched, others, isFiltered } = db.getSubjectsForGrade(grade);
-              const renderSub = (s) => {
-                const spConflict = db.getSpecialSpaceConflict({ subjectName: s.name, dayOfWeek: builderDay, startTime: slot.startTime, endTime: slot.endTime, ignoreGrade: grade, ignoreSection: section });
-                const sp = db.getSpecialSpaceForSubject(s.name);
-                const curUnits = db.getSectionSubjectWeeklyUnits(grade, section, s.name);
-                const limitTag = s.weeklyPeriods ? ` (${curUnits}/${s.weeklyPeriods} sem${curUnits >= s.weeklyPeriods ? ' ✓' : ''})` : '';
-                return `<option value="${esc(s.name)}" ${spConflict ? 'disabled' : ''}>${esc(s.name)}${limitTag}${sp ? ` [${esc(sp.name)}]` : ''}${spConflict ? ` — ocupado por ${esc(spConflict.overlapping[0].grade)} ${esc(spConflict.overlapping[0].section)}` : ''}</option>`;
-              };
-              if (isFiltered && matched.length > 0) {
-                return `<optgroup label="★ Materias de ${esc(grade)}">${matched.map(renderSub).join('')}</optgroup><optgroup label="Otras materias">${others.map(renderSub).join('')}</optgroup>`;
-              }
-              return subjects.map(renderSub).join('');
-            })()}
+            ${buildAssignSubjectOptionsHtml()}
           </select>
         </div>
         <div class="field">
           <label for="ac-teacher">Docente disponible</label>
           <select id="ac-teacher" class="select">
             <option value="">Selecciona docente…</option>
-            ${teachers.map((tc) => {
-              const conflict = db.getTeacherConflict({ teacherId: tc.id, dayOfWeek: builderDay, startTime: slot.startTime, endTime: slot.endTime, ignoreGrade: grade, ignoreSection: section });
-              const load = db.getTeacherWeeklyPeriods(tc.id);
-              const atCap = tc.maxWeeklyPeriods && load >= tc.maxWeeklyPeriods;
-              return `<option value="${esc(tc.id)}" ${conflict || atCap ? 'disabled' : ''}>${esc(tc.fullName)} (${load}${tc.maxWeeklyPeriods ? `/${tc.maxWeeklyPeriods}` : ''})${conflict ? ` — ocupado en ${esc(conflict.grade)} ${esc(conflict.section)}` : atCap ? ' — tope alcanzado' : ''}</option>`;
-            }).join('')}
+            ${buildAssignTeacherOptionsHtml()}
           </select>
         </div>
         <details style="margin-bottom:0.75rem;">
@@ -2460,9 +2501,10 @@
             <div class="field"><label for="ac-end">Fin</label><input id="ac-end" type="time" class="input" value="${esc(slot.endTime)}" /></div>
           </div>
         </details>
-        <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.86rem;margin-bottom:0.9rem;">
+        <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.86rem;margin-bottom:0.75rem;">
           <input type="checkbox" id="ac-repeat" /> Repetir esta clase de lunes a viernes a la misma hora
         </label>
+        <div id="ac-warn-box" style="margin-bottom:0.75rem;"></div>
         <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
           <button type="button" class="btn" data-close-modal>Cancelar</button>
           <button type="submit" class="btn btn-primary">Asignar</button>
@@ -2471,28 +2513,46 @@
     `, (modal) => {
       const subSel = modal.querySelector('#ac-subject');
       const tchSel = modal.querySelector('#ac-teacher');
+      const startIn = modal.querySelector('#ac-start');
+      const endIn = modal.querySelector('#ac-end');
+      const repeatChk = modal.querySelector('#ac-repeat');
+      const warnBox = modal.querySelector('#ac-warn-box');
 
-      const formatTeacherOpt = (tc, selId) => {
-        const conflict = db.getTeacherConflict({ teacherId: tc.id, dayOfWeek: builderDay, startTime: slot.startTime, endTime: slot.endTime, ignoreGrade: grade, ignoreSection: section });
-        const load = db.getTeacherWeeklyPeriods(tc.id);
-        const atCap = tc.maxWeeklyPeriods && load >= tc.maxWeeklyPeriods;
-        const disabled = Boolean(conflict || atCap);
-        return `<option value="${esc(tc.id)}" ${selId === tc.id && !disabled ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(tc.fullName)} (${load}${tc.maxWeeklyPeriods ? `/${tc.maxWeeklyPeriods}` : ''})${conflict ? ` — ocupado en ${esc(conflict.grade)} ${esc(conflict.section)}` : atCap ? ' — tope alcanzado' : ''}</option>`;
-      };
-
-      const formatSubjectOpt = (s, selSub) => {
-        const spConflict = db.getSpecialSpaceConflict({ subjectName: s.name, dayOfWeek: builderDay, startTime: slot.startTime, endTime: slot.endTime, ignoreGrade: grade, ignoreSection: section });
-        const sp = db.getSpecialSpaceForSubject(s.name);
-        const curUnits = db.getSectionSubjectWeeklyUnits(grade, section, s.name);
-        const limitTag = s.weeklyPeriods ? ` (${curUnits}/${s.weeklyPeriods} sem${curUnits >= s.weeklyPeriods ? ' ✓' : ''})` : '';
-        return `<option value="${esc(s.name)}" ${selSub === s.name && !spConflict ? 'selected' : ''} ${spConflict ? 'disabled' : ''}>${esc(s.name)}${limitTag}${sp ? ` [${esc(sp.name)}]` : ''}${spConflict ? ` — ocupado por ${esc(spConflict.overlapping[0].grade)} ${esc(spConflict.overlapping[0].section)}` : ''}</option>`;
-      };
+      function updateAssignWarnings() {
+        const warns = [];
+        const subName = subSel.value;
+        const tid = tchSel.value;
+        if (subName && subName !== '__LIBRE__') {
+          const otherTeachers = Array.from(new Set(
+            db.state.schedules
+              .filter((x) => !x.isFree && x.grade === grade && x.section === section && String(x.subject || '').toLowerCase() === subName.toLowerCase() && x.teacherId && x.teacherId !== tid)
+              .map((x) => teachers.find((y) => y.id === x.teacherId)?.fullName)
+              .filter(Boolean)
+          ));
+          if (otherTeachers.length) {
+            warns.push(`Ya hay otro docente en <strong>${esc(subName)}</strong> (${esc(grade)} ${esc(section)}): <strong>${esc(otherTeachers.join(', '))}</strong>.`);
+          }
+          const subObj = db.getSubjectObj(subName);
+          if (subObj && subObj.weeklyPeriods) {
+            const curUnits = db.getSectionSubjectWeeklyUnits(grade, section, subObj.name);
+            const daysCount = repeatChk.checked ? t.getActiveSchoolDays(db.state.settings).length : 1;
+            const adding = db.getPeriodUnits(startIn.value, endIn.value) * daysCount;
+            if (curUnits + adding > subObj.weeklyPeriods) {
+              warns.push(`Superará los <strong>${subObj.weeklyPeriods} per/sem</strong> de ${esc(subObj.name)} (lleva ${curUnits}, sumarías ${adding}).`);
+            }
+          }
+        }
+        warnBox.innerHTML = warns.length
+          ? `<div class="alert-banner alert-warning" style="padding:0.55rem 0.75rem;font-size:0.78rem;flex-direction:column;gap:0.2rem;margin:0;">${warns.map((w) => `<span>⚠️ ${w}</span>`).join('')}</div>`
+          : '';
+      }
 
       function refreshModalTeachers() {
         const val = subSel.value;
         if (val === '__LIBRE__') {
           tchSel.disabled = true;
           tchSel.value = '';
+          updateAssignWarnings();
           return;
         }
         tchSel.disabled = false;
@@ -2510,8 +2570,9 @@
             nextT = '';
           }
         }
-        tchSel.innerHTML = `<option value="">Selecciona docente…</option>${buildTeacherOptionsHtml(db, val, nextT, formatTeacherOpt)}`;
+        tchSel.innerHTML = `<option value="">Selecciona docente…</option>${buildAssignTeacherOptionsHtml(val, nextT)}`;
         tchSel.value = nextT;
+        updateAssignWarnings();
       }
 
       function refreshModalSubjects() {
@@ -2524,12 +2585,17 @@
         } else if (assigned.length > 0 && prevSub && prevSub !== '__LIBRE__' && !assigned.some((s) => s.name === prevSub)) {
           nextSub = '';
         }
-        subSel.innerHTML = `<option value="">Selecciona materia…</option><option value="__LIBRE__" ${nextSub === '__LIBRE__' ? 'selected' : ''}>🕊️ Libre (sin clase)</option>${buildSubjectOptionsHtml(db, tid, nextSub, formatSubjectOpt)}`;
+        subSel.innerHTML = `<option value="">Selecciona materia…</option><option value="__LIBRE__" ${nextSub === '__LIBRE__' ? 'selected' : ''}>🕊️ Libre (sin clase)</option>${buildAssignSubjectOptionsHtml(nextSub, tid)}`;
         subSel.value = nextSub;
+        updateAssignWarnings();
       }
 
       subSel.addEventListener('change', refreshModalTeachers);
       tchSel.addEventListener('change', refreshModalSubjects);
+      startIn.addEventListener('change', updateAssignWarnings);
+      endIn.addEventListener('change', updateAssignWarnings);
+      repeatChk.addEventListener('change', updateAssignWarnings);
+      updateAssignWarnings();
       modal.querySelector('#assign-cell-form').addEventListener('submit', (e) => {
         e.preventDefault();
         if (subSel.value !== '__LIBRE__' && !tchSel.value) {
@@ -2580,31 +2646,162 @@
   function openBlockModal(ctx, sc) {
     const db = global.GoClassDB;
     const t = global.GoClassTime;
-    const tc = db.state.teachers.find((x) => x.id === sc.teacherId);
+    const teachers = db.state.teachers || [];
+    const tc = teachers.find((x) => x.id === sc.teacherId);
     const settings = db.state.settings;
+    const scDay = sc.dayOfWeek || 'lunes';
+
+    const buildEditTeacherOptions = (startVal, endVal, selTid) => {
+      const { explicit } = db.getTeachersForSubject(sc.subject || '');
+      const explicitIds = new Set(explicit.map((x) => x.id));
+      const suggested = [];
+      const rest = [];
+      for (const item of teachers) {
+        const load = db.getTeacherWeeklyPeriods(item.id);
+        if (item.id === sc.teacherId || load === 0 || explicitIds.has(item.id)) suggested.push(item);
+        else rest.push(item);
+      }
+      suggested.sort((a, b) => {
+        const la = db.getTeacherWeeklyPeriods(a.id);
+        const lb = db.getTeacherWeeklyPeriods(b.id);
+        if ((la === 0) !== (lb === 0)) return la === 0 ? -1 : 1;
+        if ((a.id === selTid) !== (b.id === selTid)) return a.id === selTid ? -1 : 1;
+        return String(a.fullName).localeCompare(String(b.fullName), 'es');
+      });
+      const renderOpt = (item) => {
+        const load = db.getTeacherWeeklyPeriods(item.id);
+        const conflict = db.state.schedules.find((other) => {
+          if (other.id === sc.id || other.isFree || other.teacherId !== item.id) return false;
+          if ((other.dayOfWeek || 'lunes') !== scDay) return false;
+          if (other.grade === sc.grade && other.section === sc.section) return false;
+          const s1 = t.parseHHMM(startVal) ?? 0;
+          const e1 = t.parseHHMM(endVal) ?? 0;
+          const s2 = t.parseHHMM(other.startTime) ?? 0;
+          const e2 = t.parseHHMM(other.endTime) ?? 0;
+          return s1 < e2 && e1 > s2;
+        });
+        const zeroTag = load === 0 ? ' · Pendiente' : '';
+        const confTag = conflict ? ` — ocupado en ${esc(conflict.grade)} ${esc(conflict.section)}` : '';
+        return `<option value="${esc(item.id)}" ${item.id === selTid ? 'selected' : ''}>${esc(item.fullName)} (${load}${item.maxWeeklyPeriods ? `/${item.maxWeeklyPeriods}` : ''})${zeroTag}${confTag}</option>`;
+      };
+      let html = '';
+      if (suggested.length) html += `<optgroup label="⏳ Pendientes / Sugeridos para ${esc(sc.subject)}">${suggested.map(renderOpt).join('')}</optgroup>`;
+      if (rest.length) html += `<optgroup label="Otros docentes">${rest.map(renderOpt).join('')}</optgroup>`;
+      return html;
+    };
 
     ctx.openModal(`
       <h3 style="margin-top:0;">${sc.isFree ? '🕊️ Período Libre' : esc(sc.subject)}</h3>
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.85rem;">
         ${gradePill(sc.grade, sc.section)}
-        <span class="badge badge-neutral">${esc(t.getDayLabel(sc.dayOfWeek || 'lunes'))}</span>
+        <span class="badge badge-neutral">${esc(t.getDayLabel(scDay))}</span>
         ${tc ? `<span class="badge badge-neutral">👩‍🏫 ${esc(tc.fullName)}</span>` : ''}
         ${sc.isDoublePeriod ? '<span class="badge badge-warning">⚡ Período Doble</span>' : ''}
       </div>
       <form id="block-edit-form">
+        ${!sc.isFree ? `
+          <div class="field">
+            <label for="be-teacher">Docente asignado</label>
+            <select id="be-teacher" class="select" required>
+              ${buildEditTeacherOptions(sc.startTime, sc.endTime, sc.teacherId)}
+            </select>
+          </div>
+        ` : ''}
         <div class="grid-2">
           <div class="field"><label>Hora inicio</label><input id="be-start" type="time" class="input" value="${esc(sc.startTime)}" min="${esc(settings.schoolStartTime)}" max="${esc(settings.schoolEndTime)}" required /></div>
           <div class="field"><label>Hora fin</label><input id="be-end" type="time" class="input" value="${esc(sc.endTime)}" min="${esc(settings.schoolStartTime)}" max="${esc(settings.schoolEndTime)}" required /></div>
         </div>
+        <div id="be-warn-box" style="margin-bottom:0.75rem;"></div>
         <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
           <button type="button" id="be-delete" class="btn btn-danger">Quitar del horario</button>
           <div style="display:flex;gap:0.5rem;">
             <button type="button" class="btn" data-close-modal>Cancelar</button>
-            <button type="submit" class="btn btn-primary">Guardar horas</button>
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
           </div>
         </div>
       </form>
     `, (modal) => {
+      const teacherSel = modal.querySelector('#be-teacher');
+      const startEl = modal.querySelector('#be-start');
+      const endEl = modal.querySelector('#be-end');
+      const warnBox = modal.querySelector('#be-warn-box');
+
+      const updateBlockWarnings = () => {
+        const warns = [];
+        const sVal = startEl.value;
+        const eVal = endEl.value;
+        const sMin = t.parseHHMM(sVal);
+        const eMin = t.parseHHMM(eVal);
+        const recS = t.parseHHMM(settings.recessStartTime);
+        const recE = t.parseHHMM(settings.recessEndTime);
+        if (sMin !== null && eMin !== null && eMin > sMin) {
+          if (recS !== null && recE !== null && sMin < recE && eMin > recS) {
+            warns.push(`Choca con el recreo (${esc(settings.recessStartTime)}–${esc(settings.recessEndTime)}).`);
+          }
+          const secOverlap = db.state.schedules.find((other) => {
+            if (other.id === sc.id || other.grade !== sc.grade || other.section !== sc.section || (other.dayOfWeek || 'lunes') !== scDay) return false;
+            const oS = t.parseHHMM(other.startTime) ?? 0;
+            const oE = t.parseHHMM(other.endTime) ?? 0;
+            return sMin < oE && eMin > oS;
+          });
+          if (secOverlap) {
+            warns.push(`Choca en esta sección con <strong>${esc(secOverlap.subject)}</strong> (${esc(secOverlap.startTime)}–${esc(secOverlap.endTime)}).`);
+          }
+        }
+        if (teacherSel) {
+          const tid = teacherSel.value;
+          const chosen = teachers.find((x) => x.id === tid);
+          if (sMin !== null && eMin !== null && eMin > sMin) {
+            const tConf = db.state.schedules.find((other) => {
+              if (other.id === sc.id || other.isFree || other.teacherId !== tid || (other.dayOfWeek || 'lunes') !== scDay) return false;
+              if (other.grade === sc.grade && other.section === sc.section) return false;
+              const oS = t.parseHHMM(other.startTime) ?? 0;
+              const oE = t.parseHHMM(other.endTime) ?? 0;
+              return sMin < oE && eMin > oS;
+            });
+            if (tConf) {
+              warns.push(`El docente ya tiene clase en <strong>${esc(tConf.grade)} · ${esc(tConf.section)}</strong> (${esc(tConf.startTime)}–${esc(tConf.endTime)}).`);
+            }
+          }
+          if (chosen && chosen.maxWeeklyPeriods) {
+            const oldUnits = sc.teacherId === tid ? db.getPeriodUnits(sc.startTime, sc.endTime) : 0;
+            const curLoad = db.getTeacherWeeklyPeriods(tid) - oldUnits;
+            const addUnits = db.getPeriodUnits(sVal, eVal);
+            if (curLoad + addUnits > Number(chosen.maxWeeklyPeriods)) {
+              warns.push(`Superará el tope semanal de ${esc(chosen.fullName)} (${curLoad + addUnits}/${chosen.maxWeeklyPeriods}).`);
+            }
+          }
+          const otherSectionTeachers = Array.from(new Set(
+            db.state.schedules
+              .filter((other) => other.id !== sc.id && !other.isFree && other.grade === sc.grade && other.section === sc.section && String(other.subject || '').toLowerCase() === String(sc.subject || '').toLowerCase() && other.teacherId && other.teacherId !== tid)
+              .map((other) => teachers.find((y) => y.id === other.teacherId)?.fullName)
+              .filter(Boolean)
+          ));
+          if (otherSectionTeachers.length) {
+            warns.push(`En otros días de esta misma clase sigue asignado: <strong>${esc(otherSectionTeachers.join(', '))}</strong>.`);
+          }
+        }
+        warnBox.innerHTML = warns.length
+          ? `<div class="alert-banner alert-warning" style="padding:0.55rem 0.75rem;font-size:0.78rem;flex-direction:column;gap:0.2rem;margin:0;">${warns.map((w) => `<span>⚠️ ${w}</span>`).join('')}</div>`
+          : '';
+      };
+
+      if (teacherSel) {
+        const refreshEditTeachers = () => {
+          const curVal = teacherSel.value;
+          teacherSel.innerHTML = buildEditTeacherOptions(startEl.value, endEl.value, curVal);
+          teacherSel.value = curVal;
+          updateBlockWarnings();
+        };
+        teacherSel.addEventListener('change', updateBlockWarnings);
+        startEl.addEventListener('change', refreshEditTeachers);
+        endEl.addEventListener('change', refreshEditTeachers);
+      } else {
+        startEl.addEventListener('change', updateBlockWarnings);
+        endEl.addEventListener('change', updateBlockWarnings);
+      }
+      updateBlockWarnings();
+
       modal.querySelector('#be-delete').addEventListener('click', () => {
         db.deleteSchedule(sc.id);
         ctx.closeModal();
@@ -2614,10 +2811,15 @@
       modal.querySelector('#block-edit-form').addEventListener('submit', (e) => {
         e.preventDefault();
         try {
-          db.updateScheduleHours(sc.id, modal.querySelector('#be-start').value, modal.querySelector('#be-end').value);
+          db.updateScheduleHours(
+            sc.id,
+            startEl.value,
+            endEl.value,
+            teacherSel ? teacherSel.value : undefined
+          );
           ctx.closeModal();
           ctx.render();
-          ctx.toast('Horas actualizadas.');
+          ctx.toast('Bloque actualizado.');
         } catch (err) {
           ctx.toast(err.message);
         }
