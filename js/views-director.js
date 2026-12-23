@@ -57,7 +57,74 @@
     const assignedTeacherIds = new Set(
       (state.schedules || []).filter((sc) => !sc.isFree && sc.teacherId).map((sc) => sc.teacherId)
     );
-    const teachersWithoutSchedule = (state.teachers || []).filter((tc) => !assignedTeacherIds.has(tc.id));
+    const teachersNoSubjects = (state.teachers || []).filter(
+      (tc) => !assignedTeacherIds.has(tc.id) && (!Array.isArray(tc.subjects) || !tc.subjects.some(Boolean))
+    );
+    const teachersNoSchedule = (state.teachers || []).filter(
+      (tc) => !assignedTeacherIds.has(tc.id) && Array.isArray(tc.subjects) && tc.subjects.some(Boolean)
+    );
+    const subjectsNoTeacher = (state.subjects || []).filter(
+      (s) => db.getTeachersForSubject(s.name).explicit.length === 0
+    );
+    const subjectsNoPeriods = (state.subjects || []).filter(
+      (s) => !(Number(s.weeklyPeriods) > 0)
+    );
+    const sectionsNoStudents = db.getAllSections().filter(
+      (sec) => !(state.students || []).some((st) => st.grade === sec.grade && st.section === sec.section)
+    );
+
+    const directorPendingItems = [];
+    if (teachersNoSubjects.length > 0) {
+      directorPendingItems.push({
+        id: 'teachers-no-subs',
+        title: teachersNoSubjects.length === 1 ? '1 docente sin materias' : `${teachersNoSubjects.length} docentes sin materias`,
+        detailItems: teachersNoSubjects.map((tc) => tc.fullName),
+        actionLabel: 'Asignar materias →',
+        targetTab: 'director-config',
+        targetCfg: 'teachers'
+      });
+    }
+    if (teachersNoSchedule.length > 0) {
+      directorPendingItems.push({
+        id: 'teachers-no-sched',
+        title: teachersNoSchedule.length === 1 ? '1 docente sin horario' : `${teachersNoSchedule.length} docentes sin horario`,
+        detailItems: teachersNoSchedule.map((tc) => `${tc.fullName} (${tc.subjects.filter(Boolean).join(', ')})`),
+        actionLabel: 'Asignar horario →',
+        targetTab: 'director-config',
+        targetCfg: 'schedule'
+      });
+    }
+    if (subjectsNoTeacher.length > 0) {
+      directorPendingItems.push({
+        id: 'subjects-no-teacher',
+        title: subjectsNoTeacher.length === 1 ? '1 materia sin docente' : `${subjectsNoTeacher.length} materias sin docente`,
+        detailItems: subjectsNoTeacher.map((s) => s.name),
+        actionLabel: 'Ir a Materias →',
+        targetTab: 'director-config',
+        targetCfg: 'subjects'
+      });
+    }
+    if (subjectsNoPeriods.length > 0) {
+      directorPendingItems.push({
+        id: 'subjects-no-periods',
+        title: subjectsNoPeriods.length === 1 ? '1 materia sin períodos/sem' : `${subjectsNoPeriods.length} materias sin períodos/sem`,
+        detailItems: subjectsNoPeriods.map((s) => s.name),
+        actionLabel: 'Definir períodos →',
+        targetTab: 'director-config',
+        targetCfg: 'subjects'
+      });
+    }
+    if (sectionsNoStudents.length > 0) {
+      directorPendingItems.push({
+        id: 'sections-no-students',
+        title: sectionsNoStudents.length === 1 ? '1 sección sin estudiantes' : `${sectionsNoStudents.length} secciones sin estudiantes`,
+        detailItems: sectionsNoStudents.map((sec) => `${sec.grade} · ${sec.section}`),
+        actionLabel: 'Ir a Estudiantes →',
+        targetTab: 'director-students',
+        targetCfg: ''
+      });
+    }
+    const totalPendingCount = directorPendingItems.reduce((sum, it) => sum + it.detailItems.length, 0);
     const ico = (name, size = 15) => (global.GoClassIcons ? global.GoClassIcons.icon(name, size) : '');
     const scn = (name, size = 84) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
     const hasRooms = (state.rooms || []).length > 0;
@@ -94,26 +161,42 @@
         </section>
       ` : ''}
 
-      ${!needsInitialAcademicSetup && teachersWithoutSchedule.length > 0 ? (() => {
-        const hasNoSubs = teachersWithoutSchedule.some((tc) => !Array.isArray(tc.subjects) || tc.subjects.length === 0);
-        return `
-        <section class="alert-banner alert-warning" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
-          <div style="min-width:200px;flex:1;">
-            <strong>${ico('calendar', 14)} ${teachersWithoutSchedule.length === 1 ? '1 docente pendiente de horario' : `${teachersWithoutSchedule.length} docentes pendientes de horario`}</strong>
-            <div style="font-size:0.8rem;opacity:0.9;margin-top:0.2rem;">
-              ${teachersWithoutSchedule.slice(0, 4).map((tc) => {
-                const subs = Array.isArray(tc.subjects) && tc.subjects.length ? ` (${tc.subjects.join(', ')})` : ' (sin materias asignadas)';
-                return esc(tc.fullName + subs);
-              }).join(' · ')}${teachersWithoutSchedule.length > 4 ? ` y ${teachersWithoutSchedule.length - 4} más` : ''}
-            </div>
+      ${!needsInitialAcademicSetup && directorPendingItems.length > 0 ? `
+        <details class="card" open style="padding:0.75rem 0.95rem;margin-bottom:0.95rem;border-left:4px solid #f59e0b;">
+          <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;">
+            <span style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.92rem;">
+              ${ico('alert', 15)} Pendientes de Dirección
+              <span class="badge badge-warning">${totalPendingCount}</span>
+            </span>
+            <span style="font-size:0.76rem;color:var(--text-muted);font-weight:700;">Ver / Ocultar ▾</span>
+          </summary>
+          <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:0.7rem;">
+            ${directorPendingItems.map((item) => {
+              const preview = item.detailItems.slice(0, 3).map((d) => esc(d)).join(' · ');
+              const hasMore = item.detailItems.length > 3;
+              return `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.65rem;flex-wrap:wrap;padding:0.55rem 0.7rem;border-radius:10px;background:var(--surface-muted);border:1px solid var(--border);">
+                  <div style="min-width:200px;flex:1;">
+                    <div style="font-weight:750;font-size:0.84rem;">${esc(item.title)}</div>
+                    <div style="font-size:0.77rem;color:var(--text-muted);margin-top:0.12rem;">
+                      ${preview}${hasMore ? ` y ${item.detailItems.length - 3} más` : ''}
+                    </div>
+                    ${hasMore ? `
+                      <details style="margin-top:0.25rem;">
+                        <summary style="cursor:pointer;font-size:0.73rem;font-weight:700;color:var(--brand-primary);list-style:none;">Ver los ${item.detailItems.length} ▾</summary>
+                        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.45;">
+                          ${item.detailItems.map((d) => esc(d)).join(' · ')}
+                        </div>
+                      </details>
+                    ` : ''}
+                  </div>
+                  <button type="button" class="btn btn-sm btn-primary" data-pending-tab="${esc(item.targetTab)}" data-pending-cfg="${esc(item.targetCfg)}">${esc(item.actionLabel)}</button>
+                </div>
+              `;
+            }).join('')}
           </div>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-            ${hasNoSubs ? `<button type="button" id="go-to-pending-teachers" class="btn btn-sm">Ir a Docentes</button>` : ''}
-            <button type="button" id="go-to-pending-schedules" class="btn btn-sm btn-primary">Asignar en Horarios →</button>
-          </div>
-        </section>
-      `;
-      })() : ''}
+        </details>
+      ` : ''}
 
       <div class="grid-3 kpi-strip">
         <div class="card kpi-card" style="--kpi-accent:#3b82f6;">
@@ -533,27 +616,19 @@
       });
     }
 
-    const pendingTeachersBtn = container.querySelector('#go-to-pending-teachers');
-    if (pendingTeachersBtn) {
-      pendingTeachersBtn.addEventListener('click', () => {
-        if (global.GoClassScheduleViews?.openConfigSection) {
-          global.GoClassScheduleViews.openConfigSection('teachers');
+    container.querySelectorAll('[data-pending-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.pendingTab;
+        const cfg = btn.dataset.pendingCfg;
+        if (cfg && global.GoClassScheduleViews?.openConfigSection) {
+          global.GoClassScheduleViews.openConfigSection(cfg);
         }
-        ctx.session.activeTab = 'director-config';
-        ctx.render();
-      });
-    }
-
-    const pendingSchedBtn = container.querySelector('#go-to-pending-schedules');
-    if (pendingSchedBtn) {
-      pendingSchedBtn.addEventListener('click', () => {
-        if (global.GoClassScheduleViews?.openConfigSection) {
-          global.GoClassScheduleViews.openConfigSection('schedule');
+        if (tab) {
+          ctx.session.activeTab = tab;
+          ctx.render();
         }
-        ctx.session.activeTab = 'director-config';
-        ctx.render();
       });
-    }
+    });
 
     const dirCopyBtn = container.querySelector('#dir-copy-school-link');
     if (dirCopyBtn) {
