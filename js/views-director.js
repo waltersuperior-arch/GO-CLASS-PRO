@@ -592,17 +592,20 @@
       });
     }
 
-    // Abrir automáticamente el Asistente Guiado solo en la primera entrada del Director
-    if (needsInitialAcademicSetup && !state.settings.wizardDismissed && ctx.session.role === 'director') {
+    // Abrir automáticamente el Asistente Guiado solo en la primera entrada del Director (por usuario/dispositivo)
+    const dirWizDone = global.GoClassWizard?.isWizardDone ? global.GoClassWizard.isWizardDone('director', ctx) : Boolean(state.settings.wizardDismissed);
+    if (needsInitialAcademicSetup && !dirWizDone && ctx.session.role === 'director') {
       setTimeout(() => {
-        if (!db.state.settings.wizardDismissed && document.getElementById('modal-root')?.classList.contains('hidden')) {
+        const stillPending = global.GoClassWizard?.isWizardDone ? !global.GoClassWizard.isWizardDone('director', ctx) : !db.state.settings.wizardDismissed;
+        if (stillPending && document.getElementById('modal-root')?.classList.contains('hidden')) {
           global.GoClassWizard.openSetupWizard(ctx, 0);
         }
       }, 150);
-    } else if (!state.settings.wizardDismissed && ctx.session.role === 'director' && !global.__goClassTourActive && global.GoClassWizard?.startDirectorSpotlight) {
+    } else if (!dirWizDone && ctx.session.role === 'director' && !global.__goClassTourActive && global.GoClassWizard?.startDirectorSpotlight) {
       setTimeout(() => {
-        if (!db.state.settings.wizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
-          db.updateSettings({ wizardDismissed: true });
+        const stillPending = global.GoClassWizard?.isWizardDone ? !global.GoClassWizard.isWizardDone('director', ctx) : !db.state.settings.wizardDismissed;
+        if (stillPending && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          global.GoClassWizard?.markWizardDone?.('director', ctx);
           global.GoClassWizard.startDirectorSpotlight(ctx, { allowClose: false });
         }
       }, 180);
@@ -658,8 +661,10 @@
     const annualBtn = container.querySelector('#open-annual-editor-from-dir');
     if (annualBtn) {
       annualBtn.addEventListener('click', () => {
-        global.GoClassScheduleViews.openAnnualEditor();
-        ctx.session.activeTab = 'director-teachers';
+        if (global.GoClassScheduleViews?.openConfigSection) {
+          global.GoClassScheduleViews.openConfigSection('schedule');
+        }
+        ctx.session.activeTab = 'director-config';
         ctx.render();
       });
     }

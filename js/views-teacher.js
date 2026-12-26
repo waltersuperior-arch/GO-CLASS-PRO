@@ -86,11 +86,13 @@
     const P = global.GoClassPrint;
     const state = db.state;
     const settings = state.settings;
-    // Abrir automáticamente el Asistente Guiado en la primera entrada del Docente (antes de cualquier return)
-    if (!settings?.teacherWizardDismissed && ctx.session.role === 'teacher' && !global.__goClassTourActive && global.GoClassWizard?.openTeacherWizard) {
+    // Abrir automáticamente el Asistente Guiado en la primera entrada del Docente (por usuario/dispositivo)
+    const tcWizDone = global.GoClassWizard?.isWizardDone ? global.GoClassWizard.isWizardDone('teacher', ctx) : Boolean(settings?.teacherWizardDismissed);
+    if (!tcWizDone && ctx.session.role === 'teacher' && !global.__goClassTourActive && global.GoClassWizard?.openTeacherWizard) {
       setTimeout(() => {
-        if (!db.state.settings?.teacherWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
-          global.GoClassWizard.openTeacherWizard(ctx);
+        const stillPending = global.GoClassWizard?.isWizardDone ? !global.GoClassWizard.isWizardDone('teacher', ctx) : !db.state.settings?.teacherWizardDismissed;
+        if (stillPending && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          global.GoClassWizard.openTeacherWizard(ctx, { allowClose: false });
         }
       }, 180);
     }

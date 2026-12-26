@@ -28,11 +28,13 @@
           (!lockedSection || s.section.toLowerCase() === lockedSection.toLowerCase())
         )
       : allStudents;
-    // Abrir automáticamente el Asistente Guiado en la primera entrada del Estudiante (antes de cualquier return)
-    if (!state.settings?.studentWizardDismissed && ctx.session.role === 'student' && !global.__goClassTourActive && global.GoClassWizard?.openStudentWizard) {
+    // Abrir automáticamente el Asistente Guiado en la primera entrada del Estudiante (por usuario/dispositivo)
+    const stWizDone = global.GoClassWizard?.isWizardDone ? global.GoClassWizard.isWizardDone('student', ctx) : Boolean(state.settings?.studentWizardDismissed);
+    if (!stWizDone && ctx.session.role === 'student' && !global.__goClassTourActive && global.GoClassWizard?.openStudentWizard) {
       setTimeout(() => {
-        if (!db.state.settings?.studentWizardDismissed && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
-          global.GoClassWizard.openStudentWizard(ctx);
+        const stillPending = global.GoClassWizard?.isWizardDone ? !global.GoClassWizard.isWizardDone('student', ctx) : !db.state.settings?.studentWizardDismissed;
+        if (stillPending && !global.__goClassTourActive && document.getElementById('modal-root')?.classList.contains('hidden')) {
+          global.GoClassWizard.openStudentWizard(ctx, { allowClose: false });
         }
       }, 180);
     }
@@ -62,10 +64,15 @@
           <div class="empty-state">
             ${scn('empty-schedule', 104)}
             <h3 style="margin-top:0;">${hasAnyStudents ? 'Tu cuenta aún no está vinculada' : 'Aún no hay estudiantes registrados'}</h3>
-            <p>${hasAnyStudents ? 'Pide en Dirección que vinculen tu ficha para ver tu horario, tus tareas y tu carné QR.' : 'Cuando Dirección registre a los estudiantes, aquí verás tu carné QR, tu horario y tus tareas.'}</p>
+            <p>${hasAnyStudents ? 'Vincula tu ficha para ver tu horario, tus tareas y tu carné QR.' : 'Cuando Dirección registre a los estudiantes, aquí verás tu carné QR, tu horario y tus tareas.'}</p>
+            ${hasAnyStudents && ctx.session.role === 'student' ? `<button type="button" id="open-student-link-btn" class="btn btn-primary" style="margin-top:0.65rem;">Vincular mi perfil</button>` : ''}
           </div>
         </div>
       `;
+      const linkBtn = container.querySelector('#open-student-link-btn');
+      if (linkBtn) {
+        linkBtn.addEventListener('click', () => global.GoClassWizard?.openStudentWizard?.(ctx));
+      }
       return;
     }
 

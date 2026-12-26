@@ -12,6 +12,38 @@
   const TOTAL_STEPS = 7;
   const GRADE_SUGGESTIONS = ['1ro Básico', '2do Básico', '3ro Básico', '4to Bachillerato', '5to Bachillerato', '4to Perito', '5to Perito', '6to Perito'];
 
+  function wizardStorageKey(role, ctx) {
+    const tenant = global.GoClassDB?.state?.tenantId || 'default';
+    const isTester = Boolean(ctx?.session?.isTester || global.__goClassTesterMode);
+    if (isTester) return `goclass_tester_wiz_done_${tenant}_${role}`;
+    const uid = String(ctx?.session?.userId || ctx?.session?.email || 'anon').trim().toLowerCase();
+    return `goclass_wiz_done_v1_${tenant}_${role}_${uid}`;
+  }
+
+  function isWizardDone(role, ctx) {
+    try {
+      const key = wizardStorageKey(role, ctx);
+      const store = (ctx?.session?.isTester || global.__goClassTesterMode) ? sessionStorage : localStorage;
+      return store.getItem(key) === '1';
+    } catch (_) { return false; }
+  }
+
+  function markWizardDone(role, ctx) {
+    try {
+      const key = wizardStorageKey(role, ctx);
+      const store = (ctx?.session?.isTester || global.__goClassTesterMode) ? sessionStorage : localStorage;
+      store.setItem(key, '1');
+    } catch (_) {}
+  }
+
+  function resetTesterWizards() {
+    try {
+      Object.keys(sessionStorage).forEach((k) => {
+        if (k.startsWith('goclass_tester_wiz_done_')) sessionStorage.removeItem(k);
+      });
+    } catch (_) {}
+  }
+
   function addMinutesHHMM(hhmm, deltaMin) {
     const t = global.GoClassTime;
     const base = t.parseHHMM(hhmm);
@@ -45,7 +77,7 @@
     let showSpecialForm = false;
 
     function dismissAndClose(goToSchedule = false) {
-      db.updateSettings({ wizardDismissed: true });
+      markWizardDone('director', ctx);
       ctx.closeModal();
       if (goToSchedule) {
         if (global.GoClassScheduleViews?.openConfigSection) {
@@ -875,7 +907,8 @@
     draw();
   }
 
-  function openTeacherWizard(ctx) {
+  function openTeacherWizard(ctx, opts = {}) {
+    const allowClose = opts.allowClose !== false;
     const db = global.GoClassDB;
     const L = global.GoClassListen;
     const total = 1;
@@ -907,7 +940,7 @@
 
       const topHtml = step === 0 ? `
         <div class="duo-stage-top" style="display:flex;justify-content:flex-end;">
-          <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>
+          ${allowClose ? `<button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>` : ''}
         </div>
       ` : `
         <div class="duo-stage-top">
@@ -915,7 +948,7 @@
             <button type="button" id="twiz-prev-top" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">←</button>
             <div class="wiz-duo-progress"><div class="wiz-duo-bar" style="width:${pct}%;"></div></div>
             <span style="font-size:0.8rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${total}</span>
-            <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
+            ${allowClose ? `<button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>` : ''}
           </div>
         </div>
       `;
@@ -940,7 +973,7 @@
           </p>
         `;
         footer = `
-          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          ${allowClose ? `<button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>` : `<span></span>`}
           <button type="button" id="twiz-start" class="btn-duo-cta">Continuar</button>
         `;
       } else if (step === 1) {
@@ -1125,7 +1158,7 @@
             modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
             setTimeout(() => {
               if (!needsInfo) {
-                db.updateSettings({ teacherWizardDismissed: true });
+                markWizardDone('teacher', ctx);
                 startTeacherSpotlight(ctx, { allowClose: false });
               } else {
                 step = 1;
@@ -1140,13 +1173,13 @@
         if (prev) prev.addEventListener('click', () => { step--; draw(); });
         const next = modal.querySelector('#twiz-next');
         if (next) next.addEventListener('click', () => {
-          db.updateSettings({ teacherWizardDismissed: true });
+          markWizardDone('teacher', ctx);
           startTeacherSpotlight(ctx, { allowClose: false });
         });
         const done = modal.querySelector('#twiz-done');
         if (done) {
           done.addEventListener('click', () => {
-            db.updateSettings({ teacherWizardDismissed: true });
+            markWizardDone('teacher', ctx);
             ctx.closeModal();
             ctx.render();
           });
@@ -1154,7 +1187,7 @@
         const liveBtn = modal.querySelector('#twiz-live-tour');
         if (liveBtn) {
           liveBtn.addEventListener('click', () => {
-            db.updateSettings({ teacherWizardDismissed: true });
+            markWizardDone('teacher', ctx);
             startTeacherSpotlight(ctx, { allowClose: false });
           });
         }
@@ -1227,7 +1260,8 @@
     draw();
   }
 
-  function openStudentWizard(ctx) {
+  function openStudentWizard(ctx, opts = {}) {
+    const allowClose = opts.allowClose !== false;
     const db = global.GoClassDB;
     const L = global.GoClassListen;
     const total = 1;
@@ -1258,7 +1292,7 @@
 
       const topHtml = step === 0 ? `
         <div class="duo-stage-top" style="display:flex;justify-content:flex-end;">
-          <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>
+          ${allowClose ? `<button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.65rem;">✕</button>` : ''}
         </div>
       ` : `
         <div class="duo-stage-top">
@@ -1266,7 +1300,7 @@
             <button type="button" id="swiz-prev-top" class="btn btn-sm" style="min-height:34px;padding:0.2rem 0.6rem;">←</button>
             <div class="wiz-duo-progress"><div class="wiz-duo-bar" style="width:${pct}%;"></div></div>
             <span style="font-size:0.8rem;font-weight:800;color:var(--text-muted);font-variant-numeric:tabular-nums;">${step}/${total}</span>
-            <button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>
+            ${allowClose ? `<button type="button" class="btn btn-sm" data-close-modal style="min-height:34px;padding:0.2rem 0.6rem;">✕</button>` : ''}
           </div>
         </div>
       `;
@@ -1291,7 +1325,7 @@
           </p>
         `;
         footer = `
-          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          ${allowClose ? `<button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>` : `<span></span>`}
           <button type="button" id="swiz-start" class="btn-duo-cta">Continuar</button>
         `;
       } else if (step === 1) {
@@ -1471,7 +1505,7 @@
             modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
             setTimeout(() => {
               if (!needsInfo) {
-                db.updateSettings({ studentWizardDismissed: true });
+                markWizardDone('student', ctx);
                 startStudentSpotlight(ctx, { allowClose: false });
               } else {
                 step = 1;
@@ -1486,13 +1520,13 @@
         if (prev) prev.addEventListener('click', () => { step--; draw(); });
         const next = modal.querySelector('#swiz-next');
         if (next) next.addEventListener('click', () => {
-          db.updateSettings({ studentWizardDismissed: true });
+          markWizardDone('student', ctx);
           startStudentSpotlight(ctx, { allowClose: false });
         });
         const done = modal.querySelector('#swiz-done');
         if (done) {
           done.addEventListener('click', () => {
-            db.updateSettings({ studentWizardDismissed: true });
+            markWizardDone('student', ctx);
             ctx.closeModal();
             ctx.render();
           });
@@ -1500,7 +1534,7 @@
         const liveBtn = modal.querySelector('#swiz-live-tour');
         if (liveBtn) {
           liveBtn.addEventListener('click', () => {
-            db.updateSettings({ studentWizardDismissed: true });
+            markWizardDone('student', ctx);
             startStudentSpotlight(ctx, { allowClose: false });
           });
         }
@@ -2302,13 +2336,6 @@
           { color: '#22c55e', label: 'Escaneo correcto = Presente al instante' },
           { color: '#ef4444', label: 'Sin escaneo = Ausencia registrada' }
         ]
-      },
-      {
-        mood: 'hello',
-        selector: '#open-role-guide-btn',
-        skipIfMissing: true,
-        title: 'Guía disponible',
-        text: 'Cuando quieras repetir este recorrido, toca el botón Guía en la barra superior.'
       }
     ], opts);
   }
@@ -2608,5 +2635,5 @@
     draw();
   }
 
-  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openTeacherPractice, openStudentPractice, openRoleGuide, startTeacherSpotlight, startStudentSpotlight, startDirectorSpotlight, startSpotlightTour };
+  global.GoClassWizard = { openSetupWizard, openTeacherWizard, openStudentWizard, openTeacherPractice, openStudentPractice, openRoleGuide, startTeacherSpotlight, startStudentSpotlight, startDirectorSpotlight, startSpotlightTour, isWizardDone, markWizardDone, resetTesterWizards };
 })(window);

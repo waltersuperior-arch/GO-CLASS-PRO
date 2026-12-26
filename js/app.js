@@ -949,11 +949,7 @@
           const email = 'invitado@tester.local';
           const role = modal.querySelector('#gt-role').value;
           beginTesterSandbox();
-          if (db.state && db.state.settings) {
-            if (role === 'director') db.state.settings.wizardDismissed = false;
-            if (role === 'teacher') db.state.settings.teacherWizardDismissed = false;
-            if (role === 'student') db.state.settings.studentWizardDismissed = false;
-          }
+          global.GoClassWizard?.resetTesterWizards?.();
           closeModal();
           if (role === 'teacher') {
             openTeacherOnboardingModal({ email, fullName: 'Docente Invitado' });

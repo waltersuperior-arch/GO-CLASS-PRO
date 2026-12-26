@@ -247,7 +247,7 @@
       ];
     }
 
-    if (tab === 'director-students') {
+    if (tab === 'director-students' || (tab === 'director-config' && global.__goClassConfigSubView === 'students')) {
       const studentsGuide = {
         actionLabel: 'Guía rápida',
         actionFn: () => global.GoClassWizard && global.GoClassWizard.openRoleGuide(ctx, 'director')
