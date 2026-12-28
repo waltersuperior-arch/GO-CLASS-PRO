@@ -499,8 +499,55 @@
     render();
   }
 
+  const DEMO_START_KEY = 'goclass_free_demo_start_v1';
+  const DEMO_DAYS = 7;
+
+  function getDemoStatus() {
+    let startIso = '';
+    try {
+      startIso = localStorage.getItem(DEMO_START_KEY) || '';
+      if (!startIso) {
+        startIso = new Date().toISOString();
+        localStorage.setItem(DEMO_START_KEY, startIso);
+      }
+    } catch (_) {
+      startIso = new Date().toISOString();
+    }
+    const startMs = Date.parse(startIso) || Date.now();
+    const elapsedDays = Math.max(0, Math.floor((Date.now() - startMs) / 86400000));
+    const daysLeft = Math.max(0, DEMO_DAYS - elapsedDays);
+    return { startIso, daysLeft, expired: daysLeft <= 0 };
+  }
+
+  function startFreeDemo() {
+    const st = getDemoStatus();
+    if (st.expired) {
+      authView.classList.remove('hidden');
+      openModal(`
+        <h3 style="margin-top:0;">Tu prueba gratuita de 7 días finalizó</h3>
+        <p style="font-size:0.9rem;color:var(--text-muted);line-height:1.5;">
+          Ya conociste cómo funciona GO CLASS. Activa el <strong>Plan Completo</strong> para usar el Horario Automático sin límites, sincronización en la nube, carnés QR y marca de tu colegio.
+        </p>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:flex-end;margin-top:1rem;">
+          <a href="./planes.html" class="btn btn-sm" style="text-decoration:none;">Ver Planes</a>
+          <a href="https://wa.me/50235152406?text=${encodeURIComponent('Hola, terminé mi prueba de 7 días y quiero activar el Plan Completo de GO CLASS.')}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">Activar por WhatsApp (3515-2406)</a>
+          <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+        </div>
+      `);
+      return;
+    }
+    global.__goClassDemoMode = true;
+    db.switchTenant('demo-prueba-libre');
+    if (!db.state.branding?.schoolName || db.state.branding.schoolName === 'GO CLASS') {
+      db.updateBranding({ schoolName: 'Mi Colegio (Prueba)' });
+    }
+    enterRole('director', { email: 'prueba@goclass.local', isDemo: true });
+    toast(`Prueba Libre activa · te quedan ${st.daysLeft} día(s). Guardado solo en este dispositivo.`);
+  }
+
   function logoutToRoleSelect() {
     const wasTester = Boolean(session.isTester || global.__goClassTesterMode);
+    global.__goClassDemoMode = false;
     session.role = null;
     session.activeTab = null;
     session.userId = null;
@@ -653,13 +700,15 @@
     mainContent.classList.remove('is-tab-entering');
 
     const isTesterNow = Boolean(session.isTester || global.__goClassTesterMode);
+    const isDemoNow = Boolean(global.__goClassDemoMode);
     document.getElementById('topbar-role-badge').textContent =
+      isDemoNow ? `${roleLabel(session.role)} · Prueba Libre` :
       isTesterNow ? `${roleLabel(session.role)} · Tester` :
       (db.isMasterEmail(session.email) && session.role === 'admin') ? 'Hola Master' : roleLabel(session.role);
     const masterSwitch = document.getElementById('master-mode-switcher');
     if (masterSwitch) {
-      const isMaster = !isTesterNow && db.isMasterEmail(session.email) && !session.veyon;
-      const canShowSwitch = (isMaster || isTesterNow) && !session.veyon;
+      const isMaster = !isTesterNow && !isDemoNow && db.isMasterEmail(session.email) && !session.veyon;
+      const canShowSwitch = (isMaster || isTesterNow) && !session.veyon && !isDemoNow;
       masterSwitch.classList.toggle('hidden', !canShowSwitch);
       const adminOpt = masterSwitch.querySelector('option[value="admin"]');
       if (adminOpt) adminOpt.hidden = isTesterNow && !db.isMasterEmail(session.email);
@@ -694,6 +743,29 @@
       sound: GoClassSound
     };
 
+    if (!isDemoNow && !isTesterNow && session.role !== 'admin' && !db.isMasterEmail(session.email) && db.isSubscriptionExpired()) {
+      const subInfo = db.getSubscriptionInfo();
+      const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const schoolTitle = escHtml(db.state.branding?.schoolName || 'tu establecimiento');
+      mainContent.innerHTML = `
+        <section class="card" style="max-width:560px;margin:2rem auto;padding:1.6rem;text-align:center;">
+          <h2 style="margin:0 0 0.5rem;">Suscripción vencida</h2>
+          <p style="margin:0 0 1.1rem;color:var(--text-muted);font-size:0.94rem;line-height:1.5;">
+            El acceso de <strong>${schoolTitle}</strong> venció el <strong>${escHtml(subInfo.planExpiresAt)}</strong>. Tus datos siguen guardados y no se han borrado.
+          </p>
+          ${session.role === 'director' ? `
+            <div style="display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap;">
+              <a href="https://wa.me/50235152406?text=${encodeURIComponent(`Hola, deseo renovar la suscripción de ${db.state.branding?.schoolName || db.state.tenantId} en GO CLASS.`)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-decoration:none;">Renovar por WhatsApp (3515-2406)</a>
+              <a href="./planes.html" class="btn" style="text-decoration:none;">Ver Planes</a>
+            </div>
+          ` : `
+            <p style="margin:0;font-weight:700;color:var(--brand-primary);">Avisa a Dirección para reactivar el acceso del establecimiento.</p>
+          `}
+        </section>
+      `;
+      return;
+    }
+
     switch (session.activeTab) {
       case 'admin-master':
         global.GoClassAdminView.renderAdminMasterView(mainContent, ctx);
@@ -725,6 +797,17 @@
     }
     if (global.GoClassListen && typeof global.GoClassListen.mountContextBar === 'function') {
       global.GoClassListen.mountContextBar(mainContent, ctx);
+    }
+    if (isDemoNow) {
+      const ds = getDemoStatus();
+      const banner = document.createElement('div');
+      banner.className = 'alert-banner alert-warning';
+      banner.style.cssText = 'margin-bottom:0.85rem;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;font-size:0.82rem;';
+      banner.innerHTML = `
+        <span><strong>Prueba Libre (${ds.daysLeft} día${ds.daysLeft === 1 ? '' : 's'} restante${ds.daysLeft === 1 ? '' : 's'}):</strong> guardada solo en este dispositivo · tope de 2 secciones, 4 docentes y 15 alumnos.</span>
+        <a href="./planes.html" class="btn btn-sm btn-primary" style="text-decoration:none;">Activar Plan Completo</a>
+      `;
+      mainContent.prepend(banner);
     }
     if (tabChanged) {
       void mainContent.offsetWidth;
@@ -1565,6 +1648,10 @@
 
     try {
       const params = new URLSearchParams(window.location.search || '');
+      if (params.get('demo') === '1') {
+        startFreeDemo();
+        return;
+      }
       const urlRole = (params.get('rol') || '').trim().toLowerCase();
       if (urlRole === 'estudiante' || urlRole === 'student') {
         enterRole('student', {

@@ -354,12 +354,41 @@
               <input id="new-tenant-input" class="input" style="flex:1;min-width:160px;" placeholder="Nombre del colegio (ej. Colegio San José)" />
               <input id="new-tenant-director-email" type="email" class="input" style="flex:1;min-width:170px;" placeholder="Correo Google del Director" />
               <select id="new-tenant-plan" class="select" style="width:auto;min-width:135px;">
-                <option value="pro">Plan Pro</option>
-                <option value="gratis">Muestra Gratis</option>
+                <option value="pro">Plan Pro (30 días)</option>
+                <option value="gratis">Prueba Nube (14 días)</option>
               </select>
               <button type="button" id="create-tenant-btn" class="btn btn-primary">Crear y generar enlace</button>
             </div>
           </div>
+
+          ${(() => {
+            const subInfo = db.getSubscriptionInfo ? db.getSubscriptionInfo() : { planTier: 'pro', planExpiresAt: '', expired: false };
+            const statusBadge = subInfo.expired
+              ? '<span class="badge badge-danger">Vencida</span>'
+              : subInfo.planExpiresAt
+                ? `<span class="badge badge-success">Activa hasta ${esc(subInfo.planExpiresAt)}</span>`
+                : '<span class="badge badge-neutral">Sin vencimiento</span>';
+            return `
+              <div style="border-top:1px solid var(--border);padding-top:0.8rem;margin-top:0.8rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.55rem;">
+                  <strong style="font-size:0.88rem;">📅 Suscripción de esta institución</strong>
+                  ${statusBadge}
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+                  <select id="admin-plan-tier" class="select" style="width:auto;min-width:150px;">
+                    <option value="pro" ${subInfo.planTier !== 'gratis' ? 'selected' : ''}>Plan Completo</option>
+                    <option value="gratis" ${subInfo.planTier === 'gratis' ? 'selected' : ''}>Prueba en Nube</option>
+                  </select>
+                  <input id="admin-plan-expires" type="date" class="input" style="width:auto;" value="${esc(subInfo.planExpiresAt)}" />
+                  <button type="button" class="btn btn-sm" data-plan-add-days="14">+14d</button>
+                  <button type="button" class="btn btn-sm" data-plan-add-days="30">+30d</button>
+                  <button type="button" class="btn btn-sm" data-plan-add-days="365">+1 año</button>
+                  <button type="button" class="btn btn-sm" id="admin-plan-clear-exp">Sin límite</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="admin-save-plan-btn">Guardar suscripción</button>
+                </div>
+              </div>
+            `;
+          })()}
 
           <form id="cloud-config-form" style="border-top:1px solid var(--border);padding-top:0.8rem;margin-top:0.8rem;">
             <div class="field">
@@ -555,7 +584,11 @@
         if (dirEmail && dirEmail.includes('@')) {
           db.setDirectorEmails([dirEmail]);
         }
-        db.updateSettings({ planTier });
+        const expDays = planTier === 'gratis' ? 14 : 30;
+        const expD = new Date();
+        expD.setDate(expD.getDate() + expDays);
+        const expStr = `${expD.getFullYear()}-${String(expD.getMonth() + 1).padStart(2, '0')}-${String(expD.getDate()).padStart(2, '0')}`;
+        db.updateSettings({ planTier, planExpiresAt: expStr });
         db.pushCloudNow().catch(() => {});
         ctx.applyBranding();
         ctx.render();
@@ -608,6 +641,35 @@
         ctx.toast(err.message);
       }
     });
+
+    const planTierSel = container.querySelector('#admin-plan-tier');
+    const planExpInp = container.querySelector('#admin-plan-expires');
+    container.querySelectorAll('[data-plan-add-days]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const days = Number(btn.dataset.planAddDays) || 30;
+        const base = new Date();
+        base.setDate(base.getDate() + days);
+        if (planExpInp) {
+          planExpInp.value = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+        }
+      });
+    });
+    const clearExpBtn = container.querySelector('#admin-plan-clear-exp');
+    if (clearExpBtn && planExpInp) {
+      clearExpBtn.addEventListener('click', () => { planExpInp.value = ''; });
+    }
+    const savePlanBtn = container.querySelector('#admin-save-plan-btn');
+    if (savePlanBtn) {
+      savePlanBtn.addEventListener('click', () => {
+        db.updateSettings({
+          planTier: planTierSel?.value || 'pro',
+          planExpiresAt: (planExpInp?.value || '').trim()
+        });
+        db.pushCloudNow().catch(() => {});
+        ctx.render();
+        ctx.toast('Suscripción actualizada.');
+      });
+    }
 
     container.querySelector('#cloud-config-form').addEventListener('submit', (e) => {
       e.preventDefault();

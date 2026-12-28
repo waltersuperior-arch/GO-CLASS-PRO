@@ -514,7 +514,7 @@
     }
 
     async _pushSupabaseSnapshotIfConfigured() {
-      if (global.__goClassTesterMode) return false;
+      if (global.__goClassTesterMode || global.__goClassDemoMode) return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       this._lastCloudPushAt = Date.now();
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
@@ -538,7 +538,7 @@
     }
 
     async _pullSupabaseSnapshotIfConfigured() {
-      if (global.__goClassTesterMode) return false;
+      if (global.__goClassTesterMode || global.__goClassDemoMode) return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`;
       const res = await fetch(endpoint, {
@@ -701,6 +701,21 @@
       this._persist('settings');
     }
 
+    isSubscriptionExpired() {
+      if (global.__goClassDemoMode || global.__goClassTesterMode) return false;
+      const exp = String(this.state.settings?.planExpiresAt || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(exp)) return false;
+      return todayDateStr() > exp;
+    }
+
+    getSubscriptionInfo() {
+      return {
+        planTier: this.state.settings?.planTier || 'pro',
+        planExpiresAt: String(this.state.settings?.planExpiresAt || '').trim(),
+        expired: this.isSubscriptionExpired()
+      };
+    }
+
     resetTenantToZero() {
       const keepBranding = this.state.branding;
       const clean = emptyTenantState(this.state.tenantId);
@@ -759,6 +774,9 @@
           createdAt: new Date().toISOString()
         };
       });
+      if (global.__goClassDemoMode && (this.state.students.length + created.length) > 15) {
+        throw new Error('La Prueba Libre permite hasta 15 estudiantes. Activa el Plan Completo para alumnos ilimitados.');
+      }
 
       this.state.students.push(...created);
       this._persist('bulk-students');
@@ -842,6 +860,9 @@
         },
         createdAt: new Date().toISOString()
       }));
+      if (global.__goClassDemoMode && (this.state.teachers.length + added.length) > 4) {
+        throw new Error('La Prueba Libre permite hasta 4 docentes. Activa el Plan Completo para docentes ilimitados.');
+      }
       this.state.teachers.push(...added);
       this._persist('add-teachers');
       return added;
@@ -1802,6 +1823,9 @@
         created.push({ id: generateId('SEC'), tenantId: this.state.tenantId, grade: g, section });
       }
       if (created.length === 0) throw new Error('Esas secciones ya existen.');
+      if (global.__goClassDemoMode && (this.state.classSections.length + created.length) > 2) {
+        throw new Error('La Prueba Libre permite hasta 2 secciones. Activa el Plan Completo para secciones ilimitadas.');
+      }
       this.state.classSections.push(...created);
       this._persist('add-class-sections');
       return created;
@@ -2491,6 +2515,9 @@
     }
 
     addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, body = '', fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '', targetSections = null, visibleToStudents = false, teacherId = '' }) {
+      if (global.__goClassDemoMode && (blobId || Number(fileSize) > 0)) {
+        throw new Error('La subida de archivos en la nube está disponible en el Plan Completo.');
+      }
       const cleanTitle = String(title || '').trim().slice(0, 160);
       if (!cleanTitle) throw new Error('Escribe un título para el recurso.');
       const cleanUnit = Math.max(1, Math.min(12, Math.round(Number(unit) || 1)));

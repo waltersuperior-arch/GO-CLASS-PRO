@@ -86,7 +86,7 @@
     await putLocalBlob(id, file);
 
     let cloudSynced = false;
-    const cfg = global.__goClassTesterMode ? null : getCloudConfig(opts);
+    const cfg = (global.__goClassTesterMode || global.__goClassDemoMode) ? null : getCloudConfig(opts);
     if (cfg && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       const objectPath = buildObjectPath(cfg, id);
       try {
@@ -145,7 +145,7 @@
 
   async function deleteBlob(id, opts = {}) {
     await deleteLocalBlob(id);
-    if (global.__goClassTesterMode) return;
+    if (global.__goClassTesterMode || global.__goClassDemoMode) return;
     const cfg = getCloudConfig(opts);
     if (cfg && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       const objectPath = buildObjectPath(cfg, id);

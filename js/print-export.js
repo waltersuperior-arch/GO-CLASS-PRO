@@ -211,6 +211,12 @@
   }
 
   function downloadFile(filename, content, mime) {
+    if (global.__goClassDemoMode) {
+      if (typeof window !== 'undefined' && window.alert) {
+        window.alert('La exportación a Excel está disponible en el Plan Completo.');
+      }
+      return;
+    }
     const isCsv = mime.includes('csv');
     const blob = new Blob([isCsv ? '\ufeff' + content : content], { type: `${mime};charset=utf-8` });
     const url = URL.createObjectURL(blob);
@@ -240,11 +246,12 @@
     const isLegal = pageSize.includes('legal');
     const paperLabel = isLegal ? 'Hoja Oficio Horizontal' : 'Hoja Carta Horizontal';
 
+    const demoTag = global.__goClassDemoMode ? ' · MUESTRA GO CLASS' : '';
     const doc = `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<title>${esc(title)} · ${esc(b.schoolName)}</title>
+<title>${esc(title)}${demoTag} · ${esc(b.schoolName)}</title>
 <style id="page-size-style">@page { size: ${pageSize}; margin: ${margin}; }</style>
 <style>
   * { box-sizing: border-box; }
