@@ -1370,27 +1370,30 @@
             ${canPickExisting ? `
               <div class="card" style="padding:0.95rem 1.1rem;margin-bottom:0.75rem;">
                 <div class="field" style="margin-bottom:0.55rem;">
-                  <label for="swiz-link-search">Busca tu nombre o apellido</label>
-                  <input id="swiz-link-search" type="search" class="input" placeholder="Escribe letras para encontrarte..." autocomplete="off" />
+                  <label for="swiz-link-search">Escribe tu nombre o apellido</label>
+                  <input id="swiz-link-search" type="search" class="input" placeholder="Ej. Sofía Morales..." autocomplete="off" />
                 </div>
-                <div id="swiz-link-results" class="wiz-search-list">
+                <div id="swiz-link-hint" style="font-size:0.82rem;color:var(--text-muted);padding:0.25rem 0;">Escribe al menos 3 letras de tu nombre o apellido para buscar tu perfil.</div>
+                <div id="swiz-link-results" class="wiz-search-list hidden">
                   ${(() => {
                     const myEm = String(ctx.session?.email || '').trim().toLowerCase();
-                    return students.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')).map((st) => {
-                      const stEm = String(st.email || '').trim().toLowerCase();
-                      const isTaken = Boolean(stEm && myEm && stEm !== myEm);
-                      return `
-                    <button type="button" class="wiz-search-item" data-pick-swiz="${esc(st.id)}" data-search-txt="${esc(`${st.fullName} ${st.grade} ${st.section}`.toLowerCase())}" ${isTaken ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''}>
+                    return students
+                      .filter((st) => {
+                        const stEm = String(st.email || '').trim().toLowerCase();
+                        return !stEm || !myEm || stEm === myEm;
+                      })
+                      .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'))
+                      .map((st) => `
+                    <button type="button" class="wiz-search-item" data-pick-swiz="${esc(st.id)}" data-search-txt="${esc(`${st.fullName} ${st.grade} ${st.section}`.toLowerCase())}">
                       <div>
                         <strong>${esc(st.fullName)}</strong>
                         <small>${esc(st.grade)} · Sección ${esc(st.section)}</small>
                       </div>
-                      ${isTaken ? '<span style="font-size:0.76rem;color:var(--text-muted);">Ya vinculado</span>' : '<span>Elegir ›</span>'}
-                    </button>`;
-                    }).join('');
+                      <span>Elegir ›</span>
+                    </button>`).join('');
                   })()}
                 </div>
-                <div id="swiz-link-empty" class="hidden" style="font-size:0.84rem;color:var(--text-muted);padding:0.5rem 0;">No encontramos coincidencias. Puedes registrarte como estudiante nuevo.</div>
+                <div id="swiz-link-empty" class="hidden" style="font-size:0.84rem;color:var(--text-muted);padding:0.5rem 0;">No encontramos tu nombre disponible. Puedes registrarte como estudiante nuevo.</div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem;">
                   ${sections.length ? '<button type="button" id="swiz-new-mode-btn" class="btn btn-sm">Soy estudiante nuevo</button>' : ''}
                 </div>
@@ -1557,16 +1560,41 @@
         const swizSearch = modal.querySelector('#swiz-link-search');
         if (swizSearch) {
           const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          const resultsEl = modal.querySelector('#swiz-link-results');
+          const hintEl = modal.querySelector('#swiz-link-hint');
+          const emptyEl = modal.querySelector('#swiz-link-empty');
+          const myEm = String(ctx.session?.email || '').trim().toLowerCase();
           swizSearch.addEventListener('input', () => {
             const q = norm(swizSearch.value.trim());
+            if (q.length < 3) {
+              if (resultsEl) resultsEl.classList.add('hidden');
+              if (emptyEl) emptyEl.classList.add('hidden');
+              if (hintEl) hintEl.classList.remove('hidden');
+              return;
+            }
+            if (hintEl) hintEl.classList.add('hidden');
             let shown = 0;
             modal.querySelectorAll('[data-pick-swiz]').forEach((btn) => {
-              const ok = !q || norm(btn.dataset.searchTxt).includes(q);
+              const matches = norm(btn.dataset.searchTxt).includes(q);
+              const ok = matches && shown < 8;
               btn.style.display = ok ? '' : 'none';
               if (ok) shown++;
             });
-            const emptyEl = modal.querySelector('#swiz-link-empty');
-            if (emptyEl) emptyEl.classList.toggle('hidden', shown > 0);
+            if (resultsEl) resultsEl.classList.toggle('hidden', shown === 0);
+            if (emptyEl) {
+              if (shown === 0) {
+                const takenMatch = (db.state.students || []).some((st) => {
+                  const stEm = String(st.email || '').trim().toLowerCase();
+                  return stEm && myEm && stEm !== myEm && norm(`${st.fullName} ${st.grade} ${st.section}`).includes(q);
+                });
+                emptyEl.textContent = takenMatch
+                  ? 'Ese perfil ya está vinculado a otra cuenta de Google. Si es un error, avisa a Dirección.'
+                  : 'No encontramos tu nombre disponible. Puedes registrarte como estudiante nuevo.';
+                emptyEl.classList.remove('hidden');
+              } else {
+                emptyEl.classList.add('hidden');
+              }
+            }
           });
         }
         modal.querySelectorAll('[data-pick-swiz]').forEach((btn) => {
