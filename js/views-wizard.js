@@ -9,7 +9,7 @@
       .replace(/"/g, '&quot;');
   }
 
-  const TOTAL_STEPS = 7;
+  const TOTAL_STEPS = 8;
   const GRADE_SUGGESTIONS = ['1ro Básico', '2do Básico', '3ro Básico', '4to Bachillerato', '5to Bachillerato', '4to Perito', '5to Perito', '6to Perito'];
 
   function wizardStorageKey(role, ctx) {
@@ -436,7 +436,7 @@
               </button>
               <button type="button" id="wiz-sp-no" class="duo-choice-card">
                 <span>➡️</span>
-                <span>No usamos espacios especiales <small style="display:block;font-weight:500;color:var(--text-muted);">Continuar directo al resumen final</small></span>
+                <span>No usamos espacios especiales <small style="display:block;font-weight:500;color:var(--text-muted);">Continuar al siguiente paso</small></span>
               </button>
             </div>
           ` : `
@@ -464,6 +464,51 @@
         footerHtml = `
           <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
           <button type="button" id="wiz-next" class="btn-duo-cta">Continuar</button>
+        `;
+      } else if (step === 7) {
+        const students = state.students || [];
+        innerHtml = `
+          ${L ? L.render({
+            mood: 'clipboard',
+            size: 78,
+            speech: students.length
+              ? `¡Genial! Ya tienes ${students.length} estudiante(s) registrado(s). Puedes cargar otra sección o continuar.`
+              : 'Agrega tus estudiantes pegando la lista por sección (o continúa si prefieres hacerlo después).',
+            layout: 'inline'
+          }) : ''}
+          ${sections.length === 0 ? `
+            <div class="empty-state" style="padding:1rem;">
+              Primero agrega al menos una sección para registrar estudiantes.
+              <div style="margin-top:0.65rem;"><button type="button" class="btn btn-sm btn-primary" data-wiz-goto="3">Ir a Secciones →</button></div>
+            </div>
+          ` : `
+            <form id="wiz-stu-form" style="margin-bottom:0.75rem;">
+              <div class="field">
+                <label for="w-stu-sec">Sección</label>
+                <select id="w-stu-sec" class="select">
+                  ${sections.map((p) => `<option value="${esc(`${p.grade}|||${p.section}`)}">${esc(p.grade)} · ${esc(p.section)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field">
+                <label for="w-stu-names">Lista de estudiantes (uno por línea)</label>
+                <textarea id="w-stu-names" class="textarea" rows="4" placeholder="Pega un nombre por línea, por ejemplo:&#10;Sofía Morales&#10;Carlos Pérez&#10;Andrea López"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">+ Agregar Estudiantes</button>
+            </form>
+            ${students.length > 0 ? `
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                ${sections.map((p) => {
+                  const cnt = students.filter((st) => st.grade === p.grade && st.section === p.section).length;
+                  const gt = db.getGradeTheme(p.grade);
+                  return `<span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};font-size:0.82rem;">${esc(p.grade)} · ${esc(p.section)}: <strong>${cnt}</strong></span>`;
+                }).join('')}
+              </div>
+            ` : ''}
+          `}
+        `;
+        footerHtml = `
+          <button type="button" id="wiz-prev" class="btn btn-sm">← Anterior</button>
+          <button type="button" id="wiz-next" class="btn-duo-cta">${students.length ? 'Continuar' : 'Omitir por ahora →'}</button>
         `;
       } else {
         const missingTeachersList = subjects.length > 0 ? teachers.filter((tc) => (tc.subjects || []).length === 0) : [];
@@ -504,6 +549,7 @@
             <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Secciones</span><strong class="badge ${sections.length ? 'badge-success' : 'badge-warning'}">${sections.length}</strong></div>
             <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Materias</span><strong class="badge ${subjects.length ? 'badge-success' : 'badge-warning'}">${subjects.length}</strong></div>
             <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Docentes</span><strong class="badge ${teachers.length ? 'badge-success' : 'badge-warning'}">${teachers.length}</strong></div>
+            <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Estudiantes</span><strong class="badge ${(state.students || []).length ? 'badge-success' : 'badge-neutral'}">${(state.students || []).length}</strong></div>
             <div class="student-row" style="padding:0.55rem 0.7rem;"><span>Bloques</span><strong class="badge ${schedCount ? 'badge-primary' : 'badge-neutral'}">${schedCount}</strong></div>
           </div>
           ${missingItems.length > 0 ? `
@@ -530,8 +576,8 @@
           ` : ''}
           <div class="alert-banner alert-info" style="margin-top:0.8rem;flex-direction:column;align-items:flex-start;gap:0.25rem;font-size:0.8rem;">
             <strong>📌 Siguientes pasos clave:</strong>
-            <span>1. <strong>Estudiantes:</strong> agrega tus alumnos en lote en <em>Configuración → Estudiantes</em>.</span>
-            <span>2. <strong>Invitar a tu equipo:</strong> comparte el <em>Enlace de acceso del colegio</em> por WhatsApp o Correo desde el panel de <em>Dirección</em>.</span>
+            ${(state.students || []).length === 0 ? '<span>1. <strong>Estudiantes:</strong> puedes cargar tus alumnos aquí en el paso anterior o en <em>Configuración → Estudiantes</em>.</span>' : ''}
+            <span>${(state.students || []).length === 0 ? '2.' : '1.'} <strong>Invitar a tu equipo:</strong> comparte el <em>Enlace de acceso del colegio</em> por WhatsApp o Correo desde el panel de <em>Dirección</em>.</span>
           </div>
         `;
         footerHtml = `
@@ -805,14 +851,18 @@
 
           fTea.addEventListener('submit', (e) => {
             e.preventDefault();
-            const subs = Array.from(modal.querySelectorAll('input[name="w-tsubs"]:checked')).map((i) => i.value);
-            const maxVal = modal.querySelector('#w-tmax').value;
-            db.addTeachersBulkOrSingle([{
-              fullName: modal.querySelector('#w-tname').value,
-              subjects: subs,
-              maxWeeklyPeriods: maxVal ? Number(maxVal) : null
-            }]);
-            renderStep();
+            try {
+              const subs = Array.from(modal.querySelectorAll('input[name="w-tsubs"]:checked')).map((i) => i.value);
+              const maxVal = modal.querySelector('#w-tmax').value;
+              db.addTeachersBulkOrSingle([{
+                fullName: modal.querySelector('#w-tname').value,
+                subjects: subs,
+                maxWeeklyPeriods: maxVal ? Number(maxVal) : null
+              }]);
+              renderStep();
+            } catch (err) {
+              ctx.toast(err.message);
+            }
           });
         }
 
@@ -821,6 +871,22 @@
         if (spYes) spYes.addEventListener('click', () => { showSpecialForm = true; renderStep(); });
         const spNo = modal.querySelector('#wiz-sp-no');
         if (spNo) spNo.addEventListener('click', () => { step = 7; renderStep(); });
+
+        const fStu = modal.querySelector('#wiz-stu-form');
+        if (fStu) {
+          fStu.addEventListener('submit', (e) => {
+            e.preventDefault();
+            try {
+              const [g, s] = (modal.querySelector('#w-stu-sec')?.value || '').split('|||');
+              const raw = modal.querySelector('#w-stu-names')?.value || '';
+              const added = db.bulkAddStudents(raw, g, s);
+              ctx.toast(`${added.length} estudiante(s) agregados a ${g} · ${s}.`);
+              renderStep();
+            } catch (err) {
+              ctx.toast(err.message);
+            }
+          });
+        }
 
         const fRooms = modal.querySelector('#wiz-rooms-form');
         if (fRooms) {
