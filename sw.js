@@ -1,10 +1,12 @@
-const CACHE_NAME = 'go-class-v1.3-cache-9';
+const CACHE_NAME = 'go-class-v1.3-cache-10';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
   './assets/icon.svg',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
   './assets/ibc-logo.png',
   './assets/listen.mp3',
   './assets/hero-classroom.svg',
