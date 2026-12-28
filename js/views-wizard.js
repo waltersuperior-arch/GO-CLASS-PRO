@@ -1374,15 +1374,21 @@
                   <input id="swiz-link-search" type="search" class="input" placeholder="Escribe letras para encontrarte..." autocomplete="off" />
                 </div>
                 <div id="swiz-link-results" class="wiz-search-list">
-                  ${students.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')).map((st) => `
-                    <button type="button" class="wiz-search-item" data-pick-swiz="${esc(st.id)}" data-search-txt="${esc(`${st.fullName} ${st.grade} ${st.section}`.toLowerCase())}">
+                  ${(() => {
+                    const myEm = String(ctx.session?.email || '').trim().toLowerCase();
+                    return students.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')).map((st) => {
+                      const stEm = String(st.email || '').trim().toLowerCase();
+                      const isTaken = Boolean(stEm && myEm && stEm !== myEm);
+                      return `
+                    <button type="button" class="wiz-search-item" data-pick-swiz="${esc(st.id)}" data-search-txt="${esc(`${st.fullName} ${st.grade} ${st.section}`.toLowerCase())}" ${isTaken ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''}>
                       <div>
                         <strong>${esc(st.fullName)}</strong>
                         <small>${esc(st.grade)} · Sección ${esc(st.section)}</small>
                       </div>
-                      <span>Elegir ›</span>
-                    </button>
-                  `).join('')}
+                      ${isTaken ? '<span style="font-size:0.76rem;color:var(--text-muted);">Ya vinculado</span>' : '<span>Elegir ›</span>'}
+                    </button>`;
+                    }).join('');
+                  })()}
                 </div>
                 <div id="swiz-link-empty" class="hidden" style="font-size:0.84rem;color:var(--text-muted);padding:0.5rem 0;">No encontramos coincidencias. Puedes registrarte como estudiante nuevo.</div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem;">
@@ -1409,8 +1415,8 @@
                   ` : ''}
                   <div class="grid-2">
                     <div class="field">
-                      <label for="swiz-email">Correo (opcional)</label>
-                      <input id="swiz-email" type="email" class="input" value="${esc((me && me.email) || ctx.session?.email || '')}" placeholder="estudiante@colegio.edu" />
+                      <label for="swiz-email">Correo${ctx.session?.email && !ctx.session?.isTester ? ' (Google)' : ' (opcional)'}</label>
+                      <input id="swiz-email" type="email" class="input" value="${esc((me && me.email) || ctx.session?.email || '')}" placeholder="estudiante@colegio.edu" ${ctx.session?.email && !ctx.session?.isTester ? 'readonly' : ''} />
                     </div>
                     <div class="field">
                       <label for="swiz-phone">Teléfono de encargado (opcional)</label>
@@ -1567,6 +1573,13 @@
           btn.addEventListener('click', () => {
             const pickedId = btn.dataset.pickSwiz;
             if (!pickedId) return;
+            const targetSt = (db.state.students || []).find((s) => s.id === pickedId);
+            const myEm = String(ctx.session?.email || '').trim().toLowerCase();
+            const targetEm = String(targetSt?.email || '').trim().toLowerCase();
+            if (targetEm && myEm && targetEm !== myEm) {
+              ctx.toast('Este perfil ya está vinculado a otra cuenta de Google.');
+              return;
+            }
             if (ctx.session?.email) {
               try { db.updateStudent(pickedId, { email: ctx.session.email }); } catch (_) {}
             }

@@ -960,11 +960,11 @@
     });
   }
 
-  // Selector de roles (Director y Docente requieren correo)
+  // Selector de roles (Director, Docente y Estudiante requieren Google)
   document.querySelectorAll('.role-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const role = btn.dataset.role;
-      if (role === 'director' || role === 'teacher') {
+      if (role === 'director' || role === 'teacher' || role === 'student') {
         if (session.email) {
           if (role === 'director' && !db.isDirectorEmail(session.email)) {
             toast('Tu correo no está autorizado para entrar a Dirección.');
@@ -977,6 +977,11 @@
               return;
             }
             enterRole('teacher', { email: session.email, userId: matchedTc.id });
+            return;
+          }
+          if (role === 'student') {
+            const matchedSt = db.state.students.find((s) => (s.email || '').toLowerCase() === session.email.toLowerCase());
+            enterRole('student', { email: session.email, userId: matchedSt?.id || null });
             return;
           }
           enterRole(role, { email: session.email, userId: session.userId });
@@ -1057,7 +1062,7 @@
   // Inicio de sesión con Google directo desde cada rol (acepta cuentas personales @gmail.com o dominio opcional)
   function openGoogleSignInModal(roleHint = '') {
     const domain = (db.state.settings.oauthDomain || '').trim();
-    const roleLabel = roleHint === 'director' ? 'Director / Coordinador' : roleHint === 'teacher' ? 'Docente' : '';
+    const roleLabel = roleHint === 'director' ? 'Director / Coordinador' : roleHint === 'teacher' ? 'Docente' : roleHint === 'student' ? 'Estudiante' : '';
     if (db.meta.supabaseUrl && db.meta.supabaseAnonKey) {
       if (window.google?.accounts?.id && GOOGLE_GIS_CLIENT_ID) {
         openModal(`
@@ -1471,6 +1476,11 @@
       if (pendingRole === 'teacher' && matchedTeacher) {
         enterRole('teacher', { email, userId: matchedTeacher.id });
         toast(`Bienvenido, ${matchedTeacher.fullName}.`);
+        return true;
+      }
+      if (pendingRole === 'student') {
+        enterRole('student', { email, userId: matchedStudent?.id || null });
+        toast(matchedStudent ? `Bienvenido, ${matchedStudent.fullName}.` : 'Cuenta verificada. Elige tu nombre para vincular tu perfil.');
         return true;
       }
       if (canBeDirector && !matchedTeacher) {
