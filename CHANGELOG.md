@@ -1,5 +1,13 @@
 # Registro de Cambios · GO CLASS PRO
 
+## v1.3 (2026-12-28)
+### Cátedra Libre, Dirección Unificada, Horarios Inteligentes y Blindaje de Datos
+- **Cátedra libre por docente (`js/data-adapter.js`, `js/views-teacher.js`):** Recursos, carpetas, avance de temas, *¿Dónde nos quedamos hoy?*, recordatorios y contadores quedan aislados por `teacherId` aunque dos docentes impartan la misma materia y sección.
+- **Dirección unificada y Centro de Pendientes (`js/views-director.js`, `js/views-schedule.js`, `js/app.js`):** **Estudiantes** integrado dentro de **Configuración**, secciones vacías visibles con botón **«+ Agregar alumnos aquí»**, centro plegable **Pendientes de Dirección** y tarjeta para compartir el **Enlace de acceso del colegio** (Copiar, WhatsApp, Correo, Compartir).
+- **Horarios manuales, automáticos y jornadas (`js/views-schedule.js`, `js/schedule-generator.js`):** Materias y docentes pendientes priorizados al asignar, cambio directo de docente en bloques existentes con alertas de choque en vivo, diagnósticos previos/posteriores al generar y soporte completo para **Jornada Matutina** y **Plan Fin de Semana** (1–2 días).
+- **Asistentes por usuario y privacidad (`js/views-wizard.js`, `js/views-student.js`, `js/app.js`):** El estado de bienvenida ahora se guarda por usuario/dispositivo (sin apagarse para todo el colegio), primera entrada obligatoria, botón de rescate para estudiantes sin vincular e inicio con Google directo desde cada tarjeta de rol.
+- **Blindaje de validaciones (`js/data-adapter.js`):** Deduplicación en carga masiva de estudiantes, validación de jornada/recreo, topes seguros en docentes, espacios especiales, unidades y cuadro de notas.
+
 ## v1.2 (2026-12-22)
 ### Archivos en la Nube (Supabase Storage)
 - **Almacenamiento en la nube para Recursos (`js/file-store.js`, `js/views-teacher.js`, `js/views-student.js`):** Los archivos PDF, Word convertidos y materiales subidos en `Recursos` (hasta 5 MB) ahora se sincronizan automáticamente con Supabase Storage (`goclass-files`, separados por `tenantId`) para que docentes y estudiantes puedan abrirlos y descargarlos desde cualquier computadora, tablet o teléfono.
