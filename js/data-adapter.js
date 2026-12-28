@@ -284,25 +284,57 @@
     // - Dirección y Docentes: WebSockets filtrados (Realtime)
     // - Estudiantes: Polling cada 5 minutos (300,000 ms)
     configureRoleSync(role) {
+      this._wsDesired = false;
       if (this.studentPollingTimer) {
         clearInterval(this.studentPollingTimer);
         this.studentPollingTimer = null;
+      }
+      if (this._wsHeartbeatTimer) {
+        clearInterval(this._wsHeartbeatTimer);
+        this._wsHeartbeatTimer = null;
+      }
+      if (this._wsReconnectTimer) {
+        clearTimeout(this._wsReconnectTimer);
+        this._wsReconnectTimer = null;
       }
       if (this.supabaseWs) {
         try { this.supabaseWs.close(); } catch (_) {}
         this.supabaseWs = null;
       }
 
+      if (!this._visBound && typeof document !== 'undefined') {
+        this._visBound = true;
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) return;
+          const now = Date.now();
+          if (this._wsDesired && (!this.supabaseWs || this.supabaseWs.readyState > 1)) {
+            this._connectSupabaseRealtime();
+          }
+          if (this._wsDesired && (!this._lastCloudPullAt || now - this._lastCloudPullAt > 30000)) {
+            this._lastCloudPullAt = now;
+            this._pullSupabaseSnapshotIfConfigured().catch(() => {});
+          }
+          if (this.studentPollingTimer && (!this._lastStudentSyncAt || now - this._lastStudentSyncAt > 5 * 60 * 1000)) {
+            this._lastStudentSyncAt = now;
+            this.manualRefreshStudentSync().catch(() => {});
+          }
+        });
+      }
+
       const hasSupabase = Boolean(this.meta.supabaseUrl && this.meta.supabaseAnonKey);
 
       if (role === 'student') {
         this.syncMode = hasSupabase ? 'supabase-polling-5m' : 'local-polling-5m';
+        this._lastStudentSyncAt = Date.now();
         this.studentPollingTimer = setInterval(() => {
+          if (typeof document !== 'undefined' && document.hidden) return;
+          this._lastStudentSyncAt = Date.now();
           this.manualRefreshStudentSync();
         }, 5 * 60 * 1000);
       } else if (role === 'director' || role === 'teacher') {
         this.syncMode = hasSupabase ? 'supabase-realtime-ws' : 'local-realtime-channel';
         if (hasSupabase) {
+          this._wsDesired = true;
           this._connectSupabaseRealtime();
         }
       } else {
@@ -321,27 +353,67 @@
     }
 
     _connectSupabaseRealtime() {
+      if (this._wsHeartbeatTimer) {
+        clearInterval(this._wsHeartbeatTimer);
+        this._wsHeartbeatTimer = null;
+      }
+      if (this._wsReconnectTimer) {
+        clearTimeout(this._wsReconnectTimer);
+        this._wsReconnectTimer = null;
+      }
+      if (this.supabaseWs) {
+        try { this.supabaseWs.close(); } catch (_) {}
+        this.supabaseWs = null;
+      }
       try {
         const base = this.meta.supabaseUrl.replace(/^http/, 'ws').replace(/\/$/, '');
         const wsUrl = `${base}/realtime/v1/websocket?apikey=${encodeURIComponent(this.meta.supabaseAnonKey)}&vsn=1.0.0`;
         const ws = new WebSocket(wsUrl);
+        const scheduleReconnect = () => {
+          if (this._wsHeartbeatTimer) {
+            clearInterval(this._wsHeartbeatTimer);
+            this._wsHeartbeatTimer = null;
+          }
+          if (!this._wsDesired || this.supabaseWs !== ws) return;
+          if (typeof document !== 'undefined' && document.hidden) return;
+          if (this._wsReconnectTimer) return;
+          const delay = Math.min(30000, this._wsRetryDelay || 3000);
+          this._wsRetryDelay = Math.min(30000, delay * 2);
+          this._wsReconnectTimer = setTimeout(() => {
+            this._wsReconnectTimer = null;
+            if (this._wsDesired && !(typeof document !== 'undefined' && document.hidden)) {
+              this._connectSupabaseRealtime();
+            }
+          }, delay);
+        };
         ws.onopen = () => {
+          this._wsRetryDelay = 3000;
           ws.send(JSON.stringify({
             topic: `realtime:public:goclass_tenant_state:tenant_id=eq.${this.state.tenantId}`,
             event: 'phx_join',
             payload: {},
             ref: '1'
           }));
+          this._wsHeartbeatTimer = setInterval(() => {
+            if (ws.readyState !== 1) return;
+            if (typeof document !== 'undefined' && document.hidden) return;
+            try {
+              ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(Date.now()) }));
+            } catch (_) {}
+          }, 28000);
         };
         ws.onmessage = (msg) => {
           try {
             const payload = JSON.parse(msg.data);
             if (payload.event === 'postgres_changes' || payload.event === 'UPDATE') {
               if (this._lastCloudPushAt && Date.now() - this._lastCloudPushAt < 2500) return;
+              this._lastCloudPullAt = Date.now();
               this._pullSupabaseSnapshotIfConfigured();
             }
           } catch (_) {}
         };
+        ws.onclose = scheduleReconnect;
+        ws.onerror = scheduleReconnect;
         this.supabaseWs = ws;
       } catch (_) {}
     }

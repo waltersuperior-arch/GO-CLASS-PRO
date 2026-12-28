@@ -2546,7 +2546,7 @@
           });
 
           startCamera(currentFacing);
-        });
+        }, { onClose: stopCamera });
       });
     }
 

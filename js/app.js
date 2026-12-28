@@ -285,13 +285,26 @@
     }, 3400);
   }
 
+  let activeModalOnClose = null;
+
   function closeModal() {
+    const cb = activeModalOnClose;
+    activeModalOnClose = null;
+    if (typeof cb === 'function') {
+      try { cb(); } catch (_) {}
+    }
     modalRoot.classList.add('hidden');
     modalRoot.classList.remove('is-fullscreen');
     modalRoot.innerHTML = '';
   }
 
   function openModal(html, onReady, opts = {}) {
+    if (typeof activeModalOnClose === 'function') {
+      const prevCb = activeModalOnClose;
+      activeModalOnClose = null;
+      try { prevCb(); } catch (_) {}
+    }
+    activeModalOnClose = typeof opts?.onClose === 'function' ? opts.onClose : null;
     const isFull = Boolean(opts && opts.fullscreen);
     modalRoot.classList.toggle('is-fullscreen', isFull);
     modalRoot.innerHTML = `<div class="modal-card ${isFull ? 'is-fullscreen-stage' : ''}">${html}</div>`;
@@ -1306,6 +1319,7 @@
   // Actualización en tiempo real del reloj y Roll-over automático en Aula (cada 1s)
   let lastRenderedMinuteKey = '';
   setInterval(() => {
+    if (document.hidden) return;
     const curMin = time.getMinutesOfDay();
     const curDay = time.getCurrentDayKey();
     const nowLabel = time.formatMinutes(curMin);
@@ -1319,10 +1333,11 @@
       activeEl &&
       mainContent.contains(activeEl) &&
       ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+    const isModalOpen = modalRoot && !modalRoot.classList.contains('hidden');
 
     if (minuteKey !== lastRenderedMinuteKey) {
       lastRenderedMinuteKey = minuteKey;
-      if ((session.activeTab === 'teacher-classroom' || session.activeTab === 'director-overview') && !isTypingInMain) {
+      if ((session.activeTab === 'teacher-classroom' || session.activeTab === 'director-overview') && !isTypingInMain && !isModalOpen) {
         render();
       }
     }

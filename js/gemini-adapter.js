@@ -34,33 +34,49 @@
     if (meta && meta.geminiApiKey) {
       const model = meta.geminiModel || 'gemini-2.5-flash';
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(meta.geminiApiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemInstruction }] },
-          contents: [{ role: 'user', parts: [{ text: safeTopic }] }]
-        })
-      });
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller ? controller.signal : undefined,
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: safeTopic }] }]
+          })
+        });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw new Error('La consulta tardó demasiado. Intenta nuevamente.');
+        }
+        throw new Error('No se pudo conectar con el tutor en este momento. Revisa tu conexión e intenta de nuevo.');
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
 
       if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Error Gemini API (${res.status}): ${errText.slice(0, 140)}`);
+        throw new Error(
+          res.status === 429
+            ? 'El tutor está recibiendo muchas consultas. Intenta en un momento.'
+            : 'No se pudo conectar con el tutor en este momento. Intenta de nuevo.'
+        );
       }
       const data = await res.json();
       const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (reply) {
-        return { source: `Gemini (${model})`, safeTopic, reply };
+        return { source: 'Tutor IA', safeTopic, reply };
       }
     }
 
-    // Respuesta estructurada offline cuando no hay API Key configurada
+    // Respuesta estructurada offline cuando el servicio en línea no está activo
     const fallback =
       mode === 'summary'
-        ? `Resumen pedagógico del tema "${safeTopic}":\n• Objetivo clave: Verificar comprensión conceptual con 2 preguntas rápidas al cierre.\n• Actividad sugerida: Ejercicio guiado en parejas (10 min).\n• Refuerzo: Mini-guía de 3 problemas graduados para casa.\n\n(Modo local sin API Key — configura tu Gemini API Key en Consola Admin Master para respuestas en vivo con Gemini 2.5 Flash/Flash-Lite).`
-        : `Guía rápida sobre "${safeTopic}":\n1. Idea principal: Divide el tema en concepto base, fórmula/regla y un ejemplo cotidiano.\n2. Práctica recomendada: Resuelve primero un ejercicio sencillo paso a paso antes de pasar al intermedio.\n3. Autoevaluación: Intenta explicarlo en 2 oraciones con tus propias palabras.\n\n(Modo local sin API Key — configura tu Gemini API Key en Consola Admin Master para tutoría en vivo).`;
+        ? `Resumen pedagógico del tema "${safeTopic}":\n• Objetivo clave: Verificar comprensión conceptual con 2 preguntas rápidas al cierre.\n• Actividad sugerida: Ejercicio guiado en parejas (10 min).\n• Refuerzo: Mini-guía de 3 problemas graduados para casa.`
+        : `Guía rápida sobre "${safeTopic}":\n1. Idea principal: Divide el tema en concepto base, fórmula o regla y un ejemplo cotidiano.\n2. Práctica recomendada: Resuelve primero un ejercicio sencillo paso a paso antes de pasar al intermedio.\n3. Autoevaluación: Intenta explicarlo en 2 oraciones con tus propias palabras.`;
 
-    return { source: 'Asistente Local (Sin API Key)', safeTopic, reply: fallback };
+    return { source: 'Guía de estudio', safeTopic, reply: fallback };
   }
 
   global.GoClassGemini = {
