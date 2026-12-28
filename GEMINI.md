@@ -15,4 +15,5 @@ description: Reglas de redacción de textos de interfaz (UI copy) orientados al 
 
 - **Seguridad en Supabase Storage (`goclass-files`):** Restringir las políticas de `insert`, `update` y `delete` en `storage.objects` para exigir sesión autenticada (`auth.role() = 'authenticated'`), manteniendo `select` público (o controlado por tenant/sesión) para evitar subidas o borrados no autorizados con la `anon key`.
 - **Audio de mascota (`assets/listen.mp3`):** Reemplazar antes de publicar por un sonido original propio (actualmente usa un clip con derechos de autor, válido solo para pruebas internas).
-- **Google OAuth / dominio propio:** Conectar dominio propio en Supabase y verificar la pantalla de consentimiento en Google Cloud antes de abrir al público.
+- **Google OAuth / URL limpia (Cloudflare Pages):** Conectar el repo en Cloudflare Pages para quitar `waltersuperior` de la URL (ej. `https://goclass-edu.pages.dev`), registrar la nueva URL en Supabase y verificar la pantalla de consentimiento en Google Cloud antes de abrir al público.
+- **Botón temporal de pruebas (`Invitado como Tester`):** Quitar `#open-guest-tester-btn` y el modo sandbox de pruebas antes del lanzamiento público.
