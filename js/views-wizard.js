@@ -2082,7 +2082,7 @@
     startSpotlightTour(ctx, [
       {
         mood: 'calendar',
-        selector: '#tc-home-print-week, #open-my-week-btn',
+        selector: '#tc-home-print-week',
         fallbackSelector: '#teacher-identity-select, #main-content',
         title: 'Tu Horario Semanal',
         text: 'En Inicio ves toda tu semana de clases abajo. Toca cualquier período para abrirlo y gestionar tus archivos o tareas.',

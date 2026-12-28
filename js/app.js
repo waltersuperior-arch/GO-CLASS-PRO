@@ -420,8 +420,6 @@
     document.getElementById('splash-title').textContent = 'GO CLASS';
     document.getElementById('auth-school-name').textContent = 'GO CLASS';
     document.getElementById('auth-school-tagline').textContent = 'Plataforma Escolar';
-    const oauthDomEl = document.getElementById('auth-oauth-domain');
-    if (oauthDomEl) oauthDomEl.textContent = isInsideApp && settings.oauthDomain ? `@${settings.oauthDomain}` : '';
     document.getElementById('topbar-school-name').textContent = displaySchoolName;
   }
 

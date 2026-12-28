@@ -691,6 +691,15 @@
     deleteStudent(studentId) {
       this.state.students = this.state.students.filter((s) => s.id !== studentId);
       this.state.attendance = this.state.attendance.filter((a) => a.studentId !== studentId);
+      if (this.state.studentPoints && typeof this.state.studentPoints === 'object') {
+        delete this.state.studentPoints[studentId];
+      }
+      if (Array.isArray(this.state.behaviorLogs)) {
+        this.state.behaviorLogs = this.state.behaviorLogs.filter((b) => b.studentId !== studentId);
+      }
+      (this.state.gradebookActivities || []).forEach((a) => {
+        if (a && a.scores && (studentId in a.scores)) delete a.scores[studentId];
+      });
       this._persist('delete-student');
     }
 
@@ -702,6 +711,19 @@
       );
       this.state.students = this.state.students.filter((s) => !removedIds.has(s.id));
       this.state.attendance = this.state.attendance.filter((a) => !removedIds.has(a.studentId));
+      if (this.state.studentPoints && typeof this.state.studentPoints === 'object') {
+        removedIds.forEach((id) => { delete this.state.studentPoints[id]; });
+      }
+      if (Array.isArray(this.state.behaviorLogs)) {
+        this.state.behaviorLogs = this.state.behaviorLogs.filter((b) => !removedIds.has(b.studentId));
+      }
+      (this.state.gradebookActivities || []).forEach((a) => {
+        if (a && a.scores) {
+          removedIds.forEach((id) => {
+            if (id in a.scores) delete a.scores[id];
+          });
+        }
+      });
       this._persist('delete-students-section');
       return removedIds.size;
     }
@@ -1246,7 +1268,28 @@
     }
 
     deleteSubject(subjectId) {
-      this.state.subjects = this.state.subjects.filter((s) => s.id !== subjectId);
+      const target = (this.state.subjects || []).find((s) => s.id === subjectId || s.name === subjectId);
+      const removeId = target ? target.id : subjectId;
+      this.state.subjects = (this.state.subjects || []).filter((s) => s.id !== removeId);
+      if (target && target.name) {
+        const subjName = target.name;
+        (this.state.teachers || []).forEach((t) => {
+          if (Array.isArray(t.subjects)) {
+            t.subjects = t.subjects.filter((n) => n !== subjName);
+          }
+        });
+        (this.state.specialSpaces || []).forEach((sp) => {
+          if (Array.isArray(sp.subjectNames)) {
+            sp.subjectNames = sp.subjectNames.filter((n) => n !== subjName);
+          }
+          if (Array.isArray(sp.subjects)) {
+            sp.subjects = sp.subjects.filter((n) => n !== subjName);
+          }
+        });
+        if (Array.isArray(this.state.schedules)) {
+          this.state.schedules = this.state.schedules.filter((b) => b.subject !== subjName);
+        }
+      }
       this._persist('delete-subject');
     }
 
@@ -1272,7 +1315,20 @@
     }
 
     deleteRoom(roomId) {
-      this.state.rooms = (this.state.rooms || []).filter((r) => r.id !== roomId);
+      const target = (this.state.rooms || []).find((r) => r.id === roomId || r.name === roomId);
+      const removeId = target ? target.id : roomId;
+      this.state.rooms = (this.state.rooms || []).filter((r) => r.id !== removeId);
+      if (target && target.name && this.state.sectionRooms && typeof this.state.sectionRooms === 'object') {
+        const roomName = target.name;
+        Object.keys(this.state.sectionRooms).forEach((secKey) => {
+          const units = this.state.sectionRooms[secKey];
+          if (units && typeof units === 'object') {
+            Object.keys(units).forEach((u) => {
+              if (units[u] === roomName) units[u] = '';
+            });
+          }
+        });
+      }
       this._persist('delete-room');
     }
 
@@ -2123,7 +2179,10 @@
       if (!this.state.studentPoints || typeof this.state.studentPoints !== 'object') {
         this.state.studentPoints = {};
       }
-      const next = Math.max(0, (Number(this.state.studentPoints[studentId]) || 0) + Number(delta));
+      const current = Number(this.state.studentPoints[studentId]) || 0;
+      if (!studentId || !Number.isFinite(Number(delta))) return current;
+      const safeDelta = Math.max(-100, Math.min(100, Math.trunc(Number(delta))));
+      const next = Math.max(0, Math.min(9999, current + safeDelta));
       this.state.studentPoints[studentId] = next;
       this._persist('student-points');
       return next;
