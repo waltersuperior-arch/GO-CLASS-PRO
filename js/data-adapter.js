@@ -1824,7 +1824,12 @@
       }
       if (created.length === 0) throw new Error('Esas secciones ya existen.');
       if (global.__goClassDemoMode && (this.state.classSections.length + created.length) > 2) {
-        throw new Error('La Prueba Libre permite hasta 2 secciones. Activa el Plan Completo para secciones ilimitadas.');
+        const rem = Math.max(0, 2 - this.state.classSections.length);
+        throw new Error(
+          rem > 0
+            ? `Te queda ${rem} sección disponible en la Prueba Libre (elige "1 (A)" para agregarla).`
+            : 'La Prueba Libre permite hasta 2 secciones. Activa el Plan Completo para secciones ilimitadas.'
+        );
       }
       this.state.classSections.push(...created);
       this._persist('add-class-sections');

@@ -262,7 +262,10 @@
             <div style="width:140px;">
               <label class="mini-label">Secciones</label>
               <select id="w-seccount" class="select">
-                ${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === 2 ? 'selected' : ''}>${n} (A${n > 1 ? `–${'ABCDEF'[n - 1]}` : ''})</option>`).join('')}
+                ${(() => {
+                  const defCount = global.__goClassDemoMode ? 1 : 2;
+                  return [1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === defCount ? 'selected' : ''}>${n} (A${n > 1 ? `–${'ABCDEF'[n - 1]}` : ''})</option>`).join('');
+                })()}
               </select>
             </div>
             <button type="submit" class="btn btn-primary btn-sm" style="min-height:40px;">+ Agregar</button>
@@ -271,7 +274,7 @@
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
               ${sections.map((p) => {
                 const gt = db.getGradeTheme(p.grade);
-                return `<span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};font-size:0.86rem;">${esc(p.grade)} · ${esc(p.section)}</span>`;
+                return `<span class="grade-pill" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};font-size:0.86rem;display:inline-flex;align-items:center;gap:0.35rem;"><span>${esc(p.grade)} · ${esc(p.section)}</span><button type="button" data-wiz-del-sec="${esc(`${p.grade}|||${p.section}`)}" aria-label="Quitar sección" style="background:none;border:none;color:inherit;cursor:pointer;font-weight:900;padding:0 0.15rem;line-height:1;opacity:0.75;">×</button></span>`;
               }).join('')}
             </div>
           ` : '<div class="empty-state" style="padding:0.9rem;">Aún sin secciones. Agrega al menos un grado arriba.</div>'}
@@ -701,6 +704,14 @@
             }
           });
         }
+        modal.querySelectorAll('[data-wiz-del-sec]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [g, s] = (btn.dataset.wizDelSec || '').split('|||');
+            if (!g || !s) return;
+            db.deleteSectionByPair(g, s);
+            renderStep();
+          });
+        });
 
         // Paso 4: Materias
         const fSub = modal.querySelector('#wiz-sub-form');
