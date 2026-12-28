@@ -3,313 +3,216 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1B365D" />
-  <meta name="description" content="GO CLASS · Muestra gratis y Plan Completo para colegios e institutos en Guatemala. Horario automático sin choques, asistencia QR y control diario." />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="description" content="GO CLASS · Muestra gratis y Plan Completo para colegios e institutos en Guatemala. Horario automático sin choques en 1 clic." />
   <title>Planes · GO CLASS</title>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Newsreader:ital,opsz,wght@0,6..72,600;0,6..72,700;1,6..72,500&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" />
   <style>
     :root {
-      --bg: #FAF8F5;
-      --surface: #FFFFFF;
-      --surface-soft: #F3EFE8;
-      --ink: #1C1917;
-      --muted: #57534E;
-      --border: #E6E2DA;
-      --navy: #1B365D;
-      --navy-ink: #F8FAFC;
-      --wa: #15803D;
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #16a34a;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: 'Lato', system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.6;
+      background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 280px);
+      color: var(--text);
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 1.25rem; }
+    .container { max-width: 960px; margin: 0 auto; padding: 0 1.25rem; }
 
-    /* Header */
     .topbar {
-      border-bottom: 1px solid var(--border);
-      background: rgba(250, 248, 245, 0.94);
       position: sticky; top: 0; z-index: 20;
+      background: rgba(255, 255, 255, 0.9);
       backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
     }
-    .topbar-row {
+    .topbar-inner {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 0.75rem; min-height: 64px; flex-wrap: wrap;
+      gap: 0.75rem; min-height: 60px; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 900; font-size: 1.08rem; letter-spacing: 0.01em; color: var(--navy); }
+    .brand { display: flex; align-items: center; gap: 0.55rem; font-weight: 900; font-size: 1.1rem; color: var(--primary); }
     .brand img { width: 30px; height: 30px; }
-    .nav-links { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+    .nav-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-      padding: 0.62rem 1.1rem; border-radius: 8px; font-weight: 700; font-size: 0.9rem;
-      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-      cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 0.62rem 1.1rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      cursor: pointer; transition: background 0.15s ease, transform 0.12s ease;
     }
-    .btn:hover { background: var(--surface-soft); }
-    .btn-navy { background: var(--navy); border-color: var(--navy); color: #fff; }
-    .btn-navy:hover { background: #142947; }
-    .btn-wa { background: var(--wa); border-color: var(--wa); color: #fff; }
-    .btn-wa:hover { background: #166534; }
-    .btn-light { background: #fff; border-color: #fff; color: var(--navy); }
-    .btn-light:hover { background: #E2E8F0; }
+    .btn:hover { background: #f8fafc; transform: translateY(-1px); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #1e40af; }
+    .btn-wa { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn-wa:hover { background: #15803d; }
 
-    /* Hero */
-    .hero { padding: 3.2rem 0 2.6rem; border-bottom: 1px solid var(--border); }
-    .hero-grid { display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 2.2rem; align-items: center; }
-    @media (max-width: 820px) { .hero-grid { grid-template-columns: 1fr; } }
-    .kicker {
-      font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--navy); margin-bottom: 0.75rem;
+    .hero { padding: 3.4rem 0 2.4rem; text-align: center; }
+    .hero h1 {
+      margin: 0 auto 0.75rem; max-width: 700px;
+      font-size: clamp(1.85rem, 4vw, 2.55rem); font-weight: 900; line-height: 1.15; letter-spacing: -0.02em;
     }
-    h1, h2, h3.serif {
-      font-family: 'Newsreader', Georgia, serif;
-      letter-spacing: -0.015em;
-      margin: 0;
+    .hero p {
+      margin: 0 auto 1.6rem; max-width: 560px; color: var(--muted); font-size: 1.03rem;
     }
-    .hero h1 { font-size: clamp(2rem, 4.1vw, 2.85rem); line-height: 1.12; margin-bottom: 1rem; font-weight: 700; }
-    .hero-lead { font-size: 1.04rem; color: var(--muted); margin: 0 0 1.5rem; max-width: 540px; }
-    .cta-row { display: flex; gap: 0.65rem; flex-wrap: wrap; }
+    .hero-cta { display: flex; gap: 0.65rem; justify-content: center; flex-wrap: wrap; }
 
-    /* Schedule preview card */
-    .sample-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-      padding: 1.15rem; box-shadow: 0 12px 28px -16px rgba(28, 25, 23, 0.16);
-    }
-    .sample-head {
-      display: flex; justify-content: space-between; align-items: baseline;
-      border-bottom: 1px solid var(--border); padding-bottom: 0.55rem; margin-bottom: 0.75rem;
-      font-size: 0.84rem;
-    }
-    .sample-head strong { color: var(--navy); }
-    .sample-head span { color: var(--muted); font-size: 0.78rem; }
-    .slot {
-      display: grid; grid-template-columns: 88px 1fr; gap: 0.75rem; align-items: center;
-      padding: 0.55rem 0.65rem; border-radius: 8px; margin-bottom: 0.45rem;
-      border-left: 3px solid var(--navy); background: #F8FAFC; font-size: 0.86rem;
-    }
-    .slot.is-lab { border-left-color: #0F766E; background: #F0FDFA; }
-    .slot.is-recess { border-left-color: #B45309; background: #FFFBEB; }
-    .slot-time { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8rem; }
-    .slot-name { font-weight: 700; color: var(--ink); }
-    .slot-meta { font-size: 0.76rem; color: var(--muted); }
-    .sample-foot { font-size: 0.77rem; color: var(--muted); margin-top: 0.6rem; }
+    .section { padding: 1.8rem 0; }
+    .section-title { text-align: center; font-size: 1.4rem; font-weight: 900; margin: 0 0 0.35rem; }
+    .section-sub { text-align: center; color: var(--muted); margin: 0 0 1.45rem; font-size: 0.95rem; }
 
-    /* Comparison section */
-    .section { padding: 2.8rem 0; border-bottom: 1px solid var(--border); }
-    .section-head { max-width: 640px; margin-bottom: 1.75rem; }
-    .section-head h2 { font-size: clamp(1.55rem, 3vw, 2.05rem); line-height: 1.2; margin-bottom: 0.45rem; }
-    .section-head p { margin: 0; color: var(--muted); font-size: 0.98rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.15rem; }
+    @media (max-width: 740px) { .grid-2 { grid-template-columns: 1fr; } }
 
-    .compare-grid {
-      display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border);
-      border-radius: 12px; background: var(--surface); overflow: hidden;
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 1.5rem; box-shadow: 0 10px 26px -16px rgba(15, 23, 42, 0.14);
     }
-    @media (max-width: 740px) { .compare-grid { grid-template-columns: 1fr; } }
-    .compare-col { padding: 1.5rem; }
-    .compare-col + .compare-col { border-left: 1px solid var(--border); background: #F8FAFC; }
-    @media (max-width: 740px) { .compare-col + .compare-col { border-left: none; border-top: 1px solid var(--border); } }
-    .compare-label { font-size: 0.76rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 0.35rem; }
-    .compare-col h3 { margin: 0 0 0.85rem; font-size: 1.15rem; }
-    .clean-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.93rem; }
-    .clean-list li { padding-left: 1.15rem; position: relative; }
-    .clean-list li::before { content: "—"; position: absolute; left: 0; color: var(--muted); font-weight: 700; }
-    .compare-col.is-auto .clean-list li::before { content: "•"; color: var(--navy); font-weight: 900; }
-
-    /* Plans */
-    .plans-grid { display: grid; grid-template-columns: 1fr 1.12fr; gap: 1.25rem; align-items: stretch; }
-    @media (max-width: 780px) { .plans-grid { grid-template-columns: 1fr; } }
-    .plan-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-      padding: 1.65rem; display: flex; flex-direction: column; justify-content: space-between;
-    }
-    .plan-card.is-pro {
-      background: var(--navy); border-color: var(--navy); color: var(--navy-ink);
-    }
-    .plan-tag {
+    .card-pro { border: 2px solid var(--primary); }
+    .tag {
       display: inline-block; font-size: 0.74rem; font-weight: 900; text-transform: uppercase;
-      letter-spacing: 0.07em; margin-bottom: 0.45rem; color: var(--muted);
+      letter-spacing: 0.05em; color: var(--muted); margin-bottom: 0.35rem;
     }
-    .plan-card.is-pro .plan-tag { color: #CBD5E1; }
-    .plan-card h3 { font-size: 1.55rem; margin-bottom: 0.35rem; }
-    .plan-desc { font-size: 0.93rem; color: var(--muted); margin: 0 0 1.25rem; }
-    .plan-card.is-pro .plan-desc { color: #E2E8F0; }
-    .plan-list { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; flex-direction: column; gap: 0.58rem; font-size: 0.93rem; }
-    .plan-list li { padding-left: 1.25rem; position: relative; }
-    .plan-list li::before { content: "•"; position: absolute; left: 0.15rem; font-weight: 900; color: var(--navy); }
-    .plan-card.is-pro .plan-list li::before { color: #93C5FD; }
+    .tag-pro { color: var(--primary); }
 
-    /* Closing note */
-    .closing { padding: 2.6rem 0; }
-    .closing-box {
-      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px;
-      padding: 1.6rem 1.75rem; display: flex; align-items: center; justify-content: space-between;
-      gap: 1.25rem; flex-wrap: wrap;
+    .list {
+      list-style: none; padding: 0; margin: 0.95rem 0 0;
+      display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.94rem; color: var(--text);
     }
-    .closing-box h2 { font-size: 1.45rem; margin-bottom: 0.25rem; }
-    .closing-box p { margin: 0; color: var(--muted); font-size: 0.95rem; max-width: 600px; }
+    .list li { padding-left: 1.1rem; position: relative; }
+    .list li::before { content: "•"; position: absolute; left: 0; color: var(--primary); font-weight: 900; }
+    .list.is-muted li::before { color: #94a3b8; }
+
+    .plan-card { display: flex; flex-direction: column; justify-content: space-between; gap: 1.35rem; }
+    .plan-card h3 { margin: 0 0 0.25rem; font-size: 1.35rem; font-weight: 900; }
+    .plan-desc { margin: 0; color: var(--muted); font-size: 0.91rem; }
+
+    .closing {
+      margin: 1.6rem 0 0.5rem; padding: 1.35rem 1.5rem; border-radius: 14px;
+      background: var(--primary-soft); border: 1px solid #dbeafe;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+    }
+    .closing strong { display: block; font-size: 1.02rem; }
+    .closing span { color: var(--muted); font-size: 0.9rem; }
 
     footer {
-      border-top: 1px solid var(--border); padding: 1.4rem 0 2rem;
-      font-size: 0.85rem; color: var(--muted);
+      margin-top: 2rem; padding: 1.25rem 0 2rem; border-top: 1px solid var(--border);
       display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+      color: var(--muted); font-size: 0.85rem;
     }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="wrap topbar-row">
+    <div class="container topbar-inner">
       <a href="./index.html" class="brand">
         <img src="./assets/icon.svg" alt="GO CLASS" />
         <span>GO CLASS</span>
       </a>
-      <nav class="nav-links">
+      <div class="nav-actions">
         <a href="./index.html" class="btn">Entrar a la app</a>
-        <a href="https://wa.me/50235152406?text=Hola%2C%20me%20interesa%20conocer%20los%20planes%20de%20GO%20CLASS%20para%20mi%20establecimiento." target="_blank" rel="noopener noreferrer" class="btn btn-wa">WhatsApp 3515-2406</a>
-      </nav>
+        <a href="https://wa.me/50235152406?text=Hola%2C%20me%20interesa%20cotizar%20GO%20CLASS%20para%20mi%20establecimiento." target="_blank" rel="noopener noreferrer" class="btn btn-wa">WhatsApp 3515-2406</a>
+      </div>
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="container">
     <section class="hero">
-      <div class="hero-grid">
-        <div>
-          <div class="kicker">Para directores y coordinadores · Guatemala</div>
-          <h1>Armar el horario del ciclo ya no tiene que quitarte una semana.</h1>
-          <p class="hero-lead">
-            En lugar de pasar días cuadrando hojas de Excel para que no choquen docentes ni salones, en GO CLASS armas la semana completa en segundos y llevas asistencia, tardanzas y suplencias desde el teléfono.
-          </p>
-          <div class="cta-row">
-            <a href="https://wa.me/50235152406?text=Hola%2C%20quiero%20cotizar%20el%20Plan%20Completo%20de%20GO%20CLASS%20para%20mi%20colegio." target="_blank" rel="noopener noreferrer" class="btn btn-wa">Escribir por WhatsApp</a>
-            <a href="https://wa.me/50235152406?text=Hola%2C%20quisiera%20probar%20la%20muestra%20gratis%20de%20GO%20CLASS%20en%20mi%20establecimiento." target="_blank" rel="noopener noreferrer" class="btn">Pedir muestra gratis</a>
-          </div>
-        </div>
-
-        <aside class="sample-card" aria-label="Ejemplo de horario">
-          <div class="sample-head">
-            <strong>4to Bachillerato · Sección A</strong>
-            <span>Ejemplo generado</span>
-          </div>
-          <div class="slot">
-            <div class="slot-time">13:00 – 13:30</div>
-            <div>
-              <div class="slot-name">Matemática I</div>
-              <div class="slot-meta">Prof. Manuel Pinto · Salón 2</div>
-            </div>
-          </div>
-          <div class="slot is-lab">
-            <div class="slot-time">13:30 – 14:30</div>
-            <div>
-              <div class="slot-name">Programación I (Doble)</div>
-              <div class="slot-meta">Lic. Walter Ramírez · Lab. Computación</div>
-            </div>
-          </div>
-          <div class="slot is-recess">
-            <div class="slot-time">15:00 – 15:30</div>
-            <div>
-              <div class="slot-name">Recreo</div>
-              <div class="slot-meta">Franja protegida en toda la jornada</div>
-            </div>
-          </div>
-          <div class="sample-foot">0 choques · Funciona en Matutina, Vespertina y Fin de Semana.</div>
-        </aside>
+      <h1>El horario de tu colegio listo en segundos, sin choques.</h1>
+      <p>Para establecimientos en jornada Matutina, Vespertina o Plan Fin de Semana en Guatemala.</p>
+      <div class="hero-cta">
+        <a href="https://wa.me/50235152406?text=Hola%2C%20quiero%20cotizar%20el%20Plan%20Completo%20de%20GO%20CLASS%20para%20mi%20colegio." target="_blank" rel="noopener noreferrer" class="btn btn-wa">Cotizar por WhatsApp</a>
+        <a href="https://wa.me/50235152406?text=Hola%2C%20quisiera%20probar%20la%20muestra%20gratis%20de%20GO%20CLASS%20en%20mi%20establecimiento." target="_blank" rel="noopener noreferrer" class="btn">Pedir muestra gratis</a>
       </div>
     </section>
 
     <section class="section">
-      <div class="section-head">
-        <h2>Por qué el Horario Automático marca tanta diferencia</h2>
-        <p>Quien ha hecho un horario escolar sabe que mover una sola clase a mano puede desarmar toda la tarde.</p>
-      </div>
-      <div class="compare-grid">
-        <div class="compare-col">
-          <div class="compare-label">Sin sistema</div>
-          <h3>Hacerlo a mano o en Excel</h3>
-          <ul class="clean-list">
-            <li>Pasas días revisando fila por fila que un docente no quede en dos grados al mismo tiempo.</li>
-            <li>Si dos secciones usan el laboratorio de computación, toca mover medio horario para que no coincidan.</li>
-            <li>Contar a mano cuántos períodos semanales lleva cada materia y cada catedrático.</li>
-            <li>Cuando entra un docente nuevo a medio mes, volver a cuadrar todo otra vez.</li>
+      <h2 class="section-title">Horario Manual vs. Horario Automático</h2>
+      <p class="section-sub">La diferencia entre pasar días cuadrando en Excel o resolverlo en un clic.</p>
+      <div class="grid-2">
+        <article class="card">
+          <span class="tag">Forma tradicional</span>
+          <h3 style="margin:0;font-size:1.15rem;">Horario Manual</h3>
+          <ul class="list is-muted">
+            <li>Días enteros revisando fila por fila en papel o Excel.</li>
+            <li>Choques frecuentes de docentes y salones especiales.</li>
+            <li>Si entra un profesor nuevo, toca volver a cuadrar medio horario.</li>
           </ul>
-        </div>
-        <div class="compare-col is-auto">
-          <div class="compare-label">En GO CLASS (Plan Completo)</div>
-          <h3>Con Horario Automático</h3>
-          <ul class="clean-list">
-            <li><strong>Semana completa en segundos:</strong> con un clic ubica todas las secciones respetando los períodos de cada materia.</li>
-            <li><strong>Sin choques:</strong> cuida automáticamente que ningún docente ni espacio especial se repita a la misma hora.</li>
-            <li><strong>Períodos dobles y docente fijo:</strong> puedes elegir qué materias van en bloque doble o fijar un docente por sección antes de generar.</li>
-            <li><strong>Ajuste manual libre:</strong> si luego quieres mover un período a mano, el sistema te avisa si rompe alguna regla o choca.</li>
+        </article>
+
+        <article class="card card-pro">
+          <span class="tag tag-pro">Incluido en Plan Completo</span>
+          <h3 style="margin:0;font-size:1.15rem;color:var(--primary);">Horario Automático</h3>
+          <ul class="list">
+            <li>Arma toda la semana en segundos con un solo clic.</li>
+            <li>Cero choques de docentes, recreos ni laboratorios.</li>
+            <li>Respeta períodos semanales y bloques dobles (y puedes ajustar a mano cuando quieras).</li>
           </ul>
-        </div>
+        </article>
       </div>
     </section>
 
     <section class="section">
-      <div class="section-head">
-        <h2>Muestra Gratis vs. Plan Completo</h2>
-        <p>Puedes empezar probándolo con un grupo pequeño o activar el establecimiento completo con tu propio logo.</p>
-      </div>
-      <div class="plans-grid">
-        <article class="plan-card">
+      <h2 class="section-title">Elige cómo empezar</h2>
+      <p class="section-sub">Pruébalo primero con un grupo pequeño o activa el establecimiento completo.</p>
+      <div class="grid-2">
+        <article class="card plan-card">
           <div>
-            <span class="plan-tag">Para probar en tu colegio</span>
-            <h3 class="serif">Muestra Gratis</h3>
-            <p class="plan-desc">Pensada para que tú y un par de docentes prueben cómo se siente trabajar en la plataforma antes de dar el paso.</p>
-            <ul class="plan-list">
+            <span class="tag">Para probar</span>
+            <h3>Muestra Gratis</h3>
+            <p class="plan-desc">Ideal para conocer la plataforma con un grupo pequeño antes de implementarla.</p>
+            <ul class="list">
               <li>Hasta 2 secciones y 4 docentes.</li>
               <li>Armado de horario manual.</li>
-              <li>Registro básico de asistencia diaria.</li>
-              <li>Avisos generales para docentes y alumnos.</li>
-              <li>Funciona en cualquier celular o computadora sin instalar programas.</li>
+              <li>Asistencia diaria y avisos generales.</li>
+              <li>Acceso desde celular o computadora sin instalar nada.</li>
             </ul>
           </div>
-          <a href="https://wa.me/50235152406?text=Hola%2C%20quisiera%20probar%20la%20muestra%20gratis%20de%20GO%20CLASS%20en%20mi%20establecimiento." target="_blank" rel="noopener noreferrer" class="btn" style="width:100%;">Pedir muestra gratis</a>
+          <a href="https://wa.me/50235152406?text=Hola%2C%20quisiera%20probar%20la%20muestra%20gratis%20de%20GO%20CLASS%20en%20mi%20establecimiento." target="_blank" rel="noopener noreferrer" class="btn" style="width:100%;">Solicitar muestra gratis</a>
         </article>
 
-        <article class="plan-card is-pro">
+        <article class="card card-pro plan-card">
           <div>
-            <span class="plan-tag">Institucional · Todo incluido</span>
-            <h3 class="serif">Plan Completo</h3>
-            <p class="plan-desc">Para operar todo tu colegio en tiempo real, con la imagen de tu establecimiento y sin límites de secciones o alumnos.</p>
-            <ul class="plan-list">
-              <li><strong>Horario Automático</strong> en 1 clic, más edición manual con alertas de choques.</li>
-              <li>Secciones, docentes y estudiantes <strong>ilimitados</strong> (Matutina, Vespertina o Fin de Semana).</li>
-              <li><strong>Carnés QR</strong> para estudiantes y escáner de asistencia desde el celular del docente.</li>
-              <li><strong>Tardanzas en vivo:</strong> cuando alguien llega tarde a Dirección, el aula se entera al instante.</li>
-              <li><strong>Suplencias programadas por fecha</strong> y <strong>períodos reducidos</strong> con aviso automático al alumno.</li>
-              <li><strong>Portal Docente con cátedra libre:</strong> cada catedrático sube sus propios archivos, tareas, notas y guías.</li>
-              <li><strong>Portal Estudiante con Google:</strong> cada alumno ve solo su horario, carné QR y entregas.</li>
-              <li><strong>Impresión Carta/Oficio, Excel</strong> y personalización con el nombre y logo de tu colegio.</li>
+            <span class="tag tag-pro">Recomendado</span>
+            <h3 style="color:var(--primary);">Plan Completo</h3>
+            <p class="plan-desc">Control diario completo para todo tu colegio, con tu propio nombre y logo.</p>
+            <ul class="list">
+              <li><strong>Horario Automático</strong> en 1 clic, más edición manual con alertas.</li>
+              <li>Secciones, docentes y estudiantes ilimitados.</li>
+              <li><strong>Carnés QR</strong> y escáner rápido de asistencia en celular.</li>
+              <li>Tardanzas en vivo, <strong>suplencias programadas</strong> y períodos reducidos.</li>
+              <li>Portal docente con cátedra libre y portal estudiante con Google.</li>
+              <li>Impresión Carta/Oficio, Excel y marca propia de tu colegio.</li>
             </ul>
           </div>
-          <a href="https://wa.me/50235152406?text=Hola%2C%20quiero%20cotizar%20el%20Plan%20Completo%20de%20GO%20CLASS%20para%20mi%20colegio." target="_blank" rel="noopener noreferrer" class="btn btn-light" style="width:100%;">Cotizar por WhatsApp (3515-2406)</a>
+          <a href="https://wa.me/50235152406?text=Hola%2C%20quiero%20cotizar%20el%20Plan%20Completo%20de%20GO%20CLASS%20para%20mi%20colegio." target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%;">Cotizar por WhatsApp (3515-2406)</a>
         </article>
       </div>
     </section>
 
-    <section class="closing">
-      <div class="closing-box">
-        <div>
-          <h2 class="serif">¿Quieres verlo con los datos de tu colegio?</h2>
-          <p>Escríbeme por WhatsApp al 3515-2406. Te preparo el enlace privado de tu establecimiento en unos minutos para que lo pruebes directo desde tu celular.</p>
-        </div>
-        <a href="https://wa.me/50235152406?text=Hola%2C%20quiero%20ver%20GO%20CLASS%20con%20los%20datos%20de%20mi%20colegio." target="_blank" rel="noopener noreferrer" class="btn btn-navy">Hablar por WhatsApp</a>
+    <div class="closing">
+      <div>
+        <strong>¿Quieres verlo con los datos de tu colegio?</strong>
+        <span>Escríbenos al 3515-2406 y preparamos tu enlace en unos minutos.</span>
       </div>
-    </section>
+      <a href="https://wa.me/50235152406?text=Hola%2C%20quiero%20ver%20GO%20CLASS%20con%20los%20datos%20de%20mi%20colegio." target="_blank" rel="noopener noreferrer" class="btn btn-wa">Escribir por WhatsApp</a>
+    </div>
 
     <footer>
       <span>GO CLASS · Guatemala · WhatsApp 3515-2406</span>
-      <a href="./index.html" style="color:var(--navy);font-weight:700;">Volver al inicio</a>
+      <a href="./index.html" style="color:var(--primary);font-weight:700;">Volver a GO CLASS</a>
     </footer>
   </main>
 </body>
