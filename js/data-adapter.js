@@ -585,7 +585,26 @@
     }
 
     updateSettings(settings) {
-      this.state.settings = { ...this.state.settings, ...settings };
+      const next = { ...this.state.settings, ...settings };
+      const t = global.GoClassTime;
+      if (t && typeof t.parseHHMM === 'function') {
+        const sMin = t.parseHHMM(next.schoolStartTime);
+        const eMin = t.parseHHMM(next.schoolEndTime);
+        if (sMin !== null && eMin !== null && eMin <= sMin) {
+          throw new Error('La hora de cierre debe ser posterior a la hora de inicio.');
+        }
+        if (next.recessStartTime && next.recessEndTime) {
+          const rsMin = t.parseHHMM(next.recessStartTime);
+          const reMin = t.parseHHMM(next.recessEndTime);
+          if (rsMin !== null && reMin !== null && reMin <= rsMin) {
+            throw new Error('La hora de fin del recreo debe ser posterior al inicio.');
+          }
+        }
+      }
+      if (settings && settings.defaultPeriodMinutes !== undefined) {
+        next.defaultPeriodMinutes = Math.max(15, Math.min(90, Number(next.defaultPeriodMinutes) || 30));
+      }
+      this.state.settings = next;
       this._persist('settings');
     }
 
@@ -601,7 +620,7 @@
     bulkAddStudents(rawNames, grade, section) {
       const lines = String(rawNames || '')
         .split(/\r?\n/)
-        .map((l) => l.trim())
+        .map((l) => l.trim().slice(0, 120))
         .filter(Boolean);
 
       if (lines.length === 0) {
@@ -611,14 +630,34 @@
         throw new Error('Selecciona el Grado y la Sección en el encabezado.');
       }
 
-      const created = lines.map((fullName) => {
+      const cleanGrade = grade.trim();
+      const cleanSection = section.trim();
+      const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const seen = new Set(
+        this.state.students
+          .filter((st) => st.grade === cleanGrade && st.section === cleanSection)
+          .map((st) => norm(st.fullName))
+      );
+      const uniqueLines = [];
+      for (const line of lines) {
+        const key = norm(line);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        uniqueLines.push(line);
+        if (uniqueLines.length >= 250) break;
+      }
+      if (uniqueLines.length === 0) {
+        throw new Error('Todos esos estudiantes ya están registrados en esta sección.');
+      }
+
+      const created = uniqueLines.map((fullName) => {
         const id = generateId('EST');
         return {
           id,
           tenantId: this.state.tenantId,
           fullName,
-          grade: grade.trim(),
-          section: section.trim(),
+          grade: cleanGrade,
+          section: cleanSection,
           qrPayload: `GC:${this.state.tenantId}:${id}`,
           guardianPhone: '',
           email: '',
@@ -636,7 +675,15 @@
     updateStudent(studentId, patch) {
       const idx = this.state.students.findIndex((s) => s.id === studentId);
       if (idx === -1) throw new Error('Estudiante no encontrado.');
-      this.state.students[idx] = { ...this.state.students[idx], ...patch };
+      const cleanPatch = { ...patch };
+      if (cleanPatch.fullName !== undefined) {
+        cleanPatch.fullName = String(cleanPatch.fullName || '').trim().slice(0, 120);
+        if (!cleanPatch.fullName) throw new Error('El nombre del estudiante no puede quedar vacío.');
+      }
+      if (cleanPatch.performanceScore !== undefined) {
+        cleanPatch.performanceScore = Math.max(0, Math.min(100, Number(cleanPatch.performanceScore) || 0));
+      }
+      this.state.students[idx] = { ...this.state.students[idx], ...cleanPatch };
       this._persist('update-student');
       return this.state.students[idx];
     }
@@ -661,14 +708,18 @@
 
     // Carga y Asignación Docente
     addTeachersBulkOrSingle(entries) {
-      const added = entries.map((e) => ({
+      const validEntries = (Array.isArray(entries) ? entries : []).filter((e) => String(e?.fullName || '').trim().length > 0);
+      if (validEntries.length === 0) {
+        throw new Error('Escribe el nombre del docente.');
+      }
+      const added = validEntries.map((e) => ({
         id: generateId('DOC'),
         tenantId: this.state.tenantId,
-        fullName: e.fullName.trim(),
+        fullName: String(e.fullName || '').trim().slice(0, 120),
         email: (e.email || '').trim(),
         specialty: (e.specialty || 'General').trim(),
         subjects: Array.from(new Set((e.subjects || []).map((s) => String(s).trim()).filter(Boolean))),
-        maxWeeklyPeriods: e.maxWeeklyPeriods ? Math.max(1, Number(e.maxWeeklyPeriods)) : null,
+        maxWeeklyPeriods: e.maxWeeklyPeriods ? Math.max(1, Math.min(60, Number(e.maxWeeklyPeriods))) : null,
         preferences: {
           avoidLateThuFri: Boolean(e.preferences?.avoidLateThuFri),
           avoidFirstPeriod: Boolean(e.preferences?.avoidFirstPeriod),
@@ -2202,7 +2253,7 @@
 
     // Biblioteca de Recursos (Contenidos / Actividades + Carpetas + Fijado por Unidad)
     addResourceFolder({ grade, subject, unit = 1, category = 'contenido', name, parentFolderId = '', teacherId = '' }) {
-      const clean = String(name || '').trim();
+      const clean = String(name || '').trim().slice(0, 160);
       if (!clean) throw new Error('Escribe un nombre para la carpeta.');
       if (!Array.isArray(this.state.resourceFolders)) this.state.resourceFolders = [];
       const item = {
@@ -2211,7 +2262,7 @@
         teacherId: String(teacherId || '').trim(),
         grade: String(grade || '').trim(),
         subject: String(subject || '').trim(),
-        unit: Number(unit) || 1,
+        unit: Math.max(1, Math.min(12, Math.round(Number(unit) || 1))),
         category, // 'contenido' | 'actividad' | 'material'
         parentFolderId: String(parentFolderId || '').trim(),
         name: clean
@@ -2242,11 +2293,12 @@
     }
 
     addResource({ grade, subject, unit = 1, category = 'contenido', folderId = '', title, body = '', fileType = 'link', fileName = '', fileSize = 0, blobId = '', externalUrl = '', pinnedToUnit = true, targetSection = '', targetSections = null, visibleToStudents = false, teacherId = '' }) {
-      const cleanTitle = String(title || '').trim();
+      const cleanTitle = String(title || '').trim().slice(0, 160);
       if (!cleanTitle) throw new Error('Escribe un título para el recurso.');
+      const cleanUnit = Math.max(1, Math.min(12, Math.round(Number(unit) || 1)));
       if (!Array.isArray(this.state.resources)) this.state.resources = [];
       const sameBucket = this.state.resources.filter(
-        (r) => r.grade === String(grade || '').trim() && r.subject.toLowerCase() === String(subject || '').trim().toLowerCase() && Number(r.unit) === (Number(unit) || 1) && r.category === category
+        (r) => r.grade === String(grade || '').trim() && r.subject.toLowerCase() === String(subject || '').trim().toLowerCase() && Number(r.unit) === cleanUnit && r.category === category
       );
       const maxOrder = sameBucket.reduce((m, r) => Math.max(m, Number(r.order) || 0), 0);
       const cleanSections = Array.isArray(targetSections)
@@ -2258,7 +2310,7 @@
         teacherId: String(teacherId || '').trim(),
         grade: String(grade || '').trim(),
         subject: String(subject || '').trim(),
-        unit: Number(unit) || 1,
+        unit: cleanUnit,
         category, // 'contenido' | 'actividad' | 'material' | 'cuadro'
         folderId: String(folderId || '').trim(),
         targetSection: String(targetSection || '').trim(), // '' = todas las secciones del grado
