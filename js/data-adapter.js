@@ -782,10 +782,20 @@
       const idx = this.state.teachers.findIndex((t) => t.id === teacherId);
       if (idx === -1) throw new Error('Docente no encontrado.');
       const cur = this.state.teachers[idx];
+      const cleanPatch = { ...patch };
+      if (cleanPatch.fullName !== undefined) {
+        cleanPatch.fullName = String(cleanPatch.fullName || '').trim().slice(0, 120);
+        if (!cleanPatch.fullName) throw new Error('El nombre del docente no puede quedar vacío.');
+      }
+      if (cleanPatch.maxWeeklyPeriods !== undefined) {
+        cleanPatch.maxWeeklyPeriods = cleanPatch.maxWeeklyPeriods
+          ? Math.max(1, Math.min(60, Number(cleanPatch.maxWeeklyPeriods)))
+          : null;
+      }
       this.state.teachers[idx] = {
         ...cur,
-        ...patch,
-        preferences: { ...(cur.preferences || {}), ...(patch.preferences || {}) }
+        ...cleanPatch,
+        preferences: { ...(cur.preferences || {}), ...(cleanPatch.preferences || {}) }
       };
       this._persist('update-teacher');
       return this.state.teachers[idx];
@@ -822,7 +832,7 @@
 
     // Espacios Especiales (ej. Lab. Computación, Capilla, Cancha) — fijos, no rotan
     addSpecialSpace({ name, subjectNames = [], capacity = 1 }) {
-      const cleanName = String(name || '').trim();
+      const cleanName = String(name || '').trim().slice(0, 80);
       if (!cleanName) throw new Error('Escribe el nombre del espacio especial.');
       if (!Array.isArray(this.state.specialSpaces)) this.state.specialSpaces = [];
       if (this.state.specialSpaces.some((sp) => sp.name.toLowerCase() === cleanName.toLowerCase())) {
@@ -833,7 +843,7 @@
         tenantId: this.state.tenantId,
         name: cleanName,
         subjectNames: Array.from(new Set((subjectNames || []).map((s) => String(s).trim()).filter(Boolean))),
-        capacity: Math.max(1, Number(capacity) || 1)
+        capacity: Math.max(1, Math.min(10, Number(capacity) || 1))
       };
       this.state.specialSpaces.push(item);
       this._persist('add-special-space');
@@ -1023,6 +1033,9 @@
 
     assignCoverage({ scheduleId = '', dayOfWeek, startTime, endTime, grade, section, subject, originalTeacherId = '', coverTeacherId, note = '' }) {
       if (!coverTeacherId) throw new Error('Selecciona el docente que cubrirá.');
+      if (!this.state.teachers.some((t) => t.id === coverTeacherId)) {
+        throw new Error('El docente seleccionado no existe.');
+      }
       if (!Array.isArray(this.state.coverages)) this.state.coverages = [];
       const item = {
         id: generateId('COB'),
@@ -1990,7 +2003,7 @@
 
     // Cuadros de Notas y Plan de Mejora (< 60%) + alerta > 7 días sin nota
     addGradebookActivity({ grade, section, subject, title, dueDate = '', maxScore = 100, classroomUrl = '', isImprovementPlan = false, targetStudentId = '' }) {
-      const cleanTitle = String(title || '').trim();
+      const cleanTitle = String(title || '').trim().slice(0, 140);
       if (!cleanTitle) throw new Error('Escribe el nombre de la actividad.');
       if (!Array.isArray(this.state.gradebookActivities)) this.state.gradebookActivities = [];
       const item = {
@@ -2001,7 +2014,7 @@
         subject: String(subject || '').trim(),
         title: cleanTitle,
         dueDate: dueDate || todayDateStr(),
-        maxScore: Math.max(1, Number(maxScore) || 100),
+        maxScore: Math.max(1, Math.min(1000, Number(maxScore) || 100)),
         classroomUrl: String(classroomUrl || '').trim(),
         isImprovementPlan: Boolean(isImprovementPlan),
         targetStudentId: String(targetStudentId || '').trim(),
@@ -2020,7 +2033,9 @@
       if (scoreVal === '' || scoreVal === null || scoreVal === undefined) {
         delete act.scores[studentId];
       } else {
-        act.scores[studentId] = Math.max(0, Math.min(act.maxScore || 100, Number(scoreVal)));
+        const num = Number(scoreVal);
+        if (Number.isNaN(num)) return;
+        act.scores[studentId] = Math.max(0, Math.min(act.maxScore || 100, num));
       }
       this._persist('set-activity-score');
     }
