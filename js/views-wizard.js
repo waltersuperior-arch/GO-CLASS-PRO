@@ -1354,7 +1354,7 @@
           `;
           footer = `
             <button type="button" id="swiz-prev" class="btn btn-sm">← Anterior</button>
-            <button type="button" id="swiz-next" class="btn-duo-cta">Continuar</button>
+            <button type="button" id="swiz-next" class="btn-duo-cta" ${!me ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>Continuar</button>
           `;
         } else {
           const canPickExisting = !me && students.length > 0 && !createNewMode;
@@ -1437,7 +1437,7 @@
           `;
           footer = `
             <button type="button" id="swiz-prev" class="btn btn-sm">← Anterior</button>
-            <button type="button" id="swiz-next" class="btn-duo-cta">Continuar</button>
+            <button type="button" id="swiz-next" class="btn-duo-cta" ${!me ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>Continuar</button>
           `;
         }
       } else if (step === 2) {
@@ -1529,6 +1529,10 @@
         if (prev) prev.addEventListener('click', () => { step--; draw(); });
         const next = modal.querySelector('#swiz-next');
         if (next) next.addEventListener('click', () => {
+          if (!findCurrentStudent()) {
+            ctx.toast('Primero busca y elige tu nombre o regístrate como estudiante nuevo.');
+            return;
+          }
           markWizardDone('student', ctx);
           startStudentSpotlight(ctx, { allowClose: false });
         });

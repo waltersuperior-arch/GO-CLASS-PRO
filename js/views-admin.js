@@ -36,37 +36,7 @@
         } else if (ch === sep && !inQ) {
           out.push(cur.trim());
           cur = '';
-        } else if (tableName === 'attendance') {
-      const statusMap = { present: 'Presente', absent: 'Ausente', late: 'Tarde', late_office: 'Tarde en Dirección', excused: 'Permiso' };
-      const roleMap = { director: 'Dirección', teacher: 'Docente', admin: 'Admin' };
-      headers = ['Fecha', 'Hora', 'Estudiante', 'Grado', 'Seccion', 'Estado', 'Registrado por', 'Docente', 'ID'];
-      matrix = rows.map((r) => {
-        const st = (state.students || []).find((s) => s.id === r.studentId);
-        const tc = (state.teachers || []).find((t) => t.id === r.takenByTeacherId);
-        let timeStr = '';
-        try {
-          if (r.updatedAt) timeStr = new Date(r.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        } catch (_) {}
-        return [
-          r.date || '',
-          timeStr,
-          st ? st.fullName : (r.studentId || ''),
-          st ? st.grade : '',
-          st ? st.section : '',
-          statusMap[r.status] || r.status || '',
-          roleMap[r.sourceRole] || r.sourceRole || '',
-          tc ? tc.fullName : '',
-          r.id || ''
-        ];
-      });
-    } else if (tableName === 'coverages') {
-      headers = ['Fecha', 'Dia', 'Inicio', 'Fin', 'Grado', 'Seccion', 'Materia', 'Titular', 'Suplente', 'ID'];
-      matrix = rows.map((r) => {
-        const orig = (state.teachers || []).find((t) => t.id === r.originalTeacherId);
-        const cov = (state.teachers || []).find((t) => t.id === r.coverTeacherId);
-        return [r.date || '', r.dayOfWeek || '', r.startTime || '', r.endTime || '', r.grade || '', r.section || '', r.subject || '', orig ? orig.fullName : '', cov ? cov.fullName : '', r.id || ''];
-      });
-    } else {
+        } else {
           cur += ch;
         }
       }
@@ -379,11 +349,15 @@
           </div>
 
           <div class="field">
-            <label for="new-tenant-input">Crear nueva institución</label>
+            <label for="new-tenant-input">🚀 Entregar a nuevo colegio (Alta rápida en 1 minuto)</label>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-              <input id="new-tenant-input" class="input" style="flex:1;min-width:140px;" placeholder="ej. instituto-norte" />
-              <input id="new-tenant-director-email" type="email" class="input" style="flex:1;min-width:170px;" placeholder="Correo del Director (ej. dir@gmail.com)" />
-              <button type="button" id="create-tenant-btn" class="btn btn-primary">Crear</button>
+              <input id="new-tenant-input" class="input" style="flex:1;min-width:160px;" placeholder="Nombre del colegio (ej. Colegio San José)" />
+              <input id="new-tenant-director-email" type="email" class="input" style="flex:1;min-width:170px;" placeholder="Correo Google del Director" />
+              <select id="new-tenant-plan" class="select" style="width:auto;min-width:135px;">
+                <option value="pro">Plan Pro</option>
+                <option value="gratis">Muestra Gratis</option>
+              </select>
+              <button type="button" id="create-tenant-btn" class="btn btn-primary">Crear y generar enlace</button>
             </div>
           </div>
 
@@ -572,15 +546,64 @@
 
     container.querySelector('#create-tenant-btn').addEventListener('click', () => {
       try {
-        const id = container.querySelector('#new-tenant-input').value;
+        const rawName = (container.querySelector('#new-tenant-input').value || '').trim();
         const dirEmail = (container.querySelector('#new-tenant-director-email')?.value || '').trim().toLowerCase();
-        db.switchTenant(id);
+        const planTier = container.querySelector('#new-tenant-plan')?.value || 'pro';
+        if (!rawName) return ctx.toast('Escribe el nombre del colegio.');
+        db.switchTenant(rawName);
+        db.updateBranding({ schoolName: rawName });
         if (dirEmail && dirEmail.includes('@')) {
           db.setDirectorEmails([dirEmail]);
         }
+        db.updateSettings({ planTier });
+        db.pushCloudNow().catch(() => {});
         ctx.applyBranding();
         ctx.render();
-        ctx.toast(dirEmail ? `Institución "${db.state.tenantId}" creada (Director: ${dirEmail}).` : `Institución "${db.state.tenantId}" creada.`);
+
+        const baseUrl = `${window.location.origin}${window.location.pathname}`;
+        const schoolLink = `${baseUrl}?colegio=${encodeURIComponent(db.state.tenantId)}`;
+        const planLabel = planTier === 'pro' ? 'Plan Pro' : 'Muestra Gratis';
+        const welcomeMsg = [
+          `¡Hola! Ya está listo el acceso de ${rawName} en GO CLASS (${planLabel}).`,
+          '',
+          '🔗 Enlace oficial de tu establecimiento:',
+          schoolLink,
+          '',
+          '📌 Pasos para iniciar:',
+          '1. Abre el enlace y toca "Director / Coordinador".',
+          `2. Inicia sesión con tu cuenta de Google${dirEmail ? ` (${dirEmail})` : ''}.`,
+          '3. Sigue el asistente guiado para configurar tu horario y compartir el mismo enlace con tus docentes y estudiantes.'
+        ].join('\n');
+
+        ctx.openModal(`
+          <h3 style="margin-top:0;">🚀 Colegio listo para entregar</h3>
+          <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0.2rem;">
+            <strong>${esc(rawName)}</strong> · ${esc(planLabel)}${dirEmail ? ` · Director: <strong>${esc(dirEmail)}</strong>` : ''}
+          </p>
+          <div class="field">
+            <label for="onboard-link-out">Enlace único del establecimiento</label>
+            <input id="onboard-link-out" class="input" value="${esc(schoolLink)}" readonly />
+          </div>
+          <div class="field">
+            <label for="onboard-msg-out">Mensaje de bienvenida listo para enviar</label>
+            <textarea id="onboard-msg-out" class="textarea" rows="8" readonly>${esc(welcomeMsg)}</textarea>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:flex-end;">
+            <button type="button" id="onboard-copy-link" class="btn btn-sm">Copiar enlace</button>
+            <button type="button" id="onboard-copy-msg" class="btn btn-sm btn-primary">Copiar mensaje</button>
+            <a href="https://wa.me/?text=${encodeURIComponent(welcomeMsg)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="background:#16a34a;border-color:#16a34a;color:#fff;text-decoration:none;">Enviar por WhatsApp</a>
+            <button type="button" class="btn btn-sm" data-close-modal>Cerrar</button>
+          </div>
+        `, (modal) => {
+          modal.querySelector('#onboard-copy-link').addEventListener('click', () => {
+            navigator.clipboard?.writeText(schoolLink).catch(() => {});
+            ctx.toast('Enlace copiado.');
+          });
+          modal.querySelector('#onboard-copy-msg').addEventListener('click', () => {
+            navigator.clipboard?.writeText(welcomeMsg).catch(() => {});
+            ctx.toast('Mensaje de bienvenida copiado.');
+          });
+        });
       } catch (err) {
         ctx.toast(err.message);
       }
