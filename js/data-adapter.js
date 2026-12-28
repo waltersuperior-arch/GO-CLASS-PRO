@@ -204,8 +204,11 @@
 
   function sanitizeTenantSlug(raw) {
     return String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
-      .replace(/[^a-z0-9-_]/g, '-')
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/-{2,}/g, '-')
       .replace(/^-+|-+$/g, '');
   }
 
@@ -230,6 +233,9 @@
       this.syncMode = 'local';
 
       this._setupCrossTabChannel();
+      if (this._wsDesired && this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
+        this._connectSupabaseRealtime();
+      }
       if (this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
         this._pullSupabaseSnapshotIfConfigured().catch(() => {});
       }
@@ -657,6 +663,9 @@
       saveMeta(this.meta);
       this.state = loadTenantState(clean);
       this._setupCrossTabChannel();
+      if (this._wsDesired && this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
+        this._connectSupabaseRealtime();
+      }
       if (this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
         this._pullSupabaseSnapshotIfConfigured().catch(() => {});
       }
