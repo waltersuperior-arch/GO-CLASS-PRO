@@ -404,7 +404,7 @@
                     startTime: first.startTime,
                     endTime: last.endTime,
                     allowDouble: Boolean(dem.preferDouble),
-                    forbidRepeatSameDay: activeDays.length > 1
+                    forbidRepeatSameDay: activeDays.length > 2
                   });
                   if (!ok) continue;
 
@@ -482,7 +482,7 @@
                   startTime: origStart,
                   endTime: origEnd,
                   allowDouble: Boolean(dem.preferDouble),
-                  forbidRepeatSameDay: activeDays.length > 1
+                  forbidRepeatSameDay: activeDays.length > 2
                 });
                 if (demFitsHere) {
                   for (const es of emptySlots) {
@@ -538,7 +538,7 @@
                         startTime: es.startTime,
                         endTime: es.endTime,
                         allowDouble: Boolean(dem.preferDouble),
-                        forbidRepeatSameDay: activeDays.length > 1
+                        forbidRepeatSameDay: activeDays.length > 2
                       })) {
                         best = { day: es.day, startTime: es.startTime, endTime: es.endTime, units: spanSize };
                         break;
