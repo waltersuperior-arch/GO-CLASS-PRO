@@ -305,9 +305,15 @@
             ` : ''}
             <div class="field">
               <label for="w-subjects">Agrega nuevas materias aquí (una por línea)</label>
-              <textarea id="w-subjects" class="textarea" rows="4" placeholder="Agrega aquí tus materias, por ejemplo:&#10;Matemática&#10;Lenguaje&#10;Computación I&#10;Ciencias Sociales"></textarea>
+              <textarea id="w-subjects" class="textarea" rows="4" placeholder="Matemática, 5&#10;Lenguaje, 4&#10;Computación I (si no pones número, usa los períodos por defecto)"></textarea>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">+ Guardar Materias</button>
+            <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.84rem;color:var(--text-muted);">
+                <span>Períodos por semana (por defecto):</span>
+                <input id="w-sub-default-periods" type="number" min="1" max="20" value="5" class="input" style="width:68px;padding:0.28rem 0.45rem;" />
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">+ Guardar Materias</button>
+            </div>
           </form>
           ${subjects.length ? (() => {
             const grouped = new Map();
@@ -334,8 +340,9 @@
               const sortedNo = noGradeList.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
               entries.push({ gradeName: 'Sin grado asignado', list: sortedNo, isWarn: wizardGrades.length > 0 });
             }
+            const hasMissingPeriods = subjects.some((s) => !(Number(s.weeklyPeriods) > 0));
             return `
-              <details class="duo-collapse">
+              <details class="duo-collapse" ${hasMissingPeriods ? 'open' : ''}>
                 <summary>Ver materias ya agregadas (${subjects.length}) <span>▾</span></summary>
                 <div class="duo-sub-groups">
                   ${entries.map((grp) => `
@@ -349,6 +356,8 @@
                           <div class="duo-sub-item">
                             <span class="duo-sub-dot" style="background:${db.getSubjectColor(sub.name)};"></span>
                             <span>${esc(sub.name)}</span>
+                            <input type="number" min="1" max="20" value="${esc(sub.weeklyPeriods || '')}" placeholder="p/s" data-wiz-sub-periods="${esc(sub.id)}" style="width:54px;padding:0.15rem 0.3rem;margin-left:auto;border:1px solid var(--border);border-radius:6px;font-size:0.78rem;" title="Períodos por semana" />
+                            <button type="button" data-wiz-del-sub="${esc(sub.id)}" aria-label="Quitar materia" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-weight:900;padding:0 0.2rem;line-height:1;">×</button>
                           </div>
                         `).join('')}
                       </div>
@@ -458,9 +467,22 @@
         `;
       } else {
         const missingTeachersList = subjects.length > 0 ? teachers.filter((tc) => (tc.subjects || []).length === 0) : [];
+        const missingPeriodsList = subjects.filter((sub) => {
+          if (Number(sub.weeklyPeriods) > 0) return false;
+          const byG = sub.weeklyByGrade || {};
+          return !Object.values(byG).some((v) => Number(v) > 0);
+        });
         const missingItems = [];
         if (sections.length === 0) missingItems.push({ label: 'Faltan grados y secciones', goStep: 3, btn: 'Ir a Secciones' });
         if (subjects.length === 0) missingItems.push({ label: 'Faltan materias del ciclo', goStep: 4, btn: 'Ir a Materias' });
+        if (missingPeriodsList.length > 0) {
+          const namesP = missingPeriodsList.slice(0, 3).map((x) => x.name).join(', ');
+          missingItems.push({
+            label: `${missingPeriodsList.length} materia(s) sin períodos semanales (${namesP}${missingPeriodsList.length > 3 ? '…' : ''})`,
+            goStep: 4,
+            btn: 'Definir períodos'
+          });
+        }
         if (teachers.length === 0) missingItems.push({ label: 'Faltan docentes registrados', goStep: 5, btn: 'Ir a Docentes' });
         if (missingTeachersList.length > 0) {
           const namesPreview = missingTeachersList.slice(0, 3).map((x) => x.fullName).join(', ');
@@ -725,13 +747,37 @@
                 ctx.toast('Marca al menos un grado para estas materias.');
                 return;
               }
-              db.addSubjects(modal.querySelector('#w-subjects').value, pickedGrades);
+              const defPer = Math.max(1, Math.min(20, Number(modal.querySelector('#w-sub-default-periods')?.value) || 5));
+              const rawText = modal.querySelector('#w-subjects').value;
+              const processedText = String(rawText || '')
+                .split(/\r?\n/)
+                .map((ln) => {
+                  const t = ln.trim();
+                  if (!t) return '';
+                  return t.includes(',') ? t : `${t}, ${defPer}`;
+                })
+                .filter(Boolean)
+                .join('\n');
+              db.addSubjects(processedText, pickedGrades);
               renderStep();
             } catch (err) {
               ctx.toast(err.message);
             }
           });
         }
+        modal.querySelectorAll('[data-wiz-sub-periods]').forEach((inp) => {
+          inp.addEventListener('change', () => {
+            const val = Math.max(1, Math.min(20, Number(inp.value) || 1));
+            inp.value = String(val);
+            db.setSubjectWeeklyRule(inp.dataset.wizSubPeriods, { weeklyPeriods: val });
+          });
+        });
+        modal.querySelectorAll('[data-wiz-del-sub]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            db.deleteSubject(btn.dataset.wizDelSub);
+            renderStep();
+          });
+        });
 
         // Paso 5: Docentes con revelación progresiva y reacción en vivo
         const fTea = modal.querySelector('#wiz-tea-form');
