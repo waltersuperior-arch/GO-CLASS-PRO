@@ -124,6 +124,38 @@
     const scn = (name, size = 96) => (global.GoClassIcons?.scene ? global.GoClassIcons.scene(name, size) : '');
     const todayKey = t.getCurrentDayKey();
     const nowMin = t.getMinutesOfDay();
+    const upcomingCovs = db.getUpcomingCoverages({ grade: student.grade, section: student.section, daysAhead: 7 });
+    const nowLocal = t.getCurrentDate();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const todayLocalStr = `${nowLocal.getFullYear()}-${pad2(nowLocal.getMonth() + 1)}-${pad2(nowLocal.getDate())}`;
+    const tmrLocal = new Date(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate() + 1);
+    const tomorrowLocalStr = `${tmrLocal.getFullYear()}-${pad2(tmrLocal.getMonth() + 1)}-${pad2(tmrLocal.getDate())}`;
+    const formatCovDateLabel = (ds) => {
+      if (ds === todayLocalStr) return 'Hoy';
+      if (ds === tomorrowLocalStr) return 'Mañana';
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ds || ''));
+      if (!m) return ds;
+      const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+      const dk = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][dt.getDay()];
+      return `${t.getDayLabel(dk)} ${m[3]}/${m[2]}`;
+    };
+    const reducedMin = Number(state.settings?.reducedPeriodMinutes) || 0;
+    const reducedDayKey = state.settings?.reducedPeriodDay || todayKey;
+    const changesBannerHtml = (reducedMin > 0 || upcomingCovs.length > 0) ? `
+      <div class="alert-banner alert-warning" style="margin-bottom:0.85rem;font-size:0.82rem;align-items:flex-start;">
+        <span style="margin-top:0.1rem;">${ico('alert', 16)}</span>
+        <div style="display:flex;flex-direction:column;gap:0.35rem;flex:1;">
+          <strong>Cambios en tu horario</strong>
+          ${reducedMin > 0 ? `
+            <div>⏱️ <strong>Horario reducido (${esc(t.getDayLabel(reducedDayKey))}):</strong> períodos de ${reducedMin} min${state.settings.reducedActivityName ? ` · ${esc(state.settings.reducedActivityName)}` : ''}.</div>
+          ` : ''}
+          ${upcomingCovs.map((cv) => {
+            const covT = state.teachers.find((x) => x.id === cv.coverTeacherId);
+            return `<div>🔄 <strong>${esc(formatCovDateLabel(cv.date))} (${esc(cv.startTime)}–${esc(cv.endTime)}) · ${esc(cv.subject)}:</strong> cubrirá <strong>${esc(covT ? covT.fullName : 'otro docente')}</strong>. Toma en cuenta los recursos a utilizar con este docente.</div>`;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
     const hasGemini = Boolean((db.meta.geminiApiKey || '').trim());
     const studentNotices = db.getActiveNoticesFor('student', student.grade);
     const unreadStudentNotices = studentNotices.filter((n) => !Array.isArray(n.ackBy) || !n.ackBy.includes(student.id)).length;
@@ -166,7 +198,9 @@
 
     if (studentTab === 'horario') {
       studentTabHtml = `
-        ${!isVeyon ? `
+          ${changesBannerHtml}
+
+          ${!isVeyon ? `
           <div class="grid-3 kpi-strip">
             <div class="card kpi-card" style="--kpi-accent:#f97316;">
               <div class="kpi-top">
@@ -221,6 +255,8 @@
               <div style="display:flex;flex-direction:column;gap:0.5rem;">
                 ${mySchedules.map((sc) => {
                   const tc = state.teachers.find((x) => x.id === sc.teacherId);
+                  const activeCov = upcomingCovs.find((cv) => cv.scheduleId === sc.id && cv.dayOfWeek === selectedScheduleDay) || null;
+                  const covTc = activeCov ? state.teachers.find((x) => x.id === activeCov.coverTeacherId) : null;
                   const subColor = db.getSubjectColor(sc.subject);
                   const blockRoom = db.getResolvedRoom(student.grade, student.section, sc.subject, sc.room);
                   if (sc.isFree) {
@@ -232,11 +268,17 @@
                       <span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span>
                       <span style="display:inline-flex;gap:0.25rem;align-items:center;">
                         ${isLiveNow ? '<span class="badge badge-success" style="padding:0.1rem 0.45rem;font-size:0.66rem;">En curso</span>' : ''}
+                        ${activeCov ? `<span class="badge badge-warning" style="padding:0.1rem 0.45rem;font-size:0.66rem;">Cambio de docente · ${esc(formatCovDateLabel(activeCov.date))}</span>` : ''}
                         ${sc.isDoublePeriod ? '<span class="badge badge-warning" style="padding:0.1rem 0.4rem;font-size:0.66rem;">Doble</span>' : ''}
                       </span>
                     </div>
                     <div class="schedule-block-title" style="color:${subColor};">${esc(sc.subject)}</div>
-                    <div class="schedule-block-teacher">${esc(tc ? tc.fullName : 'Docente')}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
+                    ${activeCov ? `
+                      <div class="schedule-block-teacher">Cubre: <strong>${esc(covTc ? covTc.fullName : 'Docente suplente')}</strong>${tc ? ` (en lugar de ${esc(tc.fullName)})` : ''}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
+                      <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.15rem;">Toma en cuenta los recursos a utilizar con este docente.</div>
+                    ` : `
+                      <div class="schedule-block-teacher">${esc(tc ? tc.fullName : 'Docente')}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
+                    `}
                   </div>`;
                 }).join('')}
               </div>
@@ -413,7 +455,9 @@
           <span class="tc-tile-num">${myLogs.length + myResources.length}</span>
           <span class="tc-tile-sub">Y recursos</span>
         </button>
-        ${!isVeyon ? `
+          ${changesBannerHtml}
+
+          ${!isVeyon ? `
         <button type="button" class="tc-tab-btn ${studentTab === 'carne' ? 'is-active' : ''}" data-st-tab="carne">
           <span class="tc-tile-label">${ico('sparkles', 13)} Carné</span>
           <span class="tc-tile-num">QR</span>

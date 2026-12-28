@@ -131,12 +131,24 @@
       .join('');
   }
 
-  function todayDateStr() {
-    const d = global.GoClassTime.getCurrentDate();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
+  function formatLocalDateStr(d) {
+    const dt = d instanceof Date ? d : new Date(d);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+  }
+
+  function dayKeyFromDateStr(dateStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+    if (!m) return global.GoClassTime.getCurrentDayKey();
+    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+    const order = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+    return order[dt.getDay()] || 'lunes';
+  }
+
+  function todayDateStr() {
+    return formatLocalDateStr(global.GoClassTime.getCurrentDate());
   }
 
   const GRADE_THEMES = [
@@ -1053,18 +1065,25 @@
       return candidates.sort((a, b) => b.score - a.score);
     }
 
-    assignCoverage({ scheduleId = '', dayOfWeek, startTime, endTime, grade, section, subject, originalTeacherId = '', coverTeacherId, note = '' }) {
+    assignCoverage({ date = '', scheduleId = '', dayOfWeek, startTime, endTime, grade, section, subject, originalTeacherId = '', coverTeacherId, note = '' }) {
       if (!coverTeacherId) throw new Error('Selecciona el docente que cubrirá.');
       if (!this.state.teachers.some((t) => t.id === coverTeacherId)) {
         throw new Error('El docente seleccionado no existe.');
       }
       if (!Array.isArray(this.state.coverages)) this.state.coverages = [];
+      const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '').trim()) ? String(date).trim() : todayDateStr();
+      const resolvedDay = dayOfWeek || dayKeyFromDateStr(cleanDate);
+      if (scheduleId) {
+        this.state.coverages = this.state.coverages.filter(
+          (c) => !(c.date === cleanDate && c.scheduleId === scheduleId)
+        );
+      }
       const item = {
         id: generateId('COB'),
         tenantId: this.state.tenantId,
-        date: todayDateStr(),
+        date: cleanDate,
         scheduleId,
-        dayOfWeek,
+        dayOfWeek: resolvedDay,
         startTime,
         endTime,
         grade,
@@ -1085,9 +1104,33 @@
       this._persist('delete-coverage');
     }
 
+    getCoveragesForDate(dateStr = todayDateStr()) {
+      return (this.state.coverages || []).filter((c) => c.date === dateStr);
+    }
+
     getTodayCoverages() {
-      const today = todayDateStr();
-      return (this.state.coverages || []).filter((c) => c.date === today);
+      return this.getCoveragesForDate(todayDateStr());
+    }
+
+    getUpcomingCoverages({ grade = '', section = '', teacherId = '', daysAhead = 7 } = {}) {
+      const now = global.GoClassTime.getCurrentDate();
+      const today = formatLocalDateStr(now);
+      const endD = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.max(0, Number(daysAhead) || 0));
+      const endStr = formatLocalDateStr(endD);
+      const t = global.GoClassTime;
+      return (this.state.coverages || [])
+        .filter((c) => {
+          if (!c.date || c.date < today || c.date > endStr) return false;
+          if (grade && c.grade !== grade) return false;
+          if (section && c.section !== section) return false;
+          if (teacherId && c.coverTeacherId !== teacherId && c.originalTeacherId !== teacherId) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          const dc = String(a.date).localeCompare(String(b.date));
+          if (dc !== 0) return dc;
+          return (t.parseHHMM(a.startTime) ?? 0) - (t.parseHHMM(b.startTime) ?? 0);
+        });
     }
 
     // Catálogo de Materias (configuración inicial una sola vez, opcionalmente ligadas a grados)

@@ -287,9 +287,27 @@
         </section>
       </div>
 
+      <!-- Suplencias / Coberturas -->
+      ${(() => {
+        const nowD = global.GoClassTime.getCurrentDate();
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const todayStr = `${nowD.getFullYear()}-${pad2(nowD.getMonth() + 1)}-${pad2(nowD.getDate())}`;
+        const tmrD = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() + 1);
+        const tomorrowStr = `${tmrD.getFullYear()}-${pad2(tmrD.getMonth() + 1)}-${pad2(tmrD.getDate())}`;
+        const upcomingCovs = db.getUpcomingCoverages({ daysAhead: 30 });
+        const fmtCovDate = (ds) => {
+          if (ds === todayStr) return 'Hoy';
+          if (ds === tomorrowStr) return 'Mañana';
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ds || ''));
+          if (!m) return ds;
+          const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+          const dk = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][dt.getDay()];
+          return `${global.GoClassTime.getDayLabel(dk).slice(0, 3)} ${m[3]}/${m[2]}`;
+        };
+        return `
       <details class="card">
         <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:750;list-style:none;">
-          <span>🔄 Suplencias / Coberturas (${db.getTodayCoverages().length} hoy)</span>
+          <span>🔄 Suplencias / Coberturas (${upcomingCovs.length} activa${upcomingCovs.length === 1 ? '' : 's'})</span>
           <span class="badge badge-neutral">Abrir ▾</span>
         </summary>
         <div style="margin-top:0.85rem;border-top:1px solid var(--border);padding-top:0.85rem;">
@@ -298,10 +316,8 @@
         ` : `
           <div class="grid-3" style="margin-bottom:0.7rem;">
             <div class="field" style="margin:0;">
-              <label for="cov-day-select">Día</label>
-              <select id="cov-day-select" class="select">
-                ${global.GoClassTime.getActiveSchoolDays(state.settings).map((d) => `<option value="${d.key}" ${d.key === global.GoClassTime.getCurrentDayKey() ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
-              </select>
+              <label for="cov-date-input">Fecha <span id="cov-date-day-badge" class="badge badge-neutral" style="margin-left:0.25rem;font-size:0.7rem;"></span></label>
+              <input id="cov-date-input" type="date" class="input" value="${esc(todayStr)}" min="${esc(todayStr)}" />
             </div>
             <div class="field" style="margin:0;">
               <label for="cov-sec-select">Grado y Sección</label>
@@ -315,15 +331,16 @@
             </div>
           </div>
           <div id="cov-suggestions-box" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
-          ${db.getTodayCoverages().length ? `
+          ${upcomingCovs.length ? `
             <div style="border-top:1px solid var(--border);margin-top:0.85rem;padding-top:0.75rem;">
-              <strong style="display:block;font-size:0.82rem;margin-bottom:0.4rem;">Coberturas asignadas hoy:</strong>
+              <strong style="display:block;font-size:0.82rem;margin-bottom:0.4rem;">Coberturas programadas (${upcomingCovs.length}):</strong>
               <div style="display:flex;flex-direction:column;gap:0.4rem;">
-                ${db.getTodayCoverages().map((cv) => {
+                ${upcomingCovs.map((cv) => {
                   const covT = state.teachers.find((x) => x.id === cv.coverTeacherId);
                   const gt = db.getGradeTheme(cv.grade);
                   return `<div class="student-row grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};padding:0.5rem 0.7rem;">
                     <div>
+                      <span class="badge ${cv.date === todayStr ? 'badge-warning' : 'badge-neutral'}" style="margin-right:0.35rem;">${esc(fmtCovDate(cv.date))}</span>
                       <strong>${esc(cv.subject)}</strong> (${esc(cv.startTime)}–${esc(cv.endTime)}) · ${gradePillHtml(cv.grade, cv.section)}
                       <div style="font-size:0.78rem;color:var(--text-muted);">Cubre: <strong>${esc(covT ? covT.fullName : 'Docente')}</strong></div>
                     </div>
@@ -335,7 +352,8 @@
           ` : ''}
         `}
         </div>
-      </details>
+      </details>`;
+      })()}
 
       <!-- Cuadro Maestro de Asistencia por Unidad -->
       <details class="card">
@@ -842,11 +860,18 @@
     renderLateList();
 
     // Sugeridor de Coberturas
-    const covDaySel = container.querySelector('#cov-day-select');
+    const covDateInput = container.querySelector('#cov-date-input');
+    const covDayBadge = container.querySelector('#cov-date-day-badge');
     const covSecSel = container.querySelector('#cov-sec-select');
     const covSel = container.querySelector('#cov-schedule-select');
     const covBox = container.querySelector('#cov-suggestions-box');
-    if (covDaySel && covSecSel && covSel && covBox) {
+    const getDayKeyFromDate = (dateStr) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+      if (!m) return global.GoClassTime.getCurrentDayKey();
+      const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+      return ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][dt.getDay()] || 'lunes';
+    };
+    if (covDateInput && covSecSel && covSel && covBox) {
       const renderCovSuggestions = () => {
         const sc = state.schedules.find((x) => x.id === covSel.value);
         if (!sc) {
@@ -859,7 +884,8 @@
           endTime: sc.endTime,
           grade: sc.grade,
           subject: sc.subject,
-          originalTeacherId: sc.teacherId
+          originalTeacherId: sc.teacherId,
+          date: covDateInput.value
         });
         if (suggestions.length === 0) {
           covBox.innerHTML = '<div class="empty-state" style="padding:0.8rem;">No hay docentes libres en esta franja horaria.</div>';
@@ -879,9 +905,12 @@
 
         covBox.querySelectorAll('[data-assign-cov]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            const targetDate = covDateInput.value;
+            const dayVal = getDayKeyFromDate(targetDate);
             db.assignCoverage({
+              date: targetDate,
               scheduleId: sc.id,
-              dayOfWeek: sc.dayOfWeek || 'lunes',
+              dayOfWeek: dayVal,
               startTime: sc.startTime,
               endTime: sc.endTime,
               grade: sc.grade,
@@ -890,14 +919,15 @@
               originalTeacherId: sc.teacherId,
               coverTeacherId: btn.dataset.assignCov
             });
-            ctx.toast('Suplente asignado y sincronizado.');
+            ctx.toast('Suplente programado y sincronizado.');
             ctx.render();
           });
         });
       };
 
       const refreshCovClasses = () => {
-        const dayVal = covDaySel.value;
+        const dayVal = getDayKeyFromDate(covDateInput.value);
+        if (covDayBadge) covDayBadge.textContent = global.GoClassTime.getDayLabel(dayVal);
         const [gVal, sVal] = (covSecSel.value || '').split('|||');
         const list = state.schedules
           .filter((sc) => !sc.isFree && (sc.dayOfWeek || 'lunes') === dayVal && sc.grade === gVal && sc.section === sVal)
@@ -914,7 +944,7 @@
         renderCovSuggestions();
       };
 
-      covDaySel.addEventListener('change', refreshCovClasses);
+      covDateInput.addEventListener('change', refreshCovClasses);
       covSecSel.addEventListener('change', refreshCovClasses);
       covSel.addEventListener('change', renderCovSuggestions);
       refreshCovClasses();

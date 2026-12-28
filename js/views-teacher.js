@@ -74,10 +74,16 @@
     const raw = state.schedules.filter(
       (sc) => !sc.isFree && (sc.dayOfWeek || 'lunes') === dayKey && (sc.teacherId === teacherId || coveringIds.has(sc.id))
     );
-    return t.resolveEffectiveSchedule(raw, state.settings, dayKey).map((b) => ({
-      ...b,
-      isCoverage: coveringIds.has(b.id)
-    }));
+    return t.resolveEffectiveSchedule(raw, state.settings, dayKey).map((b) => {
+      const coveredBy = todayCoverages.find(
+        (c) => c.scheduleId === b.id && c.originalTeacherId === teacherId && c.coverTeacherId !== teacherId
+      );
+      return {
+        ...b,
+        isCoverage: coveringIds.has(b.id),
+        coveredByTeacherId: coveredBy ? coveredBy.coverTeacherId : ''
+      };
+    });
   }
 
   function renderTeacherView(container, ctx) {
@@ -326,6 +332,7 @@
                   <span style="display:inline-flex;align-items:center;gap:0.3rem;">
                     ${heroBlock.isDoublePeriod ? '<span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">Doble</span>' : ''}
                     ${heroBlock.isCoverage ? '<span class="badge" style="background:#dcfce7;color:#166534;">Suplencia</span>' : ''}
+                    ${heroBlock.coveredByTeacherId ? `<span class="badge" style="background:#fef3c7;color:#92400e;">Cubierta por ${esc((teachers.find((x) => x.id === heroBlock.coveredByTeacherId) || {}).fullName || 'Suplente')}</span>` : ''}
                     <span style="width:30px;height:30px;border-radius:999px;background:rgba(255,255,255,0.2);display:inline-grid;place-items:center;">${ico('bell', 15)}</span>
                   </span>
                 </div>
@@ -368,11 +375,12 @@
                   const bCol = db.getSubjectColor(b.subject);
                   const isPast = nowMin >= b.effectiveEndMin;
                   const bRoom = db.getResolvedRoom(b.grade, b.section, b.subject, b.room);
+                  const covName = b.coveredByTeacherId ? ((teachers.find((x) => x.id === b.coveredByTeacherId) || {}).fullName || 'Suplente') : '';
                   return `<div class="ios-row" style="opacity:${isPast ? '0.58' : '1'};">
                     <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;flex:1;">
                       <div class="ios-squircle" style="--sq-color:${bCol};">${subIco(b.subject, 21)}</div>
                       <div style="min-width:0;">
-                        <div style="font-weight:750;font-size:0.94rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.subject)}</div>
+                        <div style="font-weight:750;font-size:0.94rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.subject)}${b.isCoverage ? ' <span class="badge badge-success" style="font-size:0.65rem;">Suplencia</span>' : ''}${covName ? ` <span class="badge badge-warning" style="font-size:0.65rem;">Cubierta por ${esc(covName)}</span>` : ''}</div>
                         <div style="font-size:0.78rem;color:var(--text-muted);">${esc(b.grade)} · ${esc(b.section)} · ${esc(b.effectiveStart)}–${esc(b.effectiveEnd)}${bRoom ? ` · ${esc(bRoom)}` : ''}</div>
                       </div>
                     </div>
@@ -393,6 +401,31 @@
               </div>
             </section>
           ` : ''}
+
+          ${(() => {
+            const nowD = t.getCurrentDate();
+            const pad2 = (n) => String(n).padStart(2, '0');
+            const todayStr = `${nowD.getFullYear()}-${pad2(nowD.getMonth() + 1)}-${pad2(nowD.getDate())}`;
+            const futureCovs = db.getUpcomingCoverages({ teacherId: activeTeacher.id, daysAhead: 7 })
+              .filter((c) => c.coverTeacherId === activeTeacher.id && c.date > todayStr);
+            if (!futureCovs.length) return '';
+            const fmtD = (ds) => {
+              const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ds || ''));
+              if (!m) return ds;
+              const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+              const dk = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][dt.getDay()];
+              return `${t.getDayLabel(dk)} ${m[3]}/${m[2]}`;
+            };
+            return `
+              <div class="alert-banner alert-warning" style="margin-top:0.9rem;font-size:0.82rem;align-items:flex-start;">
+                <span>🔄</span>
+                <div style="display:flex;flex-direction:column;gap:0.25rem;">
+                  <strong>Suplencias programadas (${futureCovs.length})</strong>
+                  ${futureCovs.map((cv) => `<div>${esc(fmtD(cv.date))} (${esc(cv.startTime)}–${esc(cv.endTime)}) · <strong>${esc(cv.subject)}</strong> · ${esc(cv.grade)} ${esc(cv.section)}</div>`).join('')}
+                </div>
+              </div>
+            `;
+          })()}
 
           <div id="tc-home-week-section" class="ios-section-head" style="margin-top:1.1rem;">
             <h3 class="ios-section-title">Mi horario semanal</h3>

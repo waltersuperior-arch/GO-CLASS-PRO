@@ -2872,7 +2872,7 @@
       <p style="font-size:0.85rem;color:var(--text-muted);">Se copiarán todos los bloques de todas las secciones a los días marcados. Las franjas que ya estén ocupadas o con docente en choque se omitirán.</p>
       <form id="copy-day-form">
         <div style="display:flex;flex-direction:column;gap:0.45rem;margin-bottom:0.9rem;">
-          ${targets.map((d) => `<label style="display:flex;align-items:center;gap:0.45rem;"><input type="checkbox" value="${d.key}" ${WEEKDAYS.includes(d.key) ? 'checked' : ''} /> ${esc(d.label)}</label>`).join('')}
+          ${targets.map((d) => `<label style="display:flex;align-items:center;gap:0.45rem;"><input type="checkbox" value="${d.key}" checked /> ${esc(d.label)}</label>`).join('')}
         </div>
         <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
           <button type="button" class="btn" data-close-modal>Cancelar</button>
