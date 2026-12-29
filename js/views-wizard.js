@@ -2233,7 +2233,7 @@
         card.querySelector('#spot-next').addEventListener('click', () => {
           if (idx < steps.length - 1) {
             idx++;
-            if (L) L.playListenVoice('mira');
+            if (idx === 1 && L) L.playListenVoice('mira');
             showStep(1);
           } else {
             if (L) L.playListenVoice('listo');

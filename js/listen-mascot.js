@@ -463,7 +463,6 @@
       if (nextBtn) {
         nextBtn.addEventListener('click', () => {
           tipIdx = (tipIdx + 1) % tips.length;
-          playListenVoice('mira');
           drawBar();
         });
       }
