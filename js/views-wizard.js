@@ -618,7 +618,7 @@
         if (startDuo) {
           startDuo.addEventListener('click', () => {
             const stage = modal.querySelector('.listen-stage');
-            if (L) { L.burstStars(stage); L.playListenVoice(); }
+            if (L) { L.burstStars(stage); L.playListenVoice('hola'); }
             setTimeout(() => { step = 1; renderStep(); }, 280);
           });
         }
@@ -934,6 +934,7 @@
           runAutoNow.addEventListener('click', () => {
             try {
               const res = global.GoClassGenerator.generateAutoSchedule(db, { clearExisting: false, preferDouble: true, useCatalogDirect: true });
+              if (L) L.playListenVoice('listo');
               ctx.toast(`${res.placedPeriods} períodos colocados automáticamente.`);
               dismissAndClose(true);
             } catch (err) {
@@ -1011,7 +1012,7 @@
         const start = modal.querySelector('#tour-start');
         if (start) {
           start.addEventListener('click', () => {
-            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice('hola'); }
             setTimeout(() => { step = 1; draw(); }, 280);
           });
         }
@@ -1277,7 +1278,7 @@
         const start = modal.querySelector('#twiz-start');
         if (start) {
           start.addEventListener('click', () => {
-            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice('hola'); }
             modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
             setTimeout(() => {
               if (!needsInfo) {
@@ -1302,6 +1303,7 @@
         const done = modal.querySelector('#twiz-done');
         if (done) {
           done.addEventListener('click', () => {
+            if (L) L.playListenVoice('listo');
             markWizardDone('teacher', ctx);
             ctx.closeModal();
             ctx.render();
@@ -1633,7 +1635,7 @@
         const start = modal.querySelector('#swiz-start');
         if (start) {
           start.addEventListener('click', () => {
-            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice(); }
+            if (L) { L.burstStars(modal.querySelector('.listen-stage')); L.playListenVoice('hola'); }
             modal.querySelector('.duo-stage-inner')?.classList.add('is-step-leaving');
             setTimeout(() => {
               if (!needsInfo) {
@@ -1662,6 +1664,7 @@
         const done = modal.querySelector('#swiz-done');
         if (done) {
           done.addEventListener('click', () => {
+            if (L) L.playListenVoice('listo');
             markWizardDone('student', ctx);
             ctx.closeModal();
             ctx.render();
@@ -1739,6 +1742,7 @@
               try { db.updateStudent(pickedId, { email: ctx.session.email }); } catch (_) {}
             }
             ctx.session.userId = pickedId;
+            if (L) L.playListenVoice('genial');
             ctx.toast('Perfil estudiantil vinculado.');
             draw();
           });
@@ -2079,7 +2083,7 @@
           idx++;
           showStep(1);
         } else {
-          if (L) L.playListenVoice();
+          if (L) L.playListenVoice('listo');
           cleanup();
         }
       },
@@ -2229,9 +2233,10 @@
         card.querySelector('#spot-next').addEventListener('click', () => {
           if (idx < steps.length - 1) {
             idx++;
+            if (L) L.playListenVoice('mira');
             showStep(1);
           } else {
-            if (L) L.playListenVoice();
+            if (L) L.playListenVoice('listo');
             cleanup();
           }
         });

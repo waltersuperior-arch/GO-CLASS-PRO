@@ -1,4 +1,4 @@
-const CACHE_NAME = 'go-class-v1.3-cache-14';
+const CACHE_NAME = 'go-class-v1.3-cache-15';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,6 +9,11 @@ const APP_SHELL = [
   './assets/icon-512.png',
   './assets/ibc-logo.png',
   './assets/listen.mp3',
+  './assets/listen-hola.mp3',
+  './assets/listen-escuchame.mp3',
+  './assets/listen-mira.mp3',
+  './assets/listen-listo.mp3',
+  './assets/listen-genial.mp3',
   './assets/hero-classroom.svg',
   './js/icons.js',
   './js/qr.js',

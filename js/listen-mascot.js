@@ -1,20 +1,36 @@
 (function (global) {
   'use strict';
 
-  let listenAudio = null;
+  const LISTEN_CLIPS = {
+    hey: './assets/listen.mp3',
+    hola: './assets/listen-hola.mp3',
+    escuchame: './assets/listen-escuchame.mp3',
+    mira: './assets/listen-mira.mp3',
+    listo: './assets/listen-listo.mp3',
+    genial: './assets/listen-genial.mp3'
+  };
+  const audioPool = {};
+  let currentAudio = null;
+  let tapToggle = 0;
 
-  function playListenVoice() {
+  function playListenVoice(clip = 'hey') {
     try {
       if (global.GoClassSound && typeof global.GoClassSound.isEnabled === 'function' && !global.GoClassSound.isEnabled()) {
         return;
       }
-      if (!listenAudio) {
-        listenAudio = new Audio('./assets/listen.mp3');
-        listenAudio.preload = 'auto';
-        listenAudio.volume = 0.75;
+      const key = LISTEN_CLIPS[clip] ? clip : 'hey';
+      if (currentAudio && currentAudio !== audioPool[key]) {
+        try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (_) {}
       }
-      listenAudio.currentTime = 0;
-      const p = listenAudio.play();
+      if (!audioPool[key]) {
+        const a = new Audio(LISTEN_CLIPS[key]);
+        a.preload = 'auto';
+        a.volume = 0.78;
+        audioPool[key] = a;
+      }
+      currentAudio = audioPool[key];
+      currentAudio.currentTime = 0;
+      const p = currentAudio.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
     } catch (_) {}
   }
@@ -194,7 +210,7 @@
         void el.offsetWidth;
         el.classList.add('is-boing');
         burstStars(el);
-        playListenVoice();
+        playListenVoice(tapToggle++ % 2 === 0 ? 'hey' : 'escuchame');
       });
     });
   }
@@ -406,7 +422,7 @@
           expandBtn.addEventListener('click', () => {
             try { sessionStorage.setItem(storageKey, '0'); } catch (_) {}
             bar.classList.remove('is-minimized');
-            playListenVoice();
+            playListenVoice('escuchame');
             drawBar();
           });
         }
@@ -434,7 +450,7 @@
       if (mascotClick) {
         mascotClick.style.cursor = 'pointer';
         mascotClick.addEventListener('click', () => {
-          playListenVoice();
+          playListenVoice(tip.mood === 'alert' ? 'mira' : 'escuchame');
           if (typeof tip.actionFn === 'function') tip.actionFn();
         });
       }
@@ -447,6 +463,7 @@
       if (nextBtn) {
         nextBtn.addEventListener('click', () => {
           tipIdx = (tipIdx + 1) % tips.length;
+          playListenVoice('mira');
           drawBar();
         });
       }
