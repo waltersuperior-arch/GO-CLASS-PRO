@@ -553,11 +553,15 @@
     });
 
     container.querySelector('#switch-tenant-btn').addEventListener('click', () => {
-      const id = container.querySelector('#tenant-select').value;
-      db.switchTenant(id);
-      ctx.applyBranding();
-      ctx.render();
-      ctx.toast(`Institución activa: ${id}`);
+      try {
+        const id = container.querySelector('#tenant-select').value;
+        db.switchTenant(id);
+        ctx.applyBranding();
+        ctx.render();
+        ctx.toast(`Institución activa: ${id}`);
+      } catch (err) {
+        ctx.toast(err.message);
+      }
     });
 
     const copyLinkBtn = container.querySelector('#copy-tenant-link-btn');

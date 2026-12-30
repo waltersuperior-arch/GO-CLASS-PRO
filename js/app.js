@@ -974,15 +974,19 @@
         const nameVal = target.querySelector('#tc-ob-name').value.trim();
         if (!nameVal) return toast('Escribe tu nombre completo.');
         const pickedSubs = Array.from(target.querySelectorAll('input[name="tc-ob-subs"]:checked')).map((i) => i.value);
-        const [created] = db.addTeachersBulkOrSingle([{
-          fullName: nameVal,
-          email,
-          specialty: target.querySelector('#tc-ob-spec').value.trim() || 'General',
-          subjects: pickedSubs
-        }]);
-        closeModal();
-        enterRole('teacher', { email, userId: created.id, isTester: Boolean(global.__goClassTesterMode) });
-        toast(`Perfil creado y vinculado: ${created.fullName}`);
+        try {
+          const [created] = db.addTeachersBulkOrSingle([{
+            fullName: nameVal,
+            email,
+            specialty: target.querySelector('#tc-ob-spec').value.trim() || 'General',
+            subjects: pickedSubs
+          }]);
+          closeModal();
+          enterRole('teacher', { email, userId: created.id, isTester: Boolean(global.__goClassTesterMode) });
+          toast(`Perfil creado y vinculado: ${created.fullName}`);
+        } catch (err) {
+          toast(err.message || 'No se pudo crear el perfil docente.');
+        }
       });
     };
 

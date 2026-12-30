@@ -1827,18 +1827,22 @@
     );
     container.querySelector('#teacher-single-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const maxVal = container.querySelector('#tc-max').value;
-      const checkedSubs = Array.from(container.querySelectorAll('input[name="tc-subjects"]:checked')).map((i) => i.value);
-      db.addTeachersBulkOrSingle([{
-        fullName: container.querySelector('#tc-name').value,
-        email: container.querySelector('#tc-email').value,
-        specialty: container.querySelector('#tc-spec').value,
-        subjects: checkedSubs,
-        maxWeeklyPeriods: maxVal ? Number(maxVal) : null
-      }]);
-      teachersSubTab = 'lista';
-      ctx.toast('Docente registrado.');
-      ctx.render();
+      try {
+        const maxVal = container.querySelector('#tc-max').value;
+        const checkedSubs = Array.from(container.querySelectorAll('input[name="tc-subjects"]:checked')).map((i) => i.value);
+        db.addTeachersBulkOrSingle([{
+          fullName: container.querySelector('#tc-name').value,
+          email: container.querySelector('#tc-email').value,
+          specialty: container.querySelector('#tc-spec').value,
+          subjects: checkedSubs,
+          maxWeeklyPeriods: maxVal ? Number(maxVal) : null
+        }]);
+        teachersSubTab = 'lista';
+        ctx.toast('Docente registrado.');
+        ctx.render();
+      } catch (err) {
+        ctx.toast(err.message);
+      }
     });
     container.querySelector('#teacher-bulk-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1850,10 +1854,14 @@
         })
         .filter((x) => x.fullName);
       if (!entries.length) return ctx.toast('Ingresa al menos un docente.');
-      db.addTeachersBulkOrSingle(entries);
-      teachersSubTab = 'lista';
-      ctx.toast(`${entries.length} docente(s) cargados.`);
-      ctx.render();
+      try {
+        db.addTeachersBulkOrSingle(entries);
+        teachersSubTab = 'lista';
+        ctx.toast(`${entries.length} docente(s) cargados.`);
+        ctx.render();
+      } catch (err) {
+        ctx.toast(err.message);
+      }
     });
     container.querySelectorAll('[data-teacher-prefs]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -2323,17 +2331,21 @@
       if ((t.parseHHMM(end) || 0) <= (t.parseHHMM(start) || 0)) {
         return ctx.toast('La hora de cierre debe ser mayor a la de apertura.');
       }
-      db.updateSettings({
-        educationLevel: container.querySelector('#dir-edu-level')?.value || 'medio',
-        schoolDays: pickedDays,
-        schoolStartTime: start,
-        schoolEndTime: end,
-        defaultPeriodMinutes: Math.max(15, Number(container.querySelector('#dir-est-step').value) || 30),
-        recessStartTime: container.querySelector('#dir-rec-start').value,
-        recessEndTime: container.querySelector('#dir-rec-end').value
-      });
-      ctx.toast('Jornada y días de funcionamiento actualizados.');
-      ctx.render();
+      try {
+        db.updateSettings({
+          educationLevel: container.querySelector('#dir-edu-level')?.value || 'medio',
+          schoolDays: pickedDays,
+          schoolStartTime: start,
+          schoolEndTime: end,
+          defaultPeriodMinutes: Math.max(15, Number(container.querySelector('#dir-est-step').value) || 30),
+          recessStartTime: container.querySelector('#dir-rec-start').value,
+          recessEndTime: container.querySelector('#dir-rec-end').value
+        });
+        ctx.toast('Jornada y días de funcionamiento actualizados.');
+        ctx.render();
+      } catch (err) {
+        ctx.toast(err.message);
+      }
     });
 
     // Días

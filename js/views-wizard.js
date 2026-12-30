@@ -747,15 +747,19 @@
             const pMin = Math.max(10, Number(modal.querySelector('#w-step').value) || 30);
             const rStart = modal.querySelector('#w-rstart').value || '15:00';
             const rDur = Math.max(5, Number(modal.querySelector('#w-rdur').value) || 30);
-            db.updateSettings({
-              schoolStartTime: sStart,
-              schoolEndTime: sEnd,
-              defaultPeriodMinutes: pMin,
-              recessStartTime: rStart,
-              recessEndTime: addMinutesHHMM(rStart, rDur)
-            });
-            step = 3;
-            renderStep();
+            try {
+              db.updateSettings({
+                schoolStartTime: sStart,
+                schoolEndTime: sEnd,
+                defaultPeriodMinutes: pMin,
+                recessStartTime: rStart,
+                recessEndTime: addMinutesHHMM(rStart, rDur)
+              });
+              step = 3;
+              renderStep();
+            } catch (err) {
+              ctx.toast(err.message);
+            }
           });
         }
 
@@ -1366,17 +1370,21 @@
             const email = modal.querySelector('#twiz-email').value.trim();
             const pickedSubs = Array.from(modal.querySelectorAll('input[name="twiz-subs"]:checked')).map((c) => c.value);
             if (!fullName) { ctx.toast('Escribe tu nombre completo.'); return; }
-            if (me) {
-              db.updateTeacher(me.id, { fullName, email, subjects: pickedSubs });
-              ctx.session.userId = me.id;
-            } else {
-              const [created] = db.addTeachersBulkOrSingle([{ fullName, email, subjects: pickedSubs }]);
-              if (created) ctx.session.userId = created.id;
+            try {
+              if (me) {
+                db.updateTeacher(me.id, { fullName, email, subjects: pickedSubs });
+                ctx.session.userId = me.id;
+              } else {
+                const [created] = db.addTeachersBulkOrSingle([{ fullName, email, subjects: pickedSubs }]);
+                if (created) ctx.session.userId = created.id;
+              }
+              editMode = false;
+              createNewMode = false;
+              ctx.toast('Perfil docente guardado.');
+              draw();
+            } catch (err) {
+              ctx.toast(err.message);
             }
-            editMode = false;
-            createNewMode = false;
-            ctx.toast('Perfil docente guardado.');
-            draw();
           });
         }
       }, { fullscreen: true });
