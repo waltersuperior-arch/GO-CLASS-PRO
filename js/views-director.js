@@ -222,6 +222,15 @@
         </div>
       </div>
 
+      ${global.__goClassDemoMode ? `
+      <section class="card" style="padding:0.85rem 1rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+        <div style="min-width:200px;flex:1;">
+          <div style="font-size:0.88rem;font-weight:800;display:flex;align-items:center;gap:0.35rem;">${ico('send', 15)} Enlace de acceso del colegio</div>
+          <div style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">Disponible en el Plan Completo para compartir con tus docentes y estudiantes.</div>
+        </div>
+        <a href="./planes.html" class="btn btn-sm btn-primary" style="text-decoration:none;">Ver Plan Completo</a>
+      </section>
+      ` : `
       <section class="card" style="padding:0.85rem 1rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
         <div style="min-width:200px;flex:1;">
           <div style="font-size:0.88rem;font-weight:800;display:flex;align-items:center;gap:0.35rem;">${ico('send', 15)} Enlace de acceso del colegio</div>
@@ -234,6 +243,7 @@
           ${canNativeShare ? `<button type="button" id="dir-native-share-link" class="btn btn-sm btn-primary">Compartir</button>` : ''}
         </div>
       </section>
+      `}
 
       <div class="grid-2">
         <section class="card">

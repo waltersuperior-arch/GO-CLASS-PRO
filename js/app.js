@@ -199,11 +199,16 @@
 
   function saveSession() {
     try {
+      if (session.isTester || global.__goClassTesterMode) {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        return;
+      }
       if (session.role && session.role !== 'admin') {
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
           role: session.role,
           userId: session.userId,
-          email: session.email
+          email: session.email,
+          isDemo: Boolean(global.__goClassDemoMode)
         }));
       } else {
         localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -547,6 +552,7 @@
 
   function logoutToRoleSelect() {
     const wasTester = Boolean(session.isTester || global.__goClassTesterMode);
+    const wasDemo = Boolean(global.__goClassDemoMode);
     global.__goClassDemoMode = false;
     session.role = null;
     session.activeTab = null;
@@ -561,6 +567,9 @@
     if (db.setGoogleDriveToken) db.setGoogleDriveToken('');
     if (wasTester) {
       restoreTesterSandbox();
+    } else if (wasDemo && db.state.tenantId === 'demo-prueba-libre') {
+      const realTenant = (db.meta?.tenants || []).find((t) => t && t !== 'demo-prueba-libre') || 'colegio-principal';
+      try { db.switchTenant(realTenant); } catch (_) {}
     }
     db.configureRoleSync(null);
     appShell.classList.add('hidden');
@@ -1664,6 +1673,10 @@
     } catch (_) {}
 
     const saved = loadSavedSession();
+    if (saved && (saved.isDemo || saved.email === 'prueba@goclass.local')) {
+      startFreeDemo();
+      return;
+    }
     if (saved && saved.role) {
       enterRole(saved.role, { userId: saved.userId, email: saved.email });
     } else {

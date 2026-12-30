@@ -327,7 +327,8 @@
         });
       }
 
-      const hasSupabase = Boolean(this.meta.supabaseUrl && this.meta.supabaseAnonKey);
+      const isSandbox = Boolean(global.__goClassDemoMode || global.__goClassTesterMode || this.state.tenantId === 'demo-prueba-libre');
+      const hasSupabase = !isSandbox && Boolean(this.meta.supabaseUrl && this.meta.supabaseAnonKey);
 
       if (role === 'student') {
         this.syncMode = hasSupabase ? 'supabase-polling-5m' : 'local-polling-5m';
@@ -514,7 +515,7 @@
     }
 
     async _pushSupabaseSnapshotIfConfigured() {
-      if (global.__goClassTesterMode || global.__goClassDemoMode) return false;
+      if (global.__goClassTesterMode || global.__goClassDemoMode || this.state.tenantId === 'demo-prueba-libre') return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       this._lastCloudPushAt = Date.now();
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
@@ -538,7 +539,7 @@
     }
 
     async _pullSupabaseSnapshotIfConfigured() {
-      if (global.__goClassTesterMode || global.__goClassDemoMode) return false;
+      if (global.__goClassTesterMode || global.__goClassDemoMode || this.state.tenantId === 'demo-prueba-libre') return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
       const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`;
       const res = await fetch(endpoint, {

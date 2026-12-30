@@ -1756,23 +1756,27 @@
             const email = modal.querySelector('#swiz-email').value.trim();
             const guardianPhone = modal.querySelector('#swiz-phone').value.trim();
             if (!fullName) { ctx.toast('Escribe tu nombre completo.'); return; }
-            if (me) {
-              db.updateStudent(me.id, { fullName, email, guardianPhone });
-              ctx.session.userId = me.id;
-            } else {
-              const secVal = modal.querySelector('#swiz-sec')?.value || '';
-              const [grade, section] = secVal.split('|||');
-              if (!grade || !section) { ctx.toast('Selecciona tu grado y sección.'); return; }
-              const [created] = db.bulkAddStudents(fullName, grade, section);
-              if (created) {
-                db.updateStudent(created.id, { email, guardianPhone });
-                ctx.session.userId = created.id;
+            try {
+              if (me) {
+                db.updateStudent(me.id, { fullName, email, guardianPhone });
+                ctx.session.userId = me.id;
+              } else {
+                const secVal = modal.querySelector('#swiz-sec')?.value || '';
+                const [grade, section] = secVal.split('|||');
+                if (!grade || !section) { ctx.toast('Selecciona tu grado y sección.'); return; }
+                const [created] = db.bulkAddStudents(fullName, grade, section);
+                if (created) {
+                  db.updateStudent(created.id, { email, guardianPhone });
+                  ctx.session.userId = created.id;
+                }
               }
+              editMode = false;
+              createNewMode = false;
+              ctx.toast('Datos guardados.');
+              draw();
+            } catch (err) {
+              ctx.toast(err.message);
             }
-            editMode = false;
-            createNewMode = false;
-            ctx.toast('Datos guardados.');
-            draw();
           });
         }
       }, { fullscreen: true });
