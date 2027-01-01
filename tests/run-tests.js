@@ -250,7 +250,18 @@ async function main() {
   assert.strictEqual(invalidStateProps.length, 0, `Test 9: Propiedades state.* inválidas:\n${invalidStateProps.join('\n')}`);
   console.log('✓ Test 9: Auditoría estática de métodos y state.* (0 errores en js/)');
 
-  console.log('\nALL 9 GO CLASS TESTS PASSED');
+  // 10. Sincronización de reloj oficial desde servidor
+  const tEng = global.GoClassTime;
+  const twoHoursMs = 2 * 60 * 60 * 1000;
+  tEng.setServerOffset(twoHoursMs);
+  const diffApplied = tEng.getCurrentDate().getTime() - Date.now();
+  assert(Math.abs(diffApplied - twoHoursMs) < 5000, 'Test 10: Offset de +2h debe corregir getCurrentDate()');
+  tEng.setServerOffset(4000);
+  assert.strictEqual(tEng.getServerOffset(), 0, 'Test 10: Desfase menor a 10s debe quedar en 0');
+  tEng.setServerOffset(0);
+  console.log('✓ Test 10: Sincronización de reloj oficial (desfase corregido)');
+
+  console.log('\nALL 10 GO CLASS TESTS PASSED');
   process.exit(0);
 }
 

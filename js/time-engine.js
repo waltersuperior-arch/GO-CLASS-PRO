@@ -57,6 +57,33 @@
   let labConfig = loadLabConfig();
   let simAnchorRealMs = Date.now();
   let simAnchorMinutes = parseHHMM(labConfig.simulatedTime) ?? 13 * 60 + 25;
+  let serverOffsetMs = 0;
+
+  function setServerOffset(offsetMs) {
+    if (!Number.isFinite(offsetMs)) return;
+    serverOffsetMs = Math.abs(offsetMs) < 10000 ? 0 : Math.round(offsetMs);
+  }
+
+  function syncServerTimeFromHeader(dateHeaderStr) {
+    if (!dateHeaderStr) return false;
+    const serverMs = Date.parse(dateHeaderStr);
+    if (!Number.isFinite(serverMs) || serverMs < Date.UTC(2024, 0, 1)) return false;
+    setServerOffset(serverMs - Date.now());
+    return true;
+  }
+
+  async function syncServerTime() {
+    try {
+      if (typeof fetch !== 'function' || typeof location === 'undefined' || !String(location.protocol || '').startsWith('http')) {
+        return false;
+      }
+      const res = await fetch('./manifest.webmanifest', { method: 'HEAD', cache: 'no-store' });
+      const dateHeader = res && res.headers ? res.headers.get('date') : '';
+      return syncServerTimeFromHeader(dateHeader);
+    } catch (_) {
+      return false;
+    }
+  }
 
   function saveLabConfig() {
     try {
@@ -65,7 +92,7 @@
   }
 
   function getCurrentDate() {
-    const now = new Date();
+    const now = new Date(Date.now() + serverOffsetMs);
     if (!labConfig.enabled) return now;
 
     const elapsedMinutes = ((Date.now() - simAnchorRealMs) / 60000) * (labConfig.speedMultiplier || 1);
@@ -90,7 +117,7 @@
     if (labConfig.enabled && labConfig.simulatedDay) {
       return labConfig.simulatedDay;
     }
-    return DAYS_ORDER[new Date().getDay()];
+    return DAYS_ORDER[getCurrentDate().getDay()];
   }
 
   function getDayLabel(key) {
@@ -386,6 +413,10 @@
     resolveEffectiveSchedule,
     getActivePeriodStatus,
     setLabClock,
-    getLabClock
+    getLabClock,
+    setServerOffset,
+    getServerOffset: () => serverOffsetMs,
+    syncServerTimeFromHeader,
+    syncServerTime
   };
 })(window);

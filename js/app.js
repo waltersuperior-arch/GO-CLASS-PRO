@@ -1717,4 +1717,10 @@
   applyBranding();
   syncLabUI();
   initSeasonalLayer();
+  if (time.syncServerTime) {
+    time.syncServerTime().catch(() => {});
+    window.addEventListener('online', () => {
+      time.syncServerTime().catch(() => {});
+    });
+  }
 })(window);
