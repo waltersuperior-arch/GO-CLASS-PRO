@@ -261,7 +261,60 @@ async function main() {
   tEng.setServerOffset(0);
   console.log('✓ Test 10: Sincronización de reloj oficial (desfase corregido)');
 
-  console.log('\nALL 10 GO CLASS TESTS PASSED');
+  // 11. Simulación Multi-Docente Simultánea (recursos, carpetas, tareas, avance, recordatorios, temas, asistencia)
+  db.resetTenantToZero();
+  db.addClassSections('5to Bachillerato', 1);
+  const [stA, stB] = db.bulkAddStudents('Alumno Uno\nAlumno Dos', '5to Bachillerato', 'A');
+  const [docA, docB] = db.addTeachersBulkOrSingle([
+    { fullName: 'Docente Alfa', subjects: ['Matemática'] },
+    { fullName: 'Docente Beta', subjects: ['Computación'] }
+  ]);
+  const baseMulti = JSON.parse(JSON.stringify(db.state));
+
+  // Docente A trabaja en su navegador
+  db.state = JSON.parse(JSON.stringify(baseMulti));
+  const fA = db.addResourceFolder({ teacherId: docA.id, grade: '5to Bachillerato', subject: 'Matemática', unit: 1, category: 'contenido', name: 'Guías Mate' });
+  db.addResource({ teacherId: docA.id, grade: '5to Bachillerato', subject: 'Matemática', unit: 1, category: 'contenido', folderId: fA.id, title: 'Álgebra 1', externalUrl: 'https://ejemplo.com/a' });
+  db.createTaskLog({ teacherId: docA.id, subject: 'Matemática', grade: '5to Bachillerato', section: 'A', kind: 'tarea', title: 'Ejercicios 1', dueDate: '2027-02-01' });
+  db.updateSectionProgress('5to Bachillerato', 'A', 'Matemática', { whereWeLeftOff: 'Página 12', nextClassPending: 'Revisar tarea' }, docA.id);
+  db.addTeacherReminder({ teacherId: docA.id, grade: '5to Bachillerato', section: 'A', subject: 'Matemática', text: 'Traer calculadora' });
+  db.setAttendanceStatus({ studentId: stA.id, status: 'present', sourceRole: 'teacher', takenByTeacherId: docA.id });
+  const localDocA = JSON.parse(JSON.stringify(db.state));
+
+  // Docente B trabaja al mismo tiempo en otro navegador
+  db.state = JSON.parse(JSON.stringify(baseMulti));
+  const fB = db.addResourceFolder({ teacherId: docB.id, grade: '5to Bachillerato', subject: 'Computación', unit: 1, category: 'contenido', name: 'Prácticas Compu' });
+  db.addResource({ teacherId: docB.id, grade: '5to Bachillerato', subject: 'Computación', unit: 1, category: 'contenido', folderId: fB.id, title: 'Lab JS', externalUrl: 'https://ejemplo.com/b' });
+  db.createTaskLog({ teacherId: docB.id, subject: 'Computación', grade: '5to Bachillerato', section: 'A', kind: 'tarea', title: 'Programa 1', dueDate: '2027-02-02' });
+  db.updateSectionProgress('5to Bachillerato', 'A', 'Computación', { whereWeLeftOff: 'Bucles for', nextClassPending: '' }, docB.id);
+  db.addLessonTopic({ teacherId: docB.id, grade: '5to Bachillerato', subject: 'Computación', title: 'Variables y Tipos' });
+  db.setAttendanceStatus({ studentId: stB.id, status: 'late_class', sourceRole: 'teacher', takenByTeacherId: docB.id });
+  const remoteDocB = JSON.parse(JSON.stringify(db.state));
+
+  const mergedMulti = db.mergeRemoteWithLocal(
+    remoteDocB,
+    localDocA,
+    baseMulti,
+    new Set(['resourceFolders', 'resources', 'logs', 'sectionProgress', 'teacherReminders', 'attendance'])
+  );
+  assert.strictEqual(mergedMulti.resourceFolders.length, 2, 'Test 11: Carpetas de ambos docentes deben conservarse');
+  assert.strictEqual(mergedMulti.resources.length, 2, 'Test 11: Recursos de ambos docentes deben conservarse');
+  assert.strictEqual(mergedMulti.logs.length, 2, 'Test 11: Tareas de ambos docentes deben conservarse');
+  assert.strictEqual(Object.keys(mergedMulti.sectionProgress).length, 2, 'Test 11: Avance de ambos docentes debe conservarse');
+  assert.strictEqual(mergedMulti.teacherReminders.length, 1, 'Test 11: Recordatorio de Docente A debe conservarse');
+  assert.strictEqual(mergedMulti.lessonPlans.length, 1, 'Test 11: Tema de Docente B debe conservarse');
+  assert.strictEqual(mergedMulti.attendance.length, 2, 'Test 11: Asistencias simultáneas de ambos docentes deben conservarse');
+
+  // Verificar aislamiento de temas y limpieza de pendiente por docente
+  db.state = mergedMulti;
+  assert.strictEqual(db.getLessonTopics('5to Bachillerato', 'Computación', docA.id).length, 0, 'Test 11: Temas de Docente B no deben mezclarse con Docente A');
+  assert.strictEqual(db.getLessonTopics('5to Bachillerato', 'Computación', docB.id).length, 1, 'Test 11: Docente B debe ver su tema');
+  db.updateSectionProgress('5to Bachillerato', 'A', 'Matemática', { whereWeLeftOff: '', nextClassPending: '' }, docA.id);
+  const progA = db.getSectionProgress('5to Bachillerato', 'A', 'Matemática', docA.id);
+  assert.strictEqual(progA.nextClassPending, '', 'Test 11: Limpiar pendiente con teacherId debe limpiarlo');
+  console.log('✓ Test 11: Simulación Multi-Docente Simultánea (0 sobrescrituras, cátedra libre aislada)');
+
+  console.log('\nALL 11 GO CLASS TESTS PASSED');
   process.exit(0);
 }
 

@@ -625,7 +625,7 @@
     );
     const pendingGradingAlerts = db.getPendingGradingAlerts(activeSection.grade, activeSection.section);
     const improvementAlerts = db.getImprovementPlanAlerts(activeSection.grade, activeSection.section);
-    const topics = db.getLessonTopics(activeSection.grade, selectedSubject);
+    const topics = db.getLessonTopics(activeSection.grade, selectedSubject, activeTeacher?.id || '');
     const progress = db.getSectionProgress(activeSection.grade, activeSection.section, selectedSubject, activeTeacher?.id || '');
     const crossProg = db.getCrossSectionProgress(activeSection.grade, activeSection.section, selectedSubject, activeTeacher?.id || '');
     const currentTopic = topics[progress.currentTopicIndex] || null;
@@ -2194,7 +2194,7 @@
               if (objUrl) URL.revokeObjectURL(objUrl);
               ctx.closeModal();
             });
-          });
+          }, { onClose: () => { if (objUrl) URL.revokeObjectURL(objUrl); } });
         } catch (err) {
           ctx.toast(err.message);
         }
@@ -2216,7 +2216,7 @@
         db.updateSectionProgress(activeSection.grade, activeSection.section, selectedSubject, {
           whereWeLeftOff: '',
           nextClassPending: ''
-        });
+        }, activeTeacher?.id || '');
         ctx.toast('✓ Pendiente de clase anterior marcado como atendido.');
         ctx.render();
       });
@@ -2278,7 +2278,7 @@
     const planBtn = container.querySelector('#open-plan-topics-btn');
     if (planBtn) {
       planBtn.addEventListener('click', () => {
-        const currentList = db.getLessonTopics(activeSection.grade, selectedSubject);
+        const currentList = db.getLessonTopics(activeSection.grade, selectedSubject, activeTeacher?.id || '');
         ctx.openModal(`
           <h3 style="margin-top:0;">🧭 Plan de Temas · ${esc(selectedSubject)}</h3>
           <form id="topic-add-form" style="margin-bottom:0.85rem;">
@@ -2301,6 +2301,7 @@
             e.preventDefault();
             try {
               db.addLessonTopic({
+                teacherId: activeTeacher?.id || '',
                 grade: activeSection.grade,
                 subject: selectedSubject,
                 title: modal.querySelector('#tp-title').value,

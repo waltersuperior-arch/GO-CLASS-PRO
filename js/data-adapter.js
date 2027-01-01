@@ -2591,22 +2591,25 @@
     }
 
     // Guía Express de Temas por materia/grado + avance independiente por sección
-    getLessonTopics(grade, subject) {
+    getLessonTopics(grade, subject, teacherId = '') {
       const gLow = String(grade || '').trim().toLowerCase();
       const sLow = String(subject || '').trim().toLowerCase();
+      const tId = String(teacherId || '').trim();
       return (this.state.lessonPlans || [])
-        .filter((lp) => lp.grade.toLowerCase() === gLow && lp.subject.toLowerCase() === sLow)
+        .filter((lp) => lp.grade.toLowerCase() === gLow && lp.subject.toLowerCase() === sLow && (!tId || !lp.teacherId || lp.teacherId === tId))
         .sort((a, b) => (a.order || 0) - (b.order || 0));
     }
 
-    addLessonTopic({ grade, subject, title, materials = [], steps = [] }) {
+    addLessonTopic({ grade, subject, title, materials = [], steps = [], teacherId = '' }) {
       const cleanTitle = String(title || '').trim();
       if (!cleanTitle) throw new Error('Escribe el nombre del tema.');
       if (!Array.isArray(this.state.lessonPlans)) this.state.lessonPlans = [];
-      const existing = this.getLessonTopics(grade, subject);
+      const cleanTid = String(teacherId || '').trim();
+      const existing = this.getLessonTopics(grade, subject, cleanTid);
       const item = {
         id: generateId('TOP'),
         tenantId: this.state.tenantId,
+        teacherId: cleanTid,
         grade: String(grade || '').trim(),
         subject: String(subject || '').trim(),
         title: cleanTitle,
@@ -3058,7 +3061,7 @@
 
     // Comparativa automática de avance de contenidos entre secciones del mismo grado
     getCrossSectionProgress(grade, section, subject, teacherId = '') {
-      const topics = this.getLessonTopics(grade, subject);
+      const topics = this.getLessonTopics(grade, subject, teacherId);
       const total = topics.length;
       const myProg = this.getSectionProgress(grade, section, subject, teacherId);
       const myDone = Math.min(total, Number(myProg.currentTopicIndex) || 0);
