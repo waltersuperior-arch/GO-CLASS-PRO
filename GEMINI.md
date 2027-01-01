@@ -18,7 +18,7 @@ description: Reglas de redacción de textos de interfaz (UI copy) orientados al 
 
 - ✅ **Botón temporal `Invitado como Tester`:** eliminado de producción.
 
-1. **Verificar pantalla de consentimiento en Google Cloud:** publicar aplicación en Google Cloud OAuth para permitir cuentas de otros colegios.
+- ✅ **Verificar pantalla de consentimiento en Google Cloud:** en producción para usuarios externos.
 
 - ✅ **Sellar seguridad en Supabase Storage (`goclass-files`):** políticas `insert`, `update` y `delete` restringidas a usuarios autenticados (`auth.role() = 'authenticated'`).
 - ✅ **Generar APK en Android con PWABuilder:** `.apk` generado y `.well-known/assetlinks.json` subido al repo para abrir a pantalla completa sin barra de Chrome.
