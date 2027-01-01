@@ -2409,7 +2409,11 @@
 
       const attendanceAvg = countableDays === 0 ? 100 : Math.round((presentDays / countableDays) * 100);
       const performanceScore = student && typeof student.performanceScore === 'number' ? student.performanceScore : 100;
-      const needsImprovementPlan = attendanceAvg < 60 || performanceScore < 60;
+      const activeDaysCount = global.GoClassTime?.getActiveSchoolDays
+        ? global.GoClassTime.getActiveSchoolDays(this.state.settings).length
+        : 5;
+      const minDaysForAlert = Math.min(15, Math.max(4, activeDaysCount * 3));
+      const needsImprovementPlan = (countableDays >= minDaysForAlert && attendanceAvg < 60) || performanceScore < 60;
 
       return {
         attendanceAvg,

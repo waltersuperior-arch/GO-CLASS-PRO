@@ -111,6 +111,9 @@ async function main() {
   const mExcused = db.getStudentMetrics(s1.id);
   assert.strictEqual(mExcused.attendanceAvg, 100, 'Test 5: Permiso no debe bajar el porcentaje de asistencia');
   assert.strictEqual(mExcused.needsImprovementPlan, false, 'Test 5: Permiso no debe activar alerta de mejora');
+  db.setAttendanceStatus({ studentId: s1.id, status: 'absent', sourceRole: 'teacher' });
+  const mEarlyAbsent = db.getStudentMetrics(s1.id);
+  assert.strictEqual(mEarlyAbsent.needsImprovementPlan, false, 'Test 5: 1 sola falta al inicio no debe activar alerta antes del mes');
   console.log('✓ Test 5: Sanitización de privacidad y métricas en Portal Estudiante');
 
   // 6. Borrados en cascada
