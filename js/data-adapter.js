@@ -242,6 +242,9 @@
       this._retryAttempt = 0;
       this._refreshPromise = null;
       this._activeRole = '';
+      this._lastRemoteUpdatedAt = '';
+      this._syncWatchTimer = null;
+      this._lastWatchCheckAt = 0;
 
       if (typeof window !== 'undefined' && window.addEventListener) {
         window.addEventListener('online', () => {
@@ -461,6 +464,10 @@
         clearInterval(this.studentPollingTimer);
         this.studentPollingTimer = null;
       }
+      if (this._syncWatchTimer) {
+        clearInterval(this._syncWatchTimer);
+        this._syncWatchTimer = null;
+      }
       if (this._wsHeartbeatTimer) {
         clearInterval(this._wsHeartbeatTimer);
         this._wsHeartbeatTimer = null;
@@ -476,24 +483,26 @@
 
       if (!this._visBound && typeof document !== 'undefined') {
         this._visBound = true;
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) {
-            this.ensureFreshAuthToken().catch(() => {});
-          }
+        const onResume = () => {
           if (document.hidden) return;
+          this.ensureFreshAuthToken().catch(() => {});
           const now = Date.now();
           if (this._wsDesired && (!this.supabaseWs || this.supabaseWs.readyState > 1)) {
             this._connectSupabaseRealtime();
           }
-          if (this._wsDesired && (!this._lastCloudPullAt || now - this._lastCloudPullAt > 30000)) {
-            this._lastCloudPullAt = now;
-            this._pullSupabaseSnapshotIfConfigured().catch(() => {});
+          if (this._wsDesired) {
+            this._checkCloudVersionAndPull().catch(() => {});
           }
           if (this.studentPollingTimer && (!this._lastStudentSyncAt || now - this._lastStudentSyncAt > 5 * 60 * 1000)) {
             this._lastStudentSyncAt = now;
             this.manualRefreshStudentSync().catch(() => {});
           }
-        });
+        };
+        document.addEventListener('visibilitychange', onResume);
+        if (typeof window !== 'undefined' && window.addEventListener) {
+          window.addEventListener('focus', onResume);
+          window.addEventListener('pageshow', onResume);
+        }
       }
 
       const isSandbox = Boolean(global.__goClassDemoMode || global.__goClassTesterMode || this.state.tenantId === 'demo-prueba-libre');
@@ -512,10 +521,33 @@
         if (hasSupabase) {
           this._wsDesired = true;
           this._connectSupabaseRealtime();
+          this._checkCloudVersionAndPull(true).catch(() => {});
+          this._syncWatchTimer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            this._checkCloudVersionAndPull().catch(() => {});
+          }, 20000);
         }
       } else {
         this.syncMode = 'idle';
       }
+    }
+
+    async _checkCloudVersionAndPull(force = false) {
+      if (global.__goClassTesterMode || global.__goClassDemoMode || this.state.tenantId === 'demo-prueba-libre') return false;
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
+      const now = Date.now();
+      if (!force && this._lastWatchCheckAt && now - this._lastWatchCheckAt < 3000) return false;
+      this._lastWatchCheckAt = now;
+      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=updated_at`;
+      const res = await fetch(endpoint, { headers: this._supabaseHeaders() });
+      if (!res.ok) return false;
+      const rows = await res.json().catch(() => []);
+      const remoteUpdatedAt = rows && rows[0] ? String(rows[0].updated_at || '') : '';
+      if (remoteUpdatedAt && remoteUpdatedAt !== this._lastRemoteUpdatedAt) {
+        await this._pullSupabaseSnapshotIfConfigured();
+        return true;
+      }
+      return false;
     }
 
     async manualRefreshStudentSync() {
@@ -567,7 +599,15 @@
           ws.send(JSON.stringify({
             topic: `realtime:public:goclass_tenant_state:tenant_id=eq.${this.state.tenantId}`,
             event: 'phx_join',
-            payload: {},
+            payload: {
+              config: {
+                broadcast: { self: false },
+                presence: { key: '' },
+                postgres_changes: [
+                  { event: '*', schema: 'public', table: 'goclass_tenant_state', filter: `tenant_id=eq.${this.state.tenantId}` }
+                ]
+              }
+            },
             ref: '1'
           }));
           this._wsHeartbeatTimer = setInterval(() => {
@@ -778,6 +818,7 @@
           } catch (_) {}
         }
 
+        const nowIso = new Date().toISOString();
         const res = await fetch(baseEndpoint, {
           method: 'POST',
           headers: this._supabaseHeaders({
@@ -787,12 +828,13 @@
           body: JSON.stringify({
             tenant_id: this.state.tenantId,
             payload: this.state,
-            updated_at: new Date().toISOString()
+            updated_at: nowIso
           })
         });
         if (!res.ok) {
           throw new Error(`Error al guardar en la nube (${res.status}).`);
         }
+        this._lastRemoteUpdatedAt = nowIso;
         this._baseSnapshot = this._cloneState(this.state);
         this._dirtyKeys.clear();
         this._retryAttempt = 0;
@@ -824,7 +866,7 @@
     async _pullSupabaseSnapshotIfConfigured() {
       if (global.__goClassTesterMode || global.__goClassDemoMode || this.state.tenantId === 'demo-prueba-libre') return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
-      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`;
+      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload,updated_at`;
       const res = await fetch(endpoint, {
         headers: this._supabaseHeaders()
       });
@@ -833,6 +875,7 @@
       }
       const rows = await res.json();
       if (rows && rows[0] && rows[0].payload) {
+        if (rows[0].updated_at) this._lastRemoteUpdatedAt = String(rows[0].updated_at);
         const remote = rows[0].payload;
         if (this._hasPendingSync || this._dirtyKeys.size > 0) {
           this.state = this.mergeRemoteWithLocal(remote, this.state, this._baseSnapshot, this._dirtyKeys);
@@ -1010,6 +1053,7 @@
       this.meta.activeTenantId = clean;
       saveMeta(this.meta);
       this.state = loadTenantState(clean);
+      this._lastRemoteUpdatedAt = '';
       this._dirtyKeys.clear();
       this._hasPendingSync = false;
       this._baseSnapshot = this._cloneState(this.state);
