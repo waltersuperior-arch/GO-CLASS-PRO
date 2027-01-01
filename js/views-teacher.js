@@ -183,7 +183,11 @@
       let out = `<div class="sg-wrap"><table class="sg-table"><thead><tr><th class="sg-time">Hora</th>${dayCols.map((c) => `<th><strong>${esc(c.day.label)}</strong>${c.isRed ? ` <span class="badge badge-warning" style="font-size:0.65rem;">${settings.reducedPeriodMinutes}m</span>` : ''}</th>`).join('')}</tr></thead><tbody>`;
       slots.forEach((sl, i) => {
         if (sl.isRecess) {
-          out += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}</td></tr>`;
+          const redCol = dayCols.find((c) => c.isRed);
+          const redRecNote = (redCol && settings.reducedRecessStart && settings.reducedRecessEnd)
+            ? ` <span class="badge badge-warning" style="font-size:0.66rem;margin-left:0.35rem;">${esc(redCol.day.label)}: ${esc(settings.reducedRecessStart)} – ${esc(settings.reducedRecessEnd)}</span>`
+            : '';
+          out += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}${redRecNote}</td></tr>`;
           return;
         }
         out += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td>`;
