@@ -1752,6 +1752,7 @@
             ctx.session.userId = pickedId;
             if (L) L.playListenVoice('genial');
             ctx.toast('Perfil estudiantil vinculado.');
+            if (ctx && typeof ctx.render === 'function') ctx.render();
             draw();
           });
         });
@@ -1781,6 +1782,7 @@
               editMode = false;
               createNewMode = false;
               ctx.toast('Datos guardados.');
+              if (ctx && typeof ctx.render === 'function') ctx.render();
               draw();
             } catch (err) {
               ctx.toast(err.message);
@@ -2264,6 +2266,7 @@
   }
 
   function startTeacherSpotlight(ctx, opts = {}) {
+    if (ctx && typeof ctx.render === 'function') ctx.render();
     startSpotlightTour(ctx, [
       {
         mood: 'calendar',
@@ -2473,6 +2476,7 @@
   }
 
   function startStudentSpotlight(ctx, opts = {}) {
+    if (ctx && typeof ctx.render === 'function') ctx.render();
     startSpotlightTour(ctx, [
       {
         mood: 'clipboard',
@@ -2484,7 +2488,10 @@
           { color: '#22c55e', label: 'Verde = Asistencia registrada' },
           { color: '#f59e0b', label: 'Ámbar = Llegada tarde' }
         ],
-        prepare: () => document.querySelector('[data-st-tab="horario"]')?.click()
+        prepare: () => {
+          const tab = document.querySelector('[data-st-tab="horario"]');
+          if (tab && !tab.classList.contains('is-active')) tab.click();
+        }
       },
       {
         mood: 'clipboard',
