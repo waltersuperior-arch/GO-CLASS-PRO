@@ -12,6 +12,7 @@
   let selectedStudentId = '';
   let selectedScheduleDay = '';
   let showFullWeek = true;
+  let studentWeekToggledByUser = false;
   let studentTab = 'horario'; // 'horario' | 'tareas' | 'carne'
   let lastTutorReply = null;
 
@@ -78,9 +79,15 @@
 
     const t = global.GoClassTime;
     const activeDays = t.getActiveSchoolDays(state.settings);
+    const todayKeyInit = t.getCurrentDayKey();
+    const reducedMin = Number(state.settings?.reducedPeriodMinutes) || 0;
+    const reducedDayKey = state.settings?.reducedPeriodDay || todayKeyInit;
+    if (reducedMin > 0 && reducedDayKey === todayKeyInit && !studentWeekToggledByUser && activeDays.some((d) => d.key === todayKeyInit)) {
+      showFullWeek = false;
+      selectedScheduleDay = todayKeyInit;
+    }
     if (!selectedScheduleDay || !activeDays.some((d) => d.key === selectedScheduleDay)) {
-      const todayKey = t.getCurrentDayKey();
-      selectedScheduleDay = activeDays.some((d) => d.key === todayKey) ? todayKey : activeDays[0].key;
+      selectedScheduleDay = activeDays.some((d) => d.key === todayKeyInit) ? todayKeyInit : activeDays[0].key;
     }
 
     const metrics = db.getStudentMetrics(student.id);
@@ -139,8 +146,6 @@
       const dk = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][dt.getDay()];
       return `${t.getDayLabel(dk)} ${m[3]}/${m[2]}`;
     };
-    const reducedMin = Number(state.settings?.reducedPeriodMinutes) || 0;
-    const reducedDayKey = state.settings?.reducedPeriodDay || todayKey;
     const changesBannerHtml = (reducedMin > 0 || upcomingCovs.length > 0) ? `
       <div class="alert-banner alert-warning" style="margin-bottom:0.85rem;font-size:0.82rem;align-items:flex-start;">
         <span style="margin-top:0.1rem;">${ico('alert', 16)}</span>
@@ -148,6 +153,7 @@
           <strong>Cambios en tu horario</strong>
           ${reducedMin > 0 ? `
             <div>⏱️ <strong>Horario reducido (${esc(t.getDayLabel(reducedDayKey))}):</strong> períodos de ${reducedMin} min${state.settings.reducedActivityName ? ` · ${esc(state.settings.reducedActivityName)}` : ''}.</div>
+            ${showFullWeek ? `<button type="button" id="st-open-reduced-day" class="btn btn-sm" style="margin-top:0.25rem;align-self:flex-start;">Ver horario de ${esc(t.getDayLabel(reducedDayKey))} (${reducedMin} min)</button>` : ''}
           ` : ''}
           ${upcomingCovs.map((cv) => {
             const covT = state.teachers.find((x) => x.id === cv.coverTeacherId);
@@ -236,7 +242,10 @@
         <section class="card grade-banner" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Horario Semanal · ${esc(student.grade)} · ${esc(student.section)}</h3>
+              <h3 class="card-title">
+                ${showFullWeek ? 'Horario Semanal' : `Horario de ${esc(t.getDayLabel(selectedScheduleDay))}`} · ${esc(student.grade)} · ${esc(student.section)}
+                ${!showFullWeek && t.isReducedActiveForDay(state.settings, selectedScheduleDay) ? `<span class="badge badge-warning" style="margin-left:0.35rem;">⏱️ ${reducedMin} min</span>` : ''}
+              </h3>
               ${myRoom ? `<span style="font-size:0.78rem;color:var(--text-muted);">📍 ${esc(myRoom)}</span>` : ''}
             </div>
             <div style="display:flex;gap:0.35rem;align-items:center;flex-wrap:wrap;">
@@ -253,34 +262,66 @@
               <div class="empty-state">Sin clases para ${esc(t.getDayLabel(selectedScheduleDay))}.</div>
             ` : `
               <div style="display:flex;flex-direction:column;gap:0.5rem;">
-                ${mySchedules.map((sc) => {
-                  const tc = state.teachers.find((x) => x.id === sc.teacherId);
-                  const activeCov = upcomingCovs.find((cv) => cv.scheduleId === sc.id && cv.dayOfWeek === selectedScheduleDay) || null;
-                  const covTc = activeCov ? state.teachers.find((x) => x.id === activeCov.coverTeacherId) : null;
-                  const subColor = db.getSubjectColor(sc.subject);
-                  const blockRoom = db.getResolvedRoom(student.grade, student.section, sc.subject, sc.room);
-                  if (sc.isFree) {
-                    return `<div class="schedule-block is-free"><div class="schedule-block-time"><span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span></div><div class="schedule-block-title">Libre</div></div>`;
+                ${(() => {
+                  const dayReduced = t.isReducedActiveForDay(state.settings, selectedScheduleDay);
+                  const recStart = (dayReduced && state.settings.reducedRecessStart) || state.settings.recessStartTime;
+                  const recEnd = (dayReduced && state.settings.reducedRecessEnd) || state.settings.recessEndTime;
+                  const recStartMin = t.parseHHMM(recStart);
+                  const recEndMin = t.parseHHMM(recEnd);
+                  const items = mySchedules.map((sc) => ({ kind: 'class', sortMin: sc.effectiveStartMin, sc }));
+                  if (recStart && recEnd && recStartMin !== null && recEndMin !== null && recEndMin > recStartMin) {
+                    items.push({ kind: 'recess', sortMin: recStartMin, start: recStart, end: recEnd });
                   }
-                  const isLiveNow = selectedScheduleDay === todayKey && nowMin >= sc.effectiveStartMin && nowMin < sc.effectiveEndMin;
-                  return `<div class="schedule-block" style="--block-color:${subColor};${isLiveNow ? 'box-shadow:0 0 0 2px ' + subColor + ';' : ''}">
-                    <div class="schedule-block-time">
-                      <span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span>
-                      <span style="display:inline-flex;gap:0.25rem;align-items:center;">
-                        ${isLiveNow ? '<span class="badge badge-success" style="padding:0.1rem 0.45rem;font-size:0.66rem;">En curso</span>' : ''}
-                        ${activeCov ? `<span class="badge badge-warning" style="padding:0.1rem 0.45rem;font-size:0.66rem;">Cambio de docente · ${esc(formatCovDateLabel(activeCov.date))}</span>` : ''}
-                        ${sc.isDoublePeriod ? '<span class="badge badge-warning" style="padding:0.1rem 0.4rem;font-size:0.66rem;">Doble</span>' : ''}
-                      </span>
-                    </div>
-                    <div class="schedule-block-title" style="color:${subColor};">${esc(sc.subject)}</div>
-                    ${activeCov ? `
-                      <div class="schedule-block-teacher">Cubre: <strong>${esc(covTc ? covTc.fullName : 'Docente suplente')}</strong>${tc ? ` (en lugar de ${esc(tc.fullName)})` : ''}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
-                      <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.15rem;">Toma en cuenta los recursos a utilizar con este docente.</div>
-                    ` : `
-                      <div class="schedule-block-teacher">${esc(tc ? tc.fullName : 'Docente')}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
-                    `}
-                  </div>`;
-                }).join('')}
+                  if (dayReduced) {
+                    const lastClassEndMin = mySchedules.reduce((mx, sc) => Math.max(mx, sc.effectiveEndMin || 0), 0);
+                    const schoolEndMin = t.parseHHMM(state.settings.schoolEndTime);
+                    if (lastClassEndMin > 0 && schoolEndMin !== null && schoolEndMin > lastClassEndMin) {
+                      items.push({
+                        kind: 'activity',
+                        sortMin: lastClassEndMin,
+                        start: t.minutesToHHMM(lastClassEndMin),
+                        end: state.settings.schoolEndTime,
+                        title: state.settings.reducedActivityName || 'Período libre'
+                      });
+                    }
+                  }
+                  items.sort((a, b) => a.sortMin - b.sortMin);
+                  return items.map((item) => {
+                    if (item.kind === 'recess') {
+                      return `<div class="schedule-block is-free"><div class="schedule-block-time"><span>${esc(item.start)} – ${esc(item.end)}</span></div><div class="schedule-block-title">☕ Recreo</div></div>`;
+                    }
+                    if (item.kind === 'activity') {
+                      return `<div class="schedule-block is-free"><div class="schedule-block-time"><span>${esc(item.start)} – ${esc(item.end)}</span><span class="badge badge-warning" style="padding:0.1rem 0.45rem;font-size:0.66rem;">Horario reducido</span></div><div class="schedule-block-title">${esc(item.title)}</div></div>`;
+                    }
+                    const sc = item.sc;
+                    const tc = state.teachers.find((x) => x.id === sc.teacherId);
+                    const activeCov = upcomingCovs.find((cv) => cv.scheduleId === sc.id && cv.dayOfWeek === selectedScheduleDay) || null;
+                    const covTc = activeCov ? state.teachers.find((x) => x.id === activeCov.coverTeacherId) : null;
+                    const subColor = db.getSubjectColor(sc.subject);
+                    const blockRoom = db.getResolvedRoom(student.grade, student.section, sc.subject, sc.room);
+                    if (sc.isFree) {
+                      return `<div class="schedule-block is-free"><div class="schedule-block-time"><span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span></div><div class="schedule-block-title">Libre</div></div>`;
+                    }
+                    const isLiveNow = selectedScheduleDay === todayKey && nowMin >= sc.effectiveStartMin && nowMin < sc.effectiveEndMin;
+                    return `<div class="schedule-block" style="--block-color:${subColor};${isLiveNow ? 'box-shadow:0 0 0 2px ' + subColor + ';' : ''}">
+                      <div class="schedule-block-time">
+                        <span>${esc(sc.effectiveStart)} – ${esc(sc.effectiveEnd)}</span>
+                        <span style="display:inline-flex;gap:0.25rem;align-items:center;">
+                          ${isLiveNow ? '<span class="badge badge-success" style="padding:0.1rem 0.45rem;font-size:0.66rem;">En curso</span>' : ''}
+                          ${activeCov ? `<span class="badge badge-warning" style="padding:0.1rem 0.45rem;font-size:0.66rem;">Cambio de docente · ${esc(formatCovDateLabel(activeCov.date))}</span>` : ''}
+                          ${sc.isDoublePeriod ? '<span class="badge badge-warning" style="padding:0.1rem 0.4rem;font-size:0.66rem;">Doble</span>' : ''}
+                        </span>
+                      </div>
+                      <div class="schedule-block-title" style="color:${subColor};">${esc(sc.subject)}</div>
+                      ${activeCov ? `
+                        <div class="schedule-block-teacher">Cubre: <strong>${esc(covTc ? covTc.fullName : 'Docente suplente')}</strong>${tc ? ` (en lugar de ${esc(tc.fullName)})` : ''}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
+                        <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.15rem;">Toma en cuenta los recursos a utilizar con este docente.</div>
+                      ` : `
+                        <div class="schedule-block-teacher">${esc(tc ? tc.fullName : 'Docente')}${blockRoom ? ` · ${esc(blockRoom)}` : ''}</div>
+                      `}
+                    </div>`;
+                  }).join('');
+                })()}
               </div>
             `}
           ` : (global.GoClassScheduleViews?.renderSectionWeekGrid ? global.GoClassScheduleViews.renderSectionWeekGrid(db, student.grade, student.section, { readOnly: true }) : '')}
@@ -525,7 +566,17 @@
     });
 
     const wkToggle = container.querySelector('#student-week-toggle');
-    if (wkToggle) wkToggle.addEventListener('click', () => { showFullWeek = !showFullWeek; ctx.render(); });
+    if (wkToggle) wkToggle.addEventListener('click', () => { studentWeekToggledByUser = true; showFullWeek = !showFullWeek; ctx.render(); });
+
+    const openReducedBtn = container.querySelector('#st-open-reduced-day');
+    if (openReducedBtn) {
+      openReducedBtn.addEventListener('click', () => {
+        studentWeekToggledByUser = true;
+        showFullWeek = false;
+        selectedScheduleDay = reducedDayKey;
+        ctx.render();
+      });
+    }
 
     const prBtn = container.querySelector('#student-print-schedule');
     if (prBtn) prBtn.addEventListener('click', () => global.GoClassPrint.printSectionWeek(db, student.grade, student.section, student.fullName));

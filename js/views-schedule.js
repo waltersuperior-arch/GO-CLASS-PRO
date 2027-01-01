@@ -532,7 +532,11 @@
 
     baseSlots.forEach((sl, i) => {
       if (sl.isRecess) {
-        html += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}</td></tr>`;
+        const reducedCol = dayCols.find((c) => c.dayReduced);
+        const redRecNote = (reducedCol && settings.reducedRecessStart && settings.reducedRecessEnd)
+          ? ` <span class="badge badge-warning" style="font-size:0.66rem;margin-left:0.35rem;">${esc(reducedCol.day.label)}: ${esc(settings.reducedRecessStart)} – ${esc(settings.reducedRecessEnd)}</span>`
+          : '';
+        html += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}${redRecNote}</td></tr>`;
         return;
       }
       html += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td>`;
