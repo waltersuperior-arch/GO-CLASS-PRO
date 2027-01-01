@@ -114,6 +114,11 @@ async function main() {
   db.setAttendanceStatus({ studentId: s1.id, status: 'absent', sourceRole: 'teacher' });
   const mEarlyAbsent = db.getStudentMetrics(s1.id);
   assert.strictEqual(mEarlyAbsent.needsImprovementPlan, false, 'Test 5: 1 sola falta al inicio no debe activar alerta antes del mes');
+  db.state.attendance.push({ id: 'ASI-PREV', tenantId: db.state.tenantId, studentId: s1.id, date: '2020-01-01', checkType: 'daily', periodId: 'daily', status: 'absent_excused', sourceRole: 'director' });
+  const prevAbs = db.getPreviousClassAbsences('4to Bachillerato', 'A');
+  assert.strictEqual(prevAbs.date, '2020-01-01', 'Test 5: Debe detectar fecha de clase anterior');
+  assert.strictEqual(prevAbs.items.length, 1, 'Test 5: Debe listar estudiante con permiso en clase anterior');
+  assert.strictEqual(prevAbs.items[0].status, 'absent_excused', 'Test 5: Debe conservar estado Permiso');
   console.log('✓ Test 5: Sanitización de privacidad y métricas en Portal Estudiante');
 
   // 6. Borrados en cascada

@@ -2362,6 +2362,45 @@
       return map;
     }
 
+    getPreviousClassAbsences(grade, section) {
+      const today = todayDateStr();
+      const secStudents = (this.state.students || []).filter(
+        (s) => s.grade === grade && s.section === section
+      );
+      if (!secStudents.length) return { date: '', items: [] };
+      const secMap = new Map(secStudents.map((s) => [s.id, s]));
+      let lastDate = '';
+      for (const a of (this.state.attendance || [])) {
+        if (!a || !a.date || a.date >= today) continue;
+        if (!secMap.has(a.studentId)) continue;
+        if (a.date > lastDate) lastDate = a.date;
+      }
+      if (!lastDate) return { date: '', items: [] };
+
+      const byStudent = new Map();
+      for (const a of (this.state.attendance || [])) {
+        if (!a || a.date !== lastDate || !secMap.has(a.studentId)) continue;
+        if (!byStudent.has(a.studentId)) byStudent.set(a.studentId, []);
+        byStudent.get(a.studentId).push(a);
+      }
+
+      const items = [];
+      for (const [sid, recs] of byStudent.entries()) {
+        const isPresent = recs.some((r) => r.status === 'present' || r.status === 'late_office' || r.status === 'late_class');
+        if (isPresent) continue;
+        const hasAbsent = recs.some((r) => r.status === 'absent');
+        const hasExcused = recs.some((r) => r.status === 'absent_excused');
+        if (hasAbsent || hasExcused) {
+          items.push({
+            student: secMap.get(sid),
+            status: hasExcused && !hasAbsent ? 'absent_excused' : 'absent'
+          });
+        }
+      }
+      items.sort((a, b) => a.student.fullName.localeCompare(b.student.fullName, 'es'));
+      return { date: lastDate, items };
+    }
+
     findStudentByQr(qrPayload) {
       const clean = String(qrPayload || '').trim().toLowerCase();
       if (!clean) return null;

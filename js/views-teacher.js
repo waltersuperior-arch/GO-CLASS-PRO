@@ -1251,6 +1251,35 @@
         </button>
       </div>
 
+      ${!isOtherDayPeriod ? (() => {
+        const prevAbs = db.getPreviousClassAbsences(activeSection.grade, activeSection.section);
+        if (!prevAbs.items.length) return '';
+        const nowD = t.getCurrentDate();
+        const yest = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() - 1);
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const yestStr = `${yest.getFullYear()}-${pad2(yest.getMonth() + 1)}-${pad2(yest.getDate())}`;
+        let dateLabel = prevAbs.date;
+        if (prevAbs.date === yestStr) {
+          dateLabel = 'Ayer';
+        } else {
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(prevAbs.date);
+          if (m) {
+            const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+            const dk = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][dt.getDay()];
+            dateLabel = `${t.getDayLabel(dk).slice(0, 3)} ${m[3]}/${m[2]}`;
+          }
+        }
+        return `
+          <div class="alert-banner alert-warning" style="margin-bottom:0.85rem;font-size:0.82rem;align-items:flex-start;border-left:4px solid #f59e0b;">
+            <span>📋</span>
+            <div style="display:flex;flex-direction:column;gap:0.2rem;">
+              <strong>No asistieron en la clase anterior (${esc(dateLabel)})</strong>
+              ${prevAbs.items.map((it) => `<div><strong>${esc(it.student.fullName)}</strong> · ${it.status === 'absent_excused' ? 'Permiso' : 'Falta'}</div>`).join('')}
+            </div>
+          </div>
+        `;
+      })() : ''}
+
       ${tabBody}
     `;
 
