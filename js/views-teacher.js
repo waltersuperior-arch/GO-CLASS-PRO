@@ -418,7 +418,7 @@
               .sort((a, b) => `${a.grade} ${a.section}`.localeCompare(`${b.grade} ${b.section}`, 'es') || a.fullName.localeCompare(b.fullName, 'es'));
             if (!excusedToday.length) return '';
             return `
-              <div class="alert-banner alert-info" style="margin-top:0.9rem;font-size:0.82rem;align-items:flex-start;">
+              <div class="alert-banner alert-warning" style="margin-top:0.9rem;font-size:0.82rem;align-items:flex-start;border-left:4px solid #f59e0b;">
                 <span>📝</span>
                 <div style="display:flex;flex-direction:column;gap:0.2rem;">
                   <strong>Estudiantes con permiso hoy (${excusedToday.length})</strong>
