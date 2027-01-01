@@ -1411,6 +1411,8 @@
       if (event.detail && event.detail.includes('late_office')) {
         GoClassSound.warning();
         toast('⚡ Actualización en vivo desde Dirección.');
+      } else if (event.detail && event.detail.includes('absent_excused')) {
+        toast('📝 Permiso estudiantil actualizado desde Dirección.');
       }
     } else if (event.kind === 'sync-status') {
       if (event.detail?.pending) {

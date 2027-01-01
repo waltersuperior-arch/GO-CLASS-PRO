@@ -407,6 +407,28 @@
           ` : ''}
 
           ${(() => {
+            const myTodaySectionKeys = new Set(
+              myTodayBlocks
+                .filter((b) => !b.coveredByTeacherId)
+                .map((b) => `${b.grade}|||${b.section}`)
+            );
+            const todayAttMapHome = db.getTodayAttendanceMap();
+            const excusedToday = (state.students || [])
+              .filter((st) => todayAttMapHome.get(st.id)?.status === 'absent_excused' && myTodaySectionKeys.has(`${st.grade}|||${st.section}`))
+              .sort((a, b) => `${a.grade} ${a.section}`.localeCompare(`${b.grade} ${b.section}`, 'es') || a.fullName.localeCompare(b.fullName, 'es'));
+            if (!excusedToday.length) return '';
+            return `
+              <div class="alert-banner alert-info" style="margin-top:0.9rem;font-size:0.82rem;align-items:flex-start;">
+                <span>📝</span>
+                <div style="display:flex;flex-direction:column;gap:0.2rem;">
+                  <strong>Estudiantes con permiso hoy (${excusedToday.length})</strong>
+                  ${excusedToday.map((st) => `<div><strong>${esc(st.fullName)}</strong> · ${esc(st.grade)} ${esc(st.section)}</div>`).join('')}
+                </div>
+              </div>
+            `;
+          })()}
+
+          ${(() => {
             const nowD = t.getCurrentDate();
             const pad2 = (n) => String(n).padStart(2, '0');
             const todayStr = `${nowD.getFullYear()}-${pad2(nowD.getMonth() + 1)}-${pad2(nowD.getDate())}`;
