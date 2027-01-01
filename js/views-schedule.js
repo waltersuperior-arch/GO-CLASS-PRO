@@ -2993,8 +2993,22 @@
     const subjects = db.state.subjects || [];
     const currentSubs = new Set((tc.subjects || []).map((s) => s.toLowerCase()));
     ctx.openModal(`
-      <h3 style="margin-top:0;">Materias y Preferencias · ${esc(tc.fullName)}</h3>
+      <h3 style="margin-top:0;">Editar docente · ${esc(tc.fullName)}</h3>
       <form id="teacher-prefs-form">
+        <div class="field">
+          <label for="tp-fullname">Nombre completo</label>
+          <input id="tp-fullname" class="input" maxlength="120" value="${esc(tc.fullName || '')}" required />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="tp-email">Correo de Google (opcional)</label>
+            <input id="tp-email" type="email" class="input" value="${esc(tc.email || '')}" placeholder="docente@gmail.com" />
+          </div>
+          <div class="field">
+            <label for="tp-specialty">Especialidad (opcional)</label>
+            <input id="tp-specialty" class="input" value="${esc(tc.specialty || '')}" placeholder="General" />
+          </div>
+        </div>
         ${subjects.length ? `
           <div class="field">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.3rem;">
@@ -3040,20 +3054,35 @@
       });
       modal.querySelector('#teacher-prefs-form').addEventListener('submit', (e) => {
         e.preventDefault();
+        const fullName = modal.querySelector('#tp-fullname').value.trim();
+        if (!fullName) {
+          ctx.toast('Ingresa el nombre del docente.');
+          return;
+        }
+        const email = modal.querySelector('#tp-email').value.trim().toLowerCase();
+        const specialty = modal.querySelector('#tp-specialty').value.trim() || 'General';
         const maxVal = modal.querySelector('#tp-max').value;
         const checkedSubs = Array.from(modal.querySelectorAll('input[name="tp-subjects"]:checked')).map((i) => i.value);
-        db.updateTeacher(tc.id, {
-          subjects: checkedSubs,
-          maxWeeklyPeriods: maxVal ? Number(maxVal) : null,
-          preferences: {
-            avoidLateThuFri: modal.querySelector('#tp-late-tf').checked,
-            avoidFirstPeriod: modal.querySelector('#tp-first').checked,
-            avoidAfterTime: modal.querySelector('#tp-after').value || ''
-          }
-        });
+        try {
+          db.updateTeacher(tc.id, {
+            fullName,
+            email,
+            specialty,
+            subjects: checkedSubs,
+            maxWeeklyPeriods: maxVal ? Number(maxVal) : null,
+            preferences: {
+              avoidLateThuFri: modal.querySelector('#tp-late-tf').checked,
+              avoidFirstPeriod: modal.querySelector('#tp-first').checked,
+              avoidAfterTime: modal.querySelector('#tp-after').value || ''
+            }
+          });
+        } catch (err) {
+          ctx.toast(err.message);
+          return;
+        }
         ctx.closeModal();
         ctx.render();
-        ctx.toast('Materias, tope y preferencias actualizados.');
+        ctx.toast('Docente actualizado.');
       });
     });
   }
