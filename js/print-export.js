@@ -212,8 +212,8 @@
 
   function downloadFile(filename, content, mime) {
     if (global.__goClassDemoMode) {
-      if (typeof window !== 'undefined' && window.alert) {
-        window.alert('La exportación a Excel está disponible en el Plan Completo.');
+      if (typeof global.GoClassToast === 'function') {
+        global.GoClassToast('La exportación a Excel está disponible en el Plan Completo.');
       }
       return;
     }

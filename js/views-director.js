@@ -668,7 +668,17 @@
           await navigator.clipboard.writeText(schoolDirectUrl);
           ctx.toast('Enlace copiado al portapapeles.');
         } catch (_) {
-          window.prompt('Copia este enlace:', schoolDirectUrl);
+          ctx.openModal(`
+            <h3 style="margin-top:0;">Enlace de acceso del colegio</h3>
+            <p style="font-size:0.86rem;color:var(--text-muted);">Copia este enlace y compártelo con tus docentes y estudiantes:</p>
+            <input id="dir-fallback-link-inp" class="input" value="${esc(schoolDirectUrl)}" readonly />
+            <div style="display:flex;justify-content:flex-end;margin-top:0.85rem;">
+              <button type="button" class="btn btn-primary btn-sm" data-close-modal>Cerrar</button>
+            </div>
+          `, (modal) => {
+            const inp = modal.querySelector('#dir-fallback-link-inp');
+            if (inp) { inp.focus(); inp.select(); }
+          });
         }
       });
     }

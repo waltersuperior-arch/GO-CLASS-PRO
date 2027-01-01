@@ -289,6 +289,7 @@
       el.remove();
     }, 3400);
   }
+  global.GoClassToast = toast;
 
   let activeModalOnClose = null;
 
@@ -1024,48 +1025,6 @@
         });
       });
       modal.querySelector('#tc-ob-new-btn').addEventListener('click', () => renderCreateForm(modal));
-    });
-  }
-
-  // Botón temporal: Invitado Tester (aísla los cambios y los borra al salir)
-  const guestTesterBtn = document.getElementById('open-guest-tester-btn');
-  if (guestTesterBtn) {
-    guestTesterBtn.addEventListener('click', () => {
-      openModal(`
-        <h3 style="margin-top:0;">Invitado como Tester</h3>
-        <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
-          Prueba la app como usuario nuevo. Los cambios no se suben a la nube y se borran al cerrar sesión.
-        </p>
-        <form id="guest-tester-form">
-          <div class="field">
-            <label for="gt-role">Rol inicial</label>
-            <select id="gt-role" class="select">
-              <option value="teacher">Docente</option>
-              <option value="director">Director / Coordinador</option>
-              <option value="student">Estudiante</option>
-            </select>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.85rem;">
-            <button type="button" class="btn" data-close-modal>Cancelar</button>
-            <button type="submit" class="btn btn-primary">Entrar</button>
-          </div>
-        </form>
-      `, (modal) => {
-        modal.querySelector('#guest-tester-form').addEventListener('submit', (ev) => {
-          ev.preventDefault();
-          const email = 'invitado@tester.local';
-          const role = modal.querySelector('#gt-role').value;
-          beginTesterSandbox();
-          global.GoClassWizard?.resetTesterWizards?.();
-          closeModal();
-          if (role === 'teacher') {
-            openTeacherOnboardingModal({ email, fullName: 'Docente Invitado' });
-            return;
-          }
-          enterRole(role, { email, userId: null, isTester: true });
-          toast('Modo Tester activo: al salir se borran los cambios.');
-        });
-      });
     });
   }
 
