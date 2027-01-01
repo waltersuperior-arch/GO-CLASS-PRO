@@ -2390,11 +2390,15 @@
 
       const dates = Array.from(byDate.keys()).sort();
       let presentDays = 0;
+      let countableDays = 0;
       let streak = 0;
       for (const d of dates) {
         const dayRecords = byDate.get(d);
         const isAbsent = dayRecords.some((r) => r.status === 'absent');
         const isPresent = dayRecords.some((r) => r.status === 'present' || r.status === 'late_office' || r.status === 'late_class');
+        const isExcusedOnly = !isAbsent && !isPresent && dayRecords.some((r) => r.status === 'absent_excused');
+        if (isExcusedOnly) continue;
+        countableDays++;
         if (isPresent && !isAbsent) {
           presentDays++;
           streak++;
@@ -2403,7 +2407,7 @@
         }
       }
 
-      const attendanceAvg = dates.length === 0 ? 100 : Math.round((presentDays / dates.length) * 100);
+      const attendanceAvg = countableDays === 0 ? 100 : Math.round((presentDays / countableDays) * 100);
       const performanceScore = student && typeof student.performanceScore === 'number' ? student.performanceScore : 100;
       const needsImprovementPlan = attendanceAvg < 60 || performanceScore < 60;
 
@@ -2411,7 +2415,7 @@
         attendanceAvg,
         performanceScore,
         streak,
-        totalDaysTracked: dates.length,
+        totalDaysTracked: countableDays,
         needsImprovementPlan
       };
     }

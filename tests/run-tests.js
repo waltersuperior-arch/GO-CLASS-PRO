@@ -107,7 +107,11 @@ async function main() {
   assert.strictEqual(safeSt.studentPoints[s2.id], undefined, 'Test 5: No debe ver puntos de otro alumno');
   assert.strictEqual(safeSt.gradebookActivities[0].scores[s1.id], 95, 'Test 5: Debe ver su propia nota');
   assert.strictEqual(safeSt.gradebookActivities[0].scores[s2.id], undefined, 'Test 5: No debe ver nota ajena');
-  console.log('✓ Test 5: Sanitización de privacidad en Portal Estudiante');
+  db.setAttendanceStatus({ studentId: s1.id, status: 'absent_excused', sourceRole: 'director' });
+  const mExcused = db.getStudentMetrics(s1.id);
+  assert.strictEqual(mExcused.attendanceAvg, 100, 'Test 5: Permiso no debe bajar el porcentaje de asistencia');
+  assert.strictEqual(mExcused.needsImprovementPlan, false, 'Test 5: Permiso no debe activar alerta de mejora');
+  console.log('✓ Test 5: Sanitización de privacidad y métricas en Portal Estudiante');
 
   // 6. Borrados en cascada
   db.addClassSections('4to Bachillerato', 1);
