@@ -13,7 +13,7 @@ global.localStorage = {
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: (k) => store.delete(k)
 };
-global.document = { hidden: false, addEventListener: () => {} };
+global.document = { hidden: false, addEventListener: () => {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
 if (!global.navigator) {
   Object.defineProperty(global, 'navigator', { value: { onLine: true }, configurable: true });
 }
@@ -179,7 +179,59 @@ async function main() {
   assert(db.state.schedules.every((a) => (a.dayOfWeek || a.day) === 'sabado'), 'Test 8b: Todos los bloques deben caer en sábado');
   console.log('✓ Test 8: Generador automático Matutina y Fin de Semana sin choques');
 
-  console.log('\nALL 8 GO CLASS TESTS PASSED');
+  // 9. Auditoría estática de llamadas a métodos en todos los js/*.js
+  for (const f of ['js/icons.js', 'js/qr.js', 'js/file-store.js', 'js/gemini-adapter.js', 'js/print-export.js', 'js/listen-mascot.js', 'js/views-wizard.js', 'js/views-schedule.js', 'js/views-director.js', 'js/views-teacher.js', 'js/views-student.js', 'js/views-admin.js']) {
+    eval(fs.readFileSync(path.join(root, f), 'utf8'));
+  }
+  const getProps = (obj) => {
+    const s = new Set();
+    let cur = obj;
+    while (cur && cur !== Object.prototype) {
+      for (const k of Object.getOwnPropertyNames(cur)) s.add(k);
+      cur = Object.getPrototypeOf(cur);
+    }
+    return s;
+  };
+  const apiMap = {
+    GoClassDB: getProps(global.GoClassDB),
+    GoClassTime: getProps(global.GoClassTime),
+    GoClassFiles: getProps(global.GoClassFiles),
+    GoClassPrint: getProps(global.GoClassPrint),
+    GoClassIcons: getProps(global.GoClassIcons),
+    GoClassListen: getProps(global.GoClassListen),
+    GoClassGenerator: getProps(global.GoClassGenerator),
+    GoClassWizard: getProps(global.GoClassWizard),
+    GoClassScheduleViews: getProps(global.GoClassScheduleViews),
+    GoClassTeacherView: getProps(global.GoClassTeacherView),
+    GoClassDirectorView: getProps(global.GoClassDirectorView),
+    GoClassStudentView: getProps(global.GoClassStudentView),
+    GoClassAdminView: getProps(global.GoClassAdminView),
+    GoClassQR: getProps(global.GoClassQR),
+    GoClassGemini: getProps(global.GoClassGemini)
+  };
+  const ignoreStd = new Set(['find', 'filter', 'map', 'forEach', 'some', 'every', 'includes', 'slice', 'split', 'trim', 'toLowerCase', 'toUpperCase', 'replace', 'match', 'test', 'push', 'pop', 'join', 'sort', 'reduce', 'indexOf', 'startsWith', 'endsWith', 'has', 'get', 'set', 'delete', 'add', 'keys', 'values', 'entries', 'transaction', 'createObjectStore', 'objectStore', 'put', 'clear', 'close', 'toString', 'localeCompare', 'getState']);
+  const aliasMod = { db: 'GoClassDB', t: 'GoClassTime', P: 'GoClassPrint', L: 'GoClassListen' };
+  const brokenCalls = [];
+  for (const file of fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.js') && f !== 'jsqr.min.js')) {
+    const lines = fs.readFileSync(path.join(root, 'js', file), 'utf8').split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      let m;
+      const reGlobal = /(?:global\.|window\.)?(GoClass[A-Za-z]+)\??\.([a-zA-Z0-9_]+)\s*\(/g;
+      while ((m = reGlobal.exec(line))) {
+        if (apiMap[m[1]] && !apiMap[m[1]].has(m[2])) brokenCalls.push(`${file}:${idx + 1} ${m[1]}.${m[2]}()`);
+      }
+      const reAlias = /\b(db|t|P|L)\??\.([a-zA-Z0-9_]+)\s*\(/g;
+      while ((m = reAlias.exec(line))) {
+        if (ignoreStd.has(m[2])) continue;
+        const mod = aliasMod[m[1]];
+        if (apiMap[mod] && !apiMap[mod].has(m[2])) brokenCalls.push(`${file}:${idx + 1} ${m[1]}.${m[2]}()`);
+      }
+    });
+  }
+  assert.strictEqual(brokenCalls.length, 0, `Test 9: Llamadas rotas detectadas:\n${brokenCalls.join('\n')}`);
+  console.log('✓ Test 9: Auditoría estática de métodos (0 llamadas rotas en js/)');
+
+  console.log('\nALL 9 GO CLASS TESTS PASSED');
   process.exit(0);
 }
 

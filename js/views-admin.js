@@ -1031,7 +1031,14 @@
               const delMissing = Boolean(modal.querySelector('#csv-apply-deletes')?.checked);
               if (activeAuditTable === 'students') {
                 toUpdate.forEach((u) => db.updateStudent(u.existing.id, u.nr));
-                if (toAdd.length) db.addStudentsBulkOrSingle(toAdd);
+                toAdd.forEach((a) => {
+                  try {
+                    const [created] = db.bulkAddStudents(a.fullName, a.grade || '1ro Básico', a.section || 'A');
+                    if (created && (a.email || a.guardianPhone)) {
+                      db.updateStudent(created.id, { email: a.email || '', guardianPhone: a.guardianPhone || '' });
+                    }
+                  } catch (_) {}
+                });
               } else if (activeAuditTable === 'teachers') {
                 toUpdate.forEach((u) => db.updateTeacher(u.existing.id, u.nr));
                 if (toAdd.length) db.addTeachersBulkOrSingle(toAdd);
@@ -1039,7 +1046,16 @@
                 toUpdate.forEach((u) => {
                   Object.assign(u.existing, u.nr);
                 });
-                toAdd.forEach((a) => db.addSubject({ grade: a.grade, name: a.name, weeklyPeriods: a.weeklyPeriods, priority: a.priority, color: a.color }));
+                toAdd.forEach((a) => {
+                  try {
+                    const { created } = db.addSubjects(a.name, a.grade ? [a.grade] : []);
+                    const sub = created && created[0];
+                    if (sub) {
+                      if (a.weeklyPeriods) db.setSubjectWeeklyRule(sub.id, { weeklyPeriods: Number(a.weeklyPeriods) });
+                      if (a.color) db.setSubjectColor(sub.id, a.color);
+                    }
+                  } catch (_) {}
+                });
                 db._persist('csv-subjects');
               }
               if (delMissing) {
