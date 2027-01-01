@@ -27,7 +27,9 @@
         primaryColor: '#1d4ed8',
         accentColor: '#0ea5e9',
         logoDataUrl: tenantId === 'colegio-principal' ? './assets/ibc-logo.png' : './assets/icon.svg',
-        facebookPageUrl: ''
+        facebookPageUrl: '',
+        gradesPortalUrl: tenantId === 'colegio-principal' ? 'https://sites.google.com/view/sirca-ibc/inicio' : '',
+        gradesPortalLabel: tenantId === 'colegio-principal' ? 'SIRCA-IBC (Notas)' : ''
       },
       settings: {
         reducedPeriodMinutes: null, // null | 15 | 20
@@ -550,7 +552,14 @@
       }
       const rows = await res.json();
       if (rows && rows[0] && rows[0].payload) {
-        this.state = { ...emptyTenantState(this.state.tenantId), ...rows[0].payload };
+        const base = emptyTenantState(this.state.tenantId);
+        const remote = rows[0].payload;
+        this.state = {
+          ...base,
+          ...remote,
+          branding: { ...base.branding, ...(remote.branding || {}) },
+          settings: { ...base.settings, ...(remote.settings || {}) }
+        };
         localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
         this.lastSyncAt = new Date().toISOString();
         this._emit('realtime', 'supabase-pull');

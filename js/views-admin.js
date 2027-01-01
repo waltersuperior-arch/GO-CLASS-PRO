@@ -260,6 +260,16 @@
               <label for="brand-fb-input">Página oficial de Facebook del Instituto (visible en Portal Estudiante)</label>
               <input id="brand-fb-input" type="url" class="input" value="${esc(state.branding.facebookPageUrl || '')}" placeholder="https://www.facebook.com/tuinstituto" />
             </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="brand-grades-url-input">Portal externo de notas (opcional)</label>
+                <input id="brand-grades-url-input" type="url" class="input" value="${esc(state.branding.gradesPortalUrl || '')}" placeholder="https://sites.google.com/..." />
+              </div>
+              <div class="field">
+                <label for="brand-grades-label-input">Nombre del botón de notas</label>
+                <input id="brand-grades-label-input" class="input" value="${esc(state.branding.gradesPortalLabel || '')}" placeholder="ej. SIRCA-IBC (Notas)" />
+              </div>
+            </div>
             <div style="border-top:1px solid var(--border);margin:0.8rem 0;padding-top:0.75rem;">
               <strong style="display:block;font-size:0.86rem;margin-bottom:0.5rem;">🕒 Horario Base del Establecimiento</strong>
               <div class="field">
@@ -509,7 +519,9 @@
         tagline: container.querySelector('#brand-tagline-input').value.trim(),
         primaryColor: container.querySelector('#brand-primary-input').value,
         accentColor: container.querySelector('#brand-accent-input').value,
-        facebookPageUrl: container.querySelector('#brand-fb-input').value.trim()
+        facebookPageUrl: container.querySelector('#brand-fb-input').value.trim(),
+        gradesPortalUrl: container.querySelector('#brand-grades-url-input').value.trim(),
+        gradesPortalLabel: container.querySelector('#brand-grades-label-input').value.trim()
       });
       const pickedAdminDays = Array.from(container.querySelectorAll('input[name="admin-school-days"]:checked')).map((i) => i.value);
       db.updateSettings({

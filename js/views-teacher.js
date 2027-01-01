@@ -427,6 +427,21 @@
             `;
           })()}
 
+          ${(() => {
+            const rawGradesUrl = String(state.branding?.gradesPortalUrl || '').trim();
+            if (!/^https?:\/\//i.test(rawGradesUrl)) return '';
+            const gradesLabel = String(state.branding?.gradesPortalLabel || '').trim() || 'Portal de Notas';
+            return `
+              <section class="card" style="padding:0.85rem 1rem;margin-top:0.9rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+                <div style="min-width:190px;flex:1;">
+                  <div style="font-size:0.88rem;font-weight:800;display:flex;align-items:center;gap:0.35rem;">📊 ${esc(gradesLabel)}</div>
+                  <div style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">Cargar y actualizar calificaciones.</div>
+                </div>
+                <a href="${esc(rawGradesUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">Abrir portal ↗</a>
+              </section>
+            `;
+          })()}
+
           <div id="tc-home-week-section" class="ios-section-head" style="margin-top:1.1rem;">
             <h3 class="ios-section-title">Mi horario semanal</h3>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
