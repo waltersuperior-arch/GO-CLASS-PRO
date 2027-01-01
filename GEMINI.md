@@ -24,8 +24,8 @@ description: Reglas de redacción de textos de interfaz (UI copy) orientados al 
 
 ## Pendientes P0 antes de escalar (Auditoría 2027-01-01)
 
-- [ ] **Merge por colección + aviso offline (`js/data-adapter.js`):** hacer *pull* rápido y combinar por `id` (`attendance`, `tasks`, `resources`, `coverages`, `logs`, `notices`) antes de cada *push* para evitar sobrescritura entre docentes simultáneos, mostrando aviso y reintento cuando falle la red.
-- [ ] **Renovación automática de JWT (`js/app.js`, `js/data-adapter.js`):** guardar `refresh_token` de Supabase Auth y renovar `access_token` antes de los 60 min para soportar jornadas completas sin errores `401` en Storage.
+- ✅ **Merge por colección + aviso offline (`js/data-adapter.js`):** merge de 3 vías por `id` antes de cada *push*, protección contra sobrescritura al volver la señal, aviso de modo offline y reintento automático con backoff.
+- ✅ **Renovación automática de JWT (`js/app.js`, `js/data-adapter.js`, `js/file-store.js`):** guarda `refresh_token` de Supabase Auth y renueva `access_token` automáticamente antes de expirar para soportar jornadas completas.
 - [ ] **Separación de tablas y RLS por rol (Fase comercial):** sacar `attendance`, notas, conducta y `settings` sensibles del snapshot único de `goclass_tenant_state` antes de vender a otros colegios.
 - **Regla operativa piloto IBC (`colegio-principal`):** usar únicamente **Google Sign-In** en Dirección (sin `directorAccessCode`) para mantener sesión JWT válida en Storage y no exponer contraseñas en el JSON.
 

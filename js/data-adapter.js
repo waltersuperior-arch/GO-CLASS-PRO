@@ -233,6 +233,22 @@
       this.studentPollingTimer = null;
       this.lastSyncAt = null;
       this.syncMode = 'local';
+      this._baseSnapshot = this._cloneState(this.state);
+      this._dirtyKeys = new Set();
+      this._hasPendingSync = false;
+      this._pushInFlight = false;
+      this._pushAgain = false;
+      this._retryTimer = null;
+      this._retryAttempt = 0;
+      this._refreshPromise = null;
+
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('online', () => {
+          if (this._hasPendingSync || this._dirtyKeys.size > 0) {
+            this._schedulePush(150);
+          }
+        });
+      }
 
       this._setupCrossTabChannel();
       if (this._wsDesired && this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
@@ -275,16 +291,162 @@
       }
     }
 
+    _cloneState(st) {
+      try { return JSON.parse(JSON.stringify(st || {})); } catch (_) { return {}; }
+    }
+
+    _reasonToDirtyKeys(reason) {
+      const r = String(reason || '');
+      if (r === 'reset-zero') return ['__full__'];
+      if (r === 'branding') return ['branding'];
+      if (r === 'settings' || r === 'update-unit-dates' || r === 'active-unit' || r === 'director-emails' || r === 'director-code' || r === 'rotate-unit-only') return ['settings'];
+      if (r.startsWith('attendance-') || r === 'reset-daily-attendance') return ['attendance'];
+      if (r.includes('resource-tab')) return ['resourceTabs', 'settings'];
+      if (r.includes('resource-folder')) return ['resourceFolders', 'resources'];
+      if (r.includes('resource')) return ['resources'];
+      if (r.includes('reminder')) return ['teacherReminders'];
+      if (r.includes('lesson-topic')) return ['lessonPlans'];
+      if (r === 'update-section-progress') return ['sectionProgress'];
+      if (r.includes('gradebook') || r.includes('activity-score')) return ['gradebookActivities'];
+      if (r === 'student-points') return ['studentPoints'];
+      if (r === 'add-behavior-log') return ['behaviorLogs'];
+      if (r === 'create-log') return ['logs'];
+      if (r.includes('notice')) return ['notices'];
+      if (r.includes('coverage')) return ['coverages'];
+      if (r === 'delete-student' || r === 'delete-students-section') return ['students', 'studentPoints', 'behaviorLogs', 'gradebookActivities'];
+      if (r.includes('student')) return ['students'];
+      if (r === 'delete-teacher') return ['teachers', 'schedules', 'curriculum', 'coverages'];
+      if (r.includes('teacher')) return ['teachers'];
+      if (r.includes('schedule') || r.includes('double-period')) return ['schedules'];
+      if (r.includes('subject')) return ['subjects', 'teachers', 'specialSpaces', 'schedules'];
+      if (r === 'grade-color') return ['gradeColors'];
+      if (r === 'section-room' || r === 'rotate-rooms') return ['sectionRooms', 'settings'];
+      if (r.includes('room')) return ['rooms', 'sectionRooms'];
+      if (r.includes('special-space')) return ['specialSpaces'];
+      if (r.includes('curriculum')) return ['curriculum'];
+      if (r.includes('section')) return ['classSections', 'sectionRooms'];
+      return ['__all__'];
+    }
+
+    mergeRemoteWithLocal(remoteRaw, localState, baseState, dirtyKeys) {
+      const dirty = dirtyKeys instanceof Set ? dirtyKeys : new Set(Array.isArray(dirtyKeys) ? dirtyKeys : []);
+      if (dirty.has('__full__')) return this._cloneState(localState);
+
+      const baseDefaults = emptyTenantState(localState?.tenantId || this.state.tenantId);
+      const remote = {
+        ...baseDefaults,
+        ...(remoteRaw || {}),
+        branding: { ...baseDefaults.branding, ...(remoteRaw?.branding || {}) },
+        settings: { ...baseDefaults.settings, ...(remoteRaw?.settings || {}) }
+      };
+      const merged = this._cloneState(remote);
+
+      const itemKey = (col, item) => {
+        if (!item || typeof item !== 'object') return String(item);
+        if (col === 'attendance' && item.date && item.studentId) {
+          return `${item.date}|${item.studentId}|${item.checkType || 'daily'}|${item.periodId || 'daily'}`;
+        }
+        return item.id || JSON.stringify(item);
+      };
+
+      const mergeArray3Way = (col, baseArr, localArr, remoteArr) => {
+        const bMap = new Map();
+        const lMap = new Map();
+        const rMap = new Map();
+        (Array.isArray(baseArr) ? baseArr : []).forEach((x) => bMap.set(itemKey(col, x), x));
+        (Array.isArray(localArr) ? localArr : []).forEach((x) => lMap.set(itemKey(col, x), x));
+        (Array.isArray(remoteArr) ? remoteArr : []).forEach((x) => rMap.set(itemKey(col, x), x));
+        const allKeys = [];
+        const seen = new Set();
+        for (const m of [lMap, rMap]) {
+          for (const k of m.keys()) {
+            if (!seen.has(k)) { seen.add(k); allKeys.push(k); }
+          }
+        }
+        const out = [];
+        for (const k of allKeys) {
+          const inB = bMap.has(k);
+          const inL = lMap.has(k);
+          const inR = rMap.has(k);
+          if (inL && inR) {
+            const changedLocal = !inB || JSON.stringify(lMap.get(k)) !== JSON.stringify(bMap.get(k));
+            out.push(changedLocal ? lMap.get(k) : rMap.get(k));
+          } else if (inL && !inR) {
+            if (!inB) out.push(lMap.get(k));
+          } else if (!inL && inR) {
+            if (!inB) out.push(rMap.get(k));
+          }
+        }
+        return out;
+      };
+
+      const mergeMap3Way = (baseObj, localObj, remoteObj) => {
+        const b = baseObj && typeof baseObj === 'object' ? baseObj : {};
+        const l = localObj && typeof localObj === 'object' ? localObj : {};
+        const r = remoteObj && typeof remoteObj === 'object' ? remoteObj : {};
+        const out = { ...r };
+        for (const k of Object.keys(l)) {
+          if (!(k in b) || JSON.stringify(l[k]) !== JSON.stringify(b[k])) {
+            out[k] = l[k];
+          }
+        }
+        for (const k of Object.keys(b)) {
+          if (!(k in l)) {
+            delete out[k];
+          }
+        }
+        return out;
+      };
+
+      const keysToMerge = dirty.has('__all__')
+        ? new Set([...Object.keys(baseDefaults), ...Object.keys(localState || {})])
+        : dirty;
+
+      for (const k of keysToMerge) {
+        if (k === '__all__' || k === '__full__' || k === 'tenantId') continue;
+        const lv = localState?.[k];
+        if (Array.isArray(lv)) {
+          merged[k] = mergeArray3Way(k, baseState?.[k], lv, remote[k]);
+        } else if (lv && typeof lv === 'object') {
+          merged[k] = mergeMap3Way(baseState?.[k], lv, remote[k]);
+        } else if (lv !== undefined) {
+          merged[k] = lv;
+        }
+      }
+      return merged;
+    }
+
+    _schedulePush(delayMs = 320) {
+      if (this._pushTimer) clearTimeout(this._pushTimer);
+      this._pushTimer = setTimeout(() => {
+        this._pushSupabaseSnapshotIfConfigured().catch(() => {});
+      }, delayMs);
+    }
+
+    _scheduleRetryPush() {
+      if (this._retryTimer) clearTimeout(this._retryTimer);
+      const delays = [5000, 15000, 30000];
+      const wait = delays[Math.min(this._retryAttempt, delays.length - 1)];
+      this._retryAttempt++;
+      this._retryTimer = setTimeout(() => {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          this._scheduleRetryPush();
+          return;
+        }
+        this._pushSupabaseSnapshotIfConfigured().catch(() => {});
+      }, wait);
+    }
+
     _persist(reason = 'update') {
+      for (const k of this._reasonToDirtyKeys(reason)) {
+        this._dirtyKeys.add(k);
+      }
       localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
       this.lastSyncAt = new Date().toISOString();
       if (this.channel) {
         this.channel.postMessage({ type: 'STATE_UPDATED', reason, at: this.lastSyncAt });
       }
-      if (this._pushTimer) clearTimeout(this._pushTimer);
-      this._pushTimer = setTimeout(() => {
-        this._pushSupabaseSnapshotIfConfigured().catch(() => {});
-      }, 320);
+      this._schedulePush(320);
       this._emit('local', reason);
     }
 
@@ -313,6 +475,9 @@
       if (!this._visBound && typeof document !== 'undefined') {
         this._visBound = true;
         document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) {
+            this.ensureFreshAuthToken().catch(() => {});
+          }
           if (document.hidden) return;
           const now = Date.now();
           if (this._wsDesired && (!this.supabaseWs || this.supabaseWs.readyState > 1)) {
@@ -427,12 +592,69 @@
       } catch (_) {}
     }
 
-    setAuthToken(token) {
+    setAuthToken(token, refreshToken, expiresIn) {
       try {
         const clean = String(token || '').trim();
-        if (clean) localStorage.setItem('goclass_supabase_access_token_v1', clean);
-        else localStorage.removeItem('goclass_supabase_access_token_v1');
+        if (clean) {
+          localStorage.setItem('goclass_supabase_access_token_v1', clean);
+          if (refreshToken !== undefined && refreshToken !== null) {
+            const cleanRef = String(refreshToken || '').trim();
+            if (cleanRef) localStorage.setItem('goclass_supabase_refresh_token_v1', cleanRef);
+          }
+          if (expiresIn !== undefined && expiresIn !== null) {
+            const ttlMs = Math.max(60, Number(expiresIn) || 3600) * 1000;
+            localStorage.setItem('goclass_supabase_token_expires_at_v1', String(Date.now() + ttlMs));
+          }
+        } else {
+          localStorage.removeItem('goclass_supabase_access_token_v1');
+          localStorage.removeItem('goclass_supabase_refresh_token_v1');
+          localStorage.removeItem('goclass_supabase_token_expires_at_v1');
+        }
       } catch (_) {}
+    }
+
+    async ensureFreshAuthToken(force = false) {
+      if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
+      let refreshToken = '';
+      let expiresAt = 0;
+      try {
+        refreshToken = localStorage.getItem('goclass_supabase_refresh_token_v1') || '';
+        expiresAt = Number(localStorage.getItem('goclass_supabase_token_expires_at_v1') || 0);
+      } catch (_) {}
+      if (!refreshToken) return false;
+      if (!force && expiresAt && Date.now() < expiresAt - 5 * 60 * 1000) return true;
+      if (this._refreshPromise) return this._refreshPromise;
+
+      this._refreshPromise = (async () => {
+        try {
+          const base = this.meta.supabaseUrl.replace(/\/$/, '');
+          const res = await fetch(`${base}/auth/v1/token?grant_type=refresh_token`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: this.meta.supabaseAnonKey
+            },
+            body: JSON.stringify({ refresh_token: refreshToken })
+          });
+          if (!res.ok) {
+            if (res.status === 400 || res.status === 401) {
+              try { localStorage.removeItem('goclass_supabase_refresh_token_v1'); } catch (_) {}
+            }
+            return false;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (data && data.access_token) {
+            this.setAuthToken(data.access_token, data.refresh_token || refreshToken, data.expires_in || 3600);
+            return true;
+          }
+          return false;
+        } catch (_) {
+          return false;
+        } finally {
+          this._refreshPromise = null;
+        }
+      })();
+      return this._refreshPromise;
     }
 
     setGoogleDriveToken(token) {
@@ -519,25 +741,72 @@
     async _pushSupabaseSnapshotIfConfigured() {
       if (global.__goClassTesterMode || global.__goClassDemoMode || this.state.tenantId === 'demo-prueba-libre') return false;
       if (!this.meta.supabaseUrl || !this.meta.supabaseAnonKey) return false;
-      this._lastCloudPushAt = Date.now();
-      const endpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: this._supabaseHeaders({
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates'
-        }),
-        body: JSON.stringify({
-          tenant_id: this.state.tenantId,
-          payload: this.state,
-          updated_at: new Date().toISOString()
-        })
-      });
-      if (!res.ok) {
-        throw new Error(`Error al guardar en la nube (${res.status}).`);
+      if (this._pushInFlight) {
+        this._pushAgain = true;
+        return false;
       }
-      this.lastSyncAt = new Date().toISOString();
-      return true;
+      this._pushInFlight = true;
+      try {
+        await this.ensureFreshAuthToken().catch(() => false);
+        this._lastCloudPushAt = Date.now();
+        const baseEndpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
+
+        if (!this._dirtyKeys.has('__full__')) {
+          try {
+            const getRes = await fetch(`${baseEndpoint}?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`, {
+              headers: this._supabaseHeaders()
+            });
+            if (getRes.ok) {
+              const rows = await getRes.json();
+              if (rows && rows[0] && rows[0].payload) {
+                this.state = this.mergeRemoteWithLocal(rows[0].payload, this.state, this._baseSnapshot, this._dirtyKeys);
+                localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
+              }
+            }
+          } catch (_) {}
+        }
+
+        const res = await fetch(baseEndpoint, {
+          method: 'POST',
+          headers: this._supabaseHeaders({
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates'
+          }),
+          body: JSON.stringify({
+            tenant_id: this.state.tenantId,
+            payload: this.state,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (!res.ok) {
+          throw new Error(`Error al guardar en la nube (${res.status}).`);
+        }
+        this._baseSnapshot = this._cloneState(this.state);
+        this._dirtyKeys.clear();
+        this._retryAttempt = 0;
+        if (this._retryTimer) {
+          clearTimeout(this._retryTimer);
+          this._retryTimer = null;
+        }
+        const wasPending = this._hasPendingSync;
+        this._hasPendingSync = false;
+        this.lastSyncAt = new Date().toISOString();
+        if (wasPending) {
+          this._emit('sync-status', { pending: false, recovered: true });
+        }
+        return true;
+      } catch (err) {
+        this._hasPendingSync = true;
+        this._emit('sync-status', { pending: true, error: true, message: err?.message || '' });
+        this._scheduleRetryPush();
+        throw err;
+      } finally {
+        this._pushInFlight = false;
+        if (this._pushAgain) {
+          this._pushAgain = false;
+          this._schedulePush(250);
+        }
+      }
     }
 
     async _pullSupabaseSnapshotIfConfigured() {
@@ -552,14 +821,23 @@
       }
       const rows = await res.json();
       if (rows && rows[0] && rows[0].payload) {
-        const base = emptyTenantState(this.state.tenantId);
         const remote = rows[0].payload;
+        if (this._hasPendingSync || this._dirtyKeys.size > 0) {
+          this.state = this.mergeRemoteWithLocal(remote, this.state, this._baseSnapshot, this._dirtyKeys);
+          localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
+          this.lastSyncAt = new Date().toISOString();
+          this._emit('realtime', 'supabase-merge');
+          this._schedulePush(250);
+          return true;
+        }
+        const base = emptyTenantState(this.state.tenantId);
         this.state = {
           ...base,
           ...remote,
           branding: { ...base.branding, ...(remote.branding || {}) },
           settings: { ...base.settings, ...(remote.settings || {}) }
         };
+        this._baseSnapshot = this._cloneState(this.state);
         localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
         this.lastSyncAt = new Date().toISOString();
         this._emit('realtime', 'supabase-pull');
@@ -672,6 +950,9 @@
       this.meta.activeTenantId = clean;
       saveMeta(this.meta);
       this.state = loadTenantState(clean);
+      this._dirtyKeys.clear();
+      this._hasPendingSync = false;
+      this._baseSnapshot = this._cloneState(this.state);
       this._setupCrossTabChannel();
       if (this._wsDesired && this.meta.supabaseUrl && this.meta.supabaseAnonKey) {
         this._connectSupabaseRealtime();

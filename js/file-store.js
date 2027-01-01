@@ -86,20 +86,31 @@
     await putLocalBlob(id, file);
 
     let cloudSynced = false;
+    if (!global.__goClassTesterMode && !global.__goClassDemoMode && global.GoClassDB?.ensureFreshAuthToken) {
+      await global.GoClassDB.ensureFreshAuthToken().catch(() => false);
+    }
     const cfg = (global.__goClassTesterMode || global.__goClassDemoMode) ? null : getCloudConfig(opts);
     if (cfg && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       const objectPath = buildObjectPath(cfg, id);
+      const doUpload = (token) => fetch(`${cfg.url}/storage/v1/object/${CLOUD_BUCKET}/${objectPath}`, {
+        method: 'POST',
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: `Bearer ${token || cfg.anonKey}`,
+          'x-upsert': 'true',
+          'Content-Type': file.type || 'application/octet-stream'
+        },
+        body: file
+      });
       try {
-        const res = await fetch(`${cfg.url}/storage/v1/object/${CLOUD_BUCKET}/${objectPath}`, {
-          method: 'POST',
-          headers: {
-            apikey: cfg.anonKey,
-            Authorization: `Bearer ${cfg.authToken || cfg.anonKey}`,
-            'x-upsert': 'true',
-            'Content-Type': file.type || 'application/octet-stream'
-          },
-          body: file
-        });
+        let res = await doUpload(cfg.authToken);
+        if ((res.status === 401 || res.status === 403) && global.GoClassDB?.ensureFreshAuthToken) {
+          const refreshed = await global.GoClassDB.ensureFreshAuthToken(true).catch(() => false);
+          if (refreshed) {
+            const freshCfg = getCloudConfig(opts);
+            res = await doUpload(freshCfg?.authToken || cfg.authToken);
+          }
+        }
         if (res.ok) {
           cloudSynced = true;
         } else {

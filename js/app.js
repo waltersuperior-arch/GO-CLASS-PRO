@@ -1119,7 +1119,10 @@
       throw new Error(data.error_description || data.msg || data.error || 'No se pudo validar tu cuenta con Google.');
     }
     closeModal();
-    window.location.hash = `access_token=${encodeURIComponent(data.access_token)}`;
+    if (db.setAuthToken) db.setAuthToken(data.access_token, data.refresh_token, data.expires_in);
+    const refPart = data.refresh_token ? `&refresh_token=${encodeURIComponent(data.refresh_token)}` : '';
+    const expPart = data.expires_in ? `&expires_in=${encodeURIComponent(data.expires_in)}` : '';
+    window.location.hash = `access_token=${encodeURIComponent(data.access_token)}${refPart}${expPart}`;
     await handleSupabaseOAuthCallback();
   }
 
@@ -1400,6 +1403,7 @@
   }, 1000);
 
   // Realtime cross-tab subscription
+  let lastOfflineToastAt = 0;
   db.subscribe((event) => {
     if (event.kind === 'realtime') {
       applyBranding();
@@ -1407,6 +1411,16 @@
       if (event.detail && event.detail.includes('late_office')) {
         GoClassSound.warning();
         toast('⚡ Actualización en vivo desde Dirección.');
+      }
+    } else if (event.kind === 'sync-status') {
+      if (event.detail?.pending) {
+        const now = Date.now();
+        if (now - lastOfflineToastAt > 30000) {
+          lastOfflineToastAt = now;
+          toast('Sin conexión · guardando localmente, se subirá al volver la señal.');
+        }
+      } else if (event.detail?.recovered) {
+        toast('✓ Cambios sincronizados en la nube.');
       }
     }
   });
@@ -1426,9 +1440,11 @@
       return false;
     }
     const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token');
+    const expiresIn = params.get('expires_in');
     const providerToken = params.get('provider_token');
     if (!accessToken || !db.meta.supabaseUrl || !db.meta.supabaseAnonKey) return false;
-    if (db.setAuthToken) db.setAuthToken(accessToken);
+    if (db.setAuthToken) db.setAuthToken(accessToken, refreshToken || undefined, expiresIn || undefined);
     if (providerToken && db.setGoogleDriveToken) db.setGoogleDriveToken(providerToken);
 
     try {
@@ -1680,6 +1696,21 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
   }
+
+  // Protección global anti doble-envío en formularios (evita duplicados en red lenta o doble toque)
+  const formSubmitGuard = new WeakMap();
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || form.tagName !== 'FORM') return;
+    const now = Date.now();
+    const last = formSubmitGuard.get(form) || 0;
+    if (now - last < 900) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    formSubmitGuard.set(form, now);
+  }, true);
 
   applyBranding();
   syncLabUI();
