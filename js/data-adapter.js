@@ -378,8 +378,24 @@
           const inL = lMap.has(k);
           const inR = rMap.has(k);
           if (inL && inR) {
-            const changedLocal = !inB || JSON.stringify(lMap.get(k)) !== JSON.stringify(bMap.get(k));
-            out.push(changedLocal ? lMap.get(k) : rMap.get(k));
+            const lItem = lMap.get(k);
+            const rItem = rMap.get(k);
+            const changedLocal = !inB || JSON.stringify(lItem) !== JSON.stringify(bMap.get(k));
+            if (col === 'notices') {
+              const winner = changedLocal ? lItem : rItem;
+              const ackUnion = Array.from(new Set([...(Array.isArray(rItem?.ackBy) ? rItem.ackBy : []), ...(Array.isArray(lItem?.ackBy) ? lItem.ackBy : [])]));
+              out.push({ ...winner, ackBy: ackUnion });
+            } else if (col === 'students' && this._activeRole === 'student') {
+              const rEm = String(rItem?.email || '').trim().toLowerCase();
+              const lEm = String(lItem?.email || '').trim().toLowerCase();
+              if (rEm && lEm && rEm !== lEm) {
+                out.push(rItem);
+              } else {
+                out.push(changedLocal ? lItem : rItem);
+              }
+            } else {
+              out.push(changedLocal ? lItem : rItem);
+            }
           } else if (inL && !inR) {
             if (!inB) out.push(lMap.get(k));
           } else if (!inL && inR) {
@@ -435,7 +451,8 @@
     _scheduleRetryPush() {
       if (this._retryTimer) clearTimeout(this._retryTimer);
       const delays = [5000, 15000, 30000];
-      const wait = delays[Math.min(this._retryAttempt, delays.length - 1)];
+      const baseWait = delays[Math.min(this._retryAttempt, delays.length - 1)];
+      const wait = baseWait + Math.floor(Math.random() * 400);
       this._retryAttempt++;
       this._retryTimer = setTimeout(() => {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -455,7 +472,8 @@
       if (this.channel) {
         this.channel.postMessage({ type: 'STATE_UPDATED', reason, at: this.lastSyncAt });
       }
-      this._schedulePush(320);
+      const pushDelay = String(reason || '').startsWith('attendance-') ? 1100 : 320;
+      this._schedulePush(pushDelay);
       this._emit('local', reason);
     }
 

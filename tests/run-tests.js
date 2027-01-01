@@ -314,7 +314,51 @@ async function main() {
   assert.strictEqual(progA.nextClassPending, '', 'Test 11: Limpiar pendiente con teacherId debe limpiarlo');
   console.log('✓ Test 11: Simulación Multi-Docente Simultánea (0 sobrescrituras, cátedra libre aislada)');
 
-  console.log('\nALL 11 GO CLASS TESTS PASSED');
+  // 12. Simulación de Hora Pico (Dirección + Docentes + 20 Estudiantes simultáneos)
+  db.resetTenantToZero();
+  db.addClassSections('4to Bachillerato', 1);
+  const rawNames20 = Array.from({ length: 20 }, (_, i) => `Estudiante Pico ${i + 1}`).join('\n');
+  const peakStudents = db.bulkAddStudents(rawNames20, '4to Bachillerato', 'A');
+  const peakNotice = db.publishNotice({ title: 'Entrada Puntual', body: 'Aviso de entrada', audience: 'all' });
+  const basePeak = JSON.parse(JSON.stringify(db.state));
+
+  // Simular 20 estudiantes vinculando su correo y confirmando el aviso simultáneamente
+  let cloudState = JSON.parse(JSON.stringify(basePeak));
+  db.configureRoleSync('student');
+  for (let i = 0; i < peakStudents.length; i++) {
+    const st = peakStudents[i];
+    db.state = JSON.parse(JSON.stringify(basePeak));
+    db.updateStudent(st.id, { email: `st${i + 1}@gmail.com` });
+    db.acknowledgeNotice(peakNotice.id, st.id);
+    cloudState = db.mergeRemoteWithLocal(cloudState, db.state, basePeak, new Set(['students', 'notices']));
+  }
+  // Intento concurrente de reclamar el perfil de st1 ya vinculado
+  db.state = JSON.parse(JSON.stringify(basePeak));
+  db.updateStudent(peakStudents[0].id, { email: 'intruso@gmail.com' });
+  cloudState = db.mergeRemoteWithLocal(cloudState, db.state, basePeak, new Set(['students']));
+  assert.strictEqual(cloudState.students[0].email, 'st1@gmail.com', 'Test 12: Perfil ya reclamado no debe sobrescribirse');
+  assert.strictEqual(cloudState.students.filter((s) => s.email).length, 20, 'Test 12: Los 20 correos deben quedar vinculados');
+  assert.strictEqual(cloudState.notices[0].ackBy.length, 20, 'Test 12: Las 20 confirmaciones de lectura deben conservarse');
+
+  // Dirección marca tardanzas/permisos mientras Docente marca presentes en paralelo
+  db.configureRoleSync('director');
+  db.state = JSON.parse(JSON.stringify(cloudState));
+  db.setAttendanceStatus({ studentId: peakStudents[0].id, status: 'late_office', sourceRole: 'director' });
+  db.setAttendanceStatus({ studentId: peakStudents[1].id, status: 'absent_excused', sourceRole: 'director' });
+  const dirState = JSON.parse(JSON.stringify(db.state));
+
+  db.configureRoleSync('teacher');
+  db.state = JSON.parse(JSON.stringify(cloudState));
+  for (let i = 2; i < 20; i++) {
+    db.setAttendanceStatus({ studentId: peakStudents[i].id, status: 'present', sourceRole: 'teacher' });
+  }
+  const finalPeak = db.mergeRemoteWithLocal(dirState, db.state, cloudState, new Set(['attendance']));
+  assert.strictEqual(finalPeak.attendance.length, 20, 'Test 12: Las 20 asistencias de hora pico deben conservarse');
+  assert.strictEqual(finalPeak.attendance.find((a) => a.studentId === peakStudents[0].id).status, 'late_office', 'Test 12: Tardanza de Dirección conservada');
+  assert.strictEqual(finalPeak.attendance.find((a) => a.studentId === peakStudents[1].id).status, 'absent_excused', 'Test 12: Permiso de Dirección conservado');
+  console.log('✓ Test 12: Simulación Hora Pico (20 alumnos + Dirección + Docentes simultáneos)');
+
+  console.log('\nALL 12 GO CLASS TESTS PASSED');
   process.exit(0);
 }
 
