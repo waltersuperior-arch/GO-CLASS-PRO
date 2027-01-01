@@ -301,11 +301,11 @@
 
         <section class="card">
           <div class="card-header">
-            <h3 class="card-title">🚨 Tardanzas en Tiempo Real (Dirección → Aula)</h3>
+            <h3 class="card-title">🚨 Tardanzas y Permisos (Dirección → Aula)</h3>
             <button type="button" id="dir-qr-late-btn" class="btn btn-sm btn-primary">📷 Escanear QR</button>
           </div>
           <div class="field">
-            <label for="dir-late-search">Buscar alumno que llegó tarde a Dirección</label>
+            <label for="dir-late-search">Buscar alumno para marcar tardanza o permiso</label>
             <input id="dir-late-search" class="input" placeholder="Escribe nombre, grado o ID..." />
           </div>
           <div id="dir-late-results" style="display:flex;flex-direction:column;gap:0.5rem;max-height:240px;overflow-y:auto;"></div>
@@ -826,12 +826,13 @@
         resultsEl.innerHTML = `<div class="empty-state" style="padding:0.85rem;">Aún no hay estudiantes registrados.</div>`;
         return;
       }
+      const todayAttMap = db.getTodayAttendanceMap();
       const q = query.trim().toLowerCase();
       let list = [];
       let headerNote = '';
 
       if (!q) {
-        // Sin búsqueda: mostrar solo hasta 2 estudiantes recurrentes (2+ tardanzas) o ya marcados tarde hoy
+        // Sin búsqueda: mostrar hasta 4 estudiantes con tardanza/permiso hoy o recurrentes (2+ tardanzas)
         const lateCounts = new Map();
         for (const a of state.attendance) {
           if (a.status === 'late_office' || a.status === 'late_class') {
@@ -839,12 +840,12 @@
           }
         }
         const recurrent = state.students
-          .filter((s) => officeLateSet.has(s.id) || (lateCounts.get(s.id) || 0) >= 2)
+          .filter((s) => officeLateSet.has(s.id) || todayAttMap.get(s.id)?.status === 'absent_excused' || (lateCounts.get(s.id) || 0) >= 2)
           .sort((a, b) => (officeLateSet.has(b.id) ? 1 : 0) - (officeLateSet.has(a.id) ? 1 : 0) || (lateCounts.get(b.id) || 0) - (lateCounts.get(a.id) || 0))
-          .slice(0, 2);
+          .slice(0, 4);
 
         if (recurrent.length === 0) {
-          resultsEl.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted);padding:0.35rem 0.1rem;">Escribe el nombre, grado o ID de un estudiante para marcar tardanza.</div>`;
+          resultsEl.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted);padding:0.35rem 0.1rem;">Escribe el nombre, grado o ID de un estudiante para marcar tardanza o permiso.</div>`;
           return;
         }
         list = recurrent;
@@ -861,6 +862,7 @@
 
       resultsEl.innerHTML = headerNote + list.map((s) => {
         const isLate = officeLateSet.has(s.id);
+        const isExcused = todayAttMap.get(s.id)?.status === 'absent_excused';
         const gt = db.getGradeTheme(s.grade);
         return `
           <div class="student-row ${isLate ? 'is-late-office' : 'grade-banner'}" style="--grade-color:${gt.color};--grade-soft:${gt.soft};--grade-border:${gt.border};">
@@ -868,9 +870,14 @@
               <strong>${esc(s.fullName)}</strong>
               <div style="margin-top:0.2rem;">${gradePillHtml(s.grade, s.section)}</div>
             </div>
-            <button type="button" class="btn btn-sm ${isLate ? 'btn-warning' : 'btn-primary'}" data-mark-late="${esc(s.id)}">
-              ${isLate ? '✓ Tarde (En Dirección)' : 'Marcar Tarde'}
-            </button>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm ${isLate ? 'btn-warning' : 'btn-primary'}" data-mark-late="${esc(s.id)}">
+                ${isLate ? '✓ Tarde' : 'Tarde'}
+              </button>
+              <button type="button" class="btn btn-sm ${isExcused ? 'btn-primary' : ''}" data-mark-excused="${esc(s.id)}">
+                ${isExcused ? '✓ Permiso' : 'Permiso'}
+              </button>
+            </div>
           </div>
         `;
       }).join('');
@@ -886,6 +893,21 @@
           });
           if (ctx.sound) ctx.sound.warning();
           ctx.toast('Sincronizado con el aula: "Tarde (En Dirección)".');
+          ctx.render();
+        });
+      });
+
+      resultsEl.querySelectorAll('[data-mark-excused]').forEach((b) => {
+        b.addEventListener('click', () => {
+          db.setAttendanceStatus({
+            studentId: b.dataset.markExcused,
+            status: 'absent_excused',
+            sourceRole: 'director',
+            checkType: 'daily',
+            periodId: 'daily'
+          });
+          if (ctx.sound) ctx.sound.success();
+          ctx.toast('Sincronizado con el aula: "Permiso".');
           ctx.render();
         });
       });
