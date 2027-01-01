@@ -744,6 +744,7 @@
 
     const ctx = {
       session,
+      saveSession,
       applyBranding,
       render,
       toast,
@@ -1250,7 +1251,7 @@
   if (roleGuideBtn) {
     roleGuideBtn.addEventListener('click', () => {
       if (!global.GoClassWizard) return;
-      const ctx = { session, applyBranding, render, toast, openModal, closeModal, confirmHold, sound: GoClassSound };
+      const ctx = { session, saveSession, applyBranding, render, toast, openModal, closeModal, confirmHold, sound: GoClassSound };
       if (session.role === 'teacher' && global.GoClassWizard.openTeacherWizard) {
         global.GoClassWizard.openTeacherWizard(ctx);
       } else if (session.role === 'student' && global.GoClassWizard.openStudentWizard) {

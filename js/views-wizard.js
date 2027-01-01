@@ -1301,6 +1301,10 @@
         if (prev) prev.addEventListener('click', () => { step--; draw(); });
         const next = modal.querySelector('#twiz-next');
         if (next) next.addEventListener('click', () => {
+          if (!findCurrentTeacher()) {
+            ctx.toast('Primero elige tu perfil docente o regístrate.');
+            return;
+          }
           markWizardDone('teacher', ctx);
           startTeacherSpotlight(ctx, { allowClose: false });
         });
@@ -1349,11 +1353,20 @@
           btn.addEventListener('click', () => {
             const pickedId = btn.dataset.pickTwiz;
             if (!pickedId) return;
+            const targetTc = (db.state.teachers || []).find((t) => t.id === pickedId);
+            const myEm = String(ctx.session?.email || '').trim().toLowerCase();
+            const targetEm = String(targetTc?.email || '').trim().toLowerCase();
+            if (targetEm && myEm && targetEm !== myEm) {
+              ctx.toast('Este perfil docente ya está vinculado a otra cuenta de Google.');
+              return;
+            }
             if (ctx.session?.email) {
               try { db.updateTeacher(pickedId, { email: ctx.session.email }); } catch (_) {}
             }
             ctx.session.userId = pickedId;
+            if (ctx.saveSession) ctx.saveSession();
             ctx.toast('Perfil docente vinculado.');
+            if (ctx && typeof ctx.render === 'function') ctx.render();
             draw();
           });
         });
@@ -1380,7 +1393,9 @@
               }
               editMode = false;
               createNewMode = false;
+              if (ctx.saveSession) ctx.saveSession();
               ctx.toast('Perfil docente guardado.');
+              if (ctx && typeof ctx.render === 'function') ctx.render();
               draw();
             } catch (err) {
               ctx.toast(err.message);
@@ -1750,6 +1765,7 @@
               try { db.updateStudent(pickedId, { email: ctx.session.email }); } catch (_) {}
             }
             ctx.session.userId = pickedId;
+            if (ctx.saveSession) ctx.saveSession();
             if (L) L.playListenVoice('genial');
             ctx.toast('Perfil estudiantil vinculado.');
             if (ctx && typeof ctx.render === 'function') ctx.render();
@@ -1781,6 +1797,7 @@
               }
               editMode = false;
               createNewMode = false;
+              if (ctx.saveSession) ctx.saveSession();
               ctx.toast('Datos guardados.');
               if (ctx && typeof ctx.render === 'function') ctx.render();
               draw();
