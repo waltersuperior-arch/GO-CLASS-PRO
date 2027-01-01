@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.pages.goclass.twa",
+      "sha256_cert_fingerprints": [
+        "D7:68:CB:96:34:46:7B:FC:1C:05:00:BE:D7:F6:79:A0:18:B4:66:59:4E:DA:B3:A2:AE:80:D1:06:E4:B1:CB:B0"
+      ]
+    }
+  }
+]
