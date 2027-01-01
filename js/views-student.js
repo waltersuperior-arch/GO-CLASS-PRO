@@ -65,7 +65,7 @@
             ${scn('empty-schedule', 104)}
             <h3 style="margin-top:0;">${hasAnyStudents ? 'Tu cuenta aún no está vinculada' : 'Aún no hay estudiantes registrados'}</h3>
             <p>${hasAnyStudents ? 'Vincula tu ficha para ver tu horario, tus tareas y tu carné QR.' : 'Cuando Dirección registre a los estudiantes, aquí verás tu carné QR, tu horario y tus tareas.'}</p>
-            ${hasAnyStudents && ctx.session.role === 'student' ? `<button type="button" id="open-student-link-btn" class="btn btn-primary" style="margin-top:0.65rem;">Vincular mi perfil</button>` : ''}
+            ${(hasAnyStudents || db.getAllSections().length > 0) && ctx.session.role === 'student' ? `<button type="button" id="open-student-link-btn" class="btn btn-primary" style="margin-top:0.65rem;">Vincular mi perfil</button>` : ''}
           </div>
         </div>
       `;
@@ -108,9 +108,16 @@
     const gt = db.getGradeTheme(student.grade);
     const myRoom = db.getSectionRoom(student.grade, student.section);
     const hasRooms = (state.rooms || []).length > 0;
-    const fbUrl = (state.branding.facebookPageUrl || '').trim();
+    const safeHttpUrl = (u) => {
+      const s = String(u || '').trim();
+      return /^https?:\/\//i.test(s) ? s : '';
+    };
+    const fbUrl = safeHttpUrl(state.branding.facebookPageUrl);
     const levelLabel = metrics.streak >= 20 ? 'Leyenda' : metrics.streak >= 10 ? 'Constante' : metrics.streak >= 3 ? 'En Racha' : 'Iniciando';
-    const todayIso = t.getCurrentDate().toISOString().slice(0, 10);
+    const nowLocal = t.getCurrentDate();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const todayLocalStr = `${nowLocal.getFullYear()}-${pad2(nowLocal.getMonth() + 1)}-${pad2(nowLocal.getDate())}`;
+    const todayIso = todayLocalStr;
 
     const myResources = (state.resources || []).filter((r) => {
       if (r.visibleToStudents !== true || r.grade !== student.grade) return false;
@@ -127,9 +134,6 @@
     const todayKey = t.getCurrentDayKey();
     const nowMin = t.getMinutesOfDay();
     const upcomingCovs = db.getUpcomingCoverages({ grade: student.grade, section: student.section, daysAhead: 7 });
-    const nowLocal = t.getCurrentDate();
-    const pad2 = (n) => String(n).padStart(2, '0');
-    const todayLocalStr = `${nowLocal.getFullYear()}-${pad2(nowLocal.getMonth() + 1)}-${pad2(nowLocal.getDate())}`;
     const tmrLocal = new Date(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate() + 1);
     const tomorrowLocalStr = `${tmrLocal.getFullYear()}-${pad2(tmrLocal.getMonth() + 1)}-${pad2(tmrLocal.getDate())}`;
     const formatCovDateLabel = (ds) => {
@@ -349,8 +353,8 @@
                     <div style="font-size:0.78rem;color:var(--text-muted);">${esc(log.subject)} · ${esc(log.description || 'Sin indicaciones adicionales')}</div>
                   </div>
                   <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
-                    <a href="${esc(gcalUrl)}" target="_blank" rel="noopener" class="btn btn-sm" style="min-height:28px;font-size:0.72rem;text-decoration:none;">📅 Calendar</a>
-                    ${log.classroomUrl ? `<a href="${esc(log.classroomUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="min-height:28px;font-size:0.72rem;text-decoration:none;">🎓 Classroom</a>` : ''}
+                    <a href="${esc(gcalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="min-height:28px;font-size:0.72rem;text-decoration:none;">📅 Calendar</a>
+                    ${safeHttpUrl(log.classroomUrl) ? `<a href="${esc(safeHttpUrl(log.classroomUrl))}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="min-height:28px;font-size:0.72rem;text-decoration:none;">🎓 Classroom</a>` : ''}
                   </div>
                 </div>`;
               }).join('')}
@@ -372,7 +376,7 @@
                     <span class="badge badge-neutral" style="font-size:0.7rem;">${esc(a.subject)}</span>
                   </div>
                   ${a.body ? `<div style="font-size:0.86rem;line-height:1.45;white-space:pre-wrap;word-break:break-word;">${linkifyEsc(a.body)}</div>` : ''}
-                  ${a.externalUrl ? `<a href="${esc(a.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">${ico('link', 13)} Abrir enlace ↗</a>` : ''}
+                  ${safeHttpUrl(a.externalUrl) ? `<a href="${esc(safeHttpUrl(a.externalUrl))}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">${ico('link', 13)} Abrir enlace ↗</a>` : ''}
                 </div>
               `).join('')}
             </div>
@@ -394,8 +398,8 @@
                     <strong>${esc(r.title)}</strong>
                     <div style="font-size:0.76rem;color:var(--text-muted);">${esc(r.subject)}${r.fileName ? ` · ${esc(r.fileName)}` : ''}</div>
                   </div>
-                  ${r.externalUrl ? `
-                    <a href="${esc(r.externalUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="text-decoration:none;">${ico('link', 13)} Abrir</a>
+                  ${safeHttpUrl(r.externalUrl) ? `
+                    <a href="${esc(safeHttpUrl(r.externalUrl))}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="text-decoration:none;">${ico('link', 13)} Abrir</a>
                   ` : r.blobId ? `
                     <button type="button" class="btn btn-sm btn-primary" data-st-dl-res="${esc(r.id)}">${ico('download', 13)} Descargar</button>
                   ` : ''}
@@ -490,9 +494,7 @@
           <span class="tc-tile-num">${myLogs.length + myResources.length}</span>
           <span class="tc-tile-sub">Y recursos</span>
         </button>
-          ${changesBannerHtml}
-
-          ${!isVeyon ? `
+        ${!isVeyon ? `
         <button type="button" class="tc-tab-btn ${studentTab === 'carne' ? 'is-active' : ''}" data-st-tab="carne">
           <span class="tc-tile-label">${ico('sparkles', 13)} Carné</span>
           <span class="tc-tile-num">QR</span>
@@ -572,11 +574,21 @@
       btn.addEventListener('click', () => { selectedScheduleDay = btn.dataset.studentDay; ctx.render(); });
     });
 
-    container.querySelector('#student-manual-refresh').addEventListener('click', async () => {
-      await db.manualRefreshStudentSync();
-      ctx.toast('Datos actualizados.');
-      ctx.render();
-    });
+    const refreshBtn = container.querySelector('#student-manual-refresh');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', async () => {
+        refreshBtn.disabled = true;
+        try {
+          await db.manualRefreshStudentSync();
+          ctx.toast('Datos actualizados.');
+          ctx.render();
+        } catch (_) {
+          ctx.toast('Sin conexión. Intenta de nuevo en un momento.');
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      });
+    }
 
     container.querySelectorAll('[data-tutor-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -591,12 +603,17 @@
     if (tutorForm) {
       tutorForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const topic = container.querySelector('#student-tutor-topic').value.trim();
+        if (!topic) {
+          ctx.toast('Escribe un tema o pregunta escolar.');
+          return;
+        }
         const btn = container.querySelector('#student-tutor-btn');
         btn.disabled = true;
         btn.textContent = 'Pensando…';
         try {
           lastTutorReply = await global.GoClassGemini.askAcademicAssistant({
-            topic: container.querySelector('#student-tutor-topic').value,
+            topic,
             mode: 'tutor',
             meta: db.meta,
             knownStudents: state.students
