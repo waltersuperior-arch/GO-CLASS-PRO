@@ -12,7 +12,6 @@
   let selectedStudentId = '';
   let selectedScheduleDay = '';
   let showFullWeek = true;
-  let studentWeekToggledByUser = false;
   let studentTab = 'horario'; // 'horario' | 'tareas' | 'carne'
   let lastTutorReply = null;
 
@@ -82,10 +81,6 @@
     const todayKeyInit = t.getCurrentDayKey();
     const reducedMin = Number(state.settings?.reducedPeriodMinutes) || 0;
     const reducedDayKey = state.settings?.reducedPeriodDay || todayKeyInit;
-    if (reducedMin > 0 && reducedDayKey === todayKeyInit && !studentWeekToggledByUser && activeDays.some((d) => d.key === todayKeyInit)) {
-      showFullWeek = false;
-      selectedScheduleDay = todayKeyInit;
-    }
     if (!selectedScheduleDay || !activeDays.some((d) => d.key === selectedScheduleDay)) {
       selectedScheduleDay = activeDays.some((d) => d.key === todayKeyInit) ? todayKeyInit : activeDays[0].key;
     }
@@ -153,7 +148,6 @@
           <strong>Cambios en tu horario</strong>
           ${reducedMin > 0 ? `
             <div>⏱️ <strong>Horario reducido (${esc(t.getDayLabel(reducedDayKey))}):</strong> períodos de ${reducedMin} min${state.settings.reducedActivityName ? ` · ${esc(state.settings.reducedActivityName)}` : ''}.</div>
-            ${showFullWeek ? `<button type="button" id="st-open-reduced-day" class="btn btn-sm" style="margin-top:0.25rem;align-self:flex-start;">Ver horario de ${esc(t.getDayLabel(reducedDayKey))} (${reducedMin} min)</button>` : ''}
           ` : ''}
           ${upcomingCovs.map((cv) => {
             const covT = state.teachers.find((x) => x.id === cv.coverTeacherId);
@@ -566,17 +560,7 @@
     });
 
     const wkToggle = container.querySelector('#student-week-toggle');
-    if (wkToggle) wkToggle.addEventListener('click', () => { studentWeekToggledByUser = true; showFullWeek = !showFullWeek; ctx.render(); });
-
-    const openReducedBtn = container.querySelector('#st-open-reduced-day');
-    if (openReducedBtn) {
-      openReducedBtn.addEventListener('click', () => {
-        studentWeekToggledByUser = true;
-        showFullWeek = false;
-        selectedScheduleDay = reducedDayKey;
-        ctx.render();
-      });
-    }
+    if (wkToggle) wkToggle.addEventListener('click', () => { showFullWeek = !showFullWeek; ctx.render(); });
 
     const prBtn = container.querySelector('#student-print-schedule');
     if (prBtn) prBtn.addEventListener('click', () => global.GoClassPrint.printSectionWeek(db, student.grade, student.section, student.fullName));

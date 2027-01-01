@@ -517,6 +517,15 @@
       return `<div class="empty-state">No hay clases registradas aún para ${esc(grade)} · ${esc(section)}.</div>`;
     }
 
+    const reducedCol = dayCols.find((c) => c.dayReduced);
+    const reducedSlots = reducedCol ? t.getDisplayTimeSlots(settings, reducedCol.day.key) : [];
+    const reducedByBaseStart = new Map(
+      reducedSlots
+        .filter((rs) => !rs.isRecess && !rs.isActivity)
+        .map((rs) => [rs.startTime, rs])
+    );
+    const reducedActivitySlot = reducedSlots.find((rs) => rs.isActivity) || null;
+
     let html = `<div class="sg-wrap"><table class="sg-table"><thead><tr><th class="sg-time">Hora</th>${dayCols
       .map((c) => {
         const isToday = c.day.key === todayKey;
@@ -539,7 +548,11 @@
         html += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}${redRecNote}</td></tr>`;
         return;
       }
-      html += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td>`;
+      const rSl = reducedCol ? reducedByBaseStart.get(sl.startTime) : null;
+      const redTimeNote = (rSl && (rSl.displayStart !== sl.startTime || rSl.displayEnd !== sl.endTime))
+        ? `<div style="margin-top:0.2rem;font-size:0.64rem;font-weight:800;color:#b45309;background:rgba(245,158,11,0.14);border-radius:4px;padding:0.06rem 0.25rem;white-space:nowrap;">${esc(reducedCol.day.label.slice(0, 3))}: ${esc(rSl.displayStart)}–${esc(rSl.displayEnd)}</div>`
+        : '';
+      html += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span>${redTimeNote}</td>`;
       dayCols.forEach((c) => {
         const cell = c.cellMap.map[i];
         if (cell && cell.type === 'covered') return;
@@ -554,6 +567,10 @@
       });
       html += '</tr>';
     });
+
+    if (reducedActivitySlot && reducedCol) {
+      html += `<tr class="sg-recess"><td class="sg-time">${esc(reducedActivitySlot.displayStart)}<br><span>${esc(reducedActivitySlot.displayEnd)}</span></td><td colspan="${dayCols.length}">⏱️ ${esc(reducedCol.day.label)}: ${esc(reducedActivitySlot.activityLabel || 'Período libre')} (${esc(reducedActivitySlot.displayStart)} – ${esc(reducedActivitySlot.displayEnd)})</td></tr>`;
+    }
 
     html += '</tbody></table></div>';
     return html;
