@@ -329,7 +329,7 @@
     </div>`;
   }
 
-  function blockHtml(db, sc, editable, displayStart = '', displayEnd = '', readOnly = false) {
+  function blockHtml(db, sc, editable, displayStart = '', displayEnd = '', readOnly = false, isReducedDay = false) {
     const tc = db.state.teachers.find((x) => x.id === sc.teacherId);
     const attrs = editable
       ? `data-block-id="${esc(sc.id)}" title="Toca para editar o quitar"`
@@ -352,7 +352,7 @@
       <div class="sg-block-meta">${esc(tc ? tc.fullName : 'Docente')}</div>
       ${covTc ? `<div class="sg-block-meta" style="color:var(--warning);font-weight:800;">🔄 Suplente: ${esc(covTc.fullName)}</div>` : ''}
       ${special ? `<div class="sg-block-meta">📍 ${esc(special.name)}</div>` : ''}
-      <div class="sg-block-meta">${esc(sTime)}–${esc(eTime)} ${sc.isDoublePeriod ? '<span class="sg-dbl">⚡ Doble</span>' : ''}</div>
+      <div class="sg-block-meta">${isReducedDay ? `<span style="display:inline-block;padding:0.06rem 0.35rem;border-radius:5px;background:rgba(245,158,11,0.16);color:#b45309;font-weight:800;">⏱ ${esc(sTime)}–${esc(eTime)}</span>` : `${esc(sTime)}–${esc(eTime)}`} ${sc.isDoublePeriod ? '<span class="sg-dbl">⚡ Doble</span>' : ''}</div>
     </div>`;
   }
 
@@ -519,17 +519,12 @@
 
     const reducedCol = dayCols.find((c) => c.dayReduced);
     const reducedSlots = reducedCol ? t.getDisplayTimeSlots(settings, reducedCol.day.key) : [];
-    const reducedByBaseStart = new Map(
-      reducedSlots
-        .filter((rs) => !rs.isRecess && !rs.isActivity)
-        .map((rs) => [rs.startTime, rs])
-    );
     const reducedActivitySlot = reducedSlots.find((rs) => rs.isActivity) || null;
 
     let html = `<div class="sg-wrap"><table class="sg-table"><thead><tr><th class="sg-time">Hora</th>${dayCols
       .map((c) => {
         const isToday = c.day.key === todayKey;
-        return `<th style="${isToday ? 'background:var(--brand-primary-soft);' : ''}">
+        return `<th style="${isToday ? 'background:var(--surface);border-bottom:2px solid var(--brand-primary);' : ''}">
           <div style="display:flex;flex-direction:column;align-items:center;gap:0.15rem;">
             <strong>${esc(c.day.label)}</strong>
             ${isToday ? '<span class="badge badge-primary" style="font-size:0.64rem;padding:0 0.4rem;">Hoy</span>' : ''}
@@ -548,11 +543,7 @@
         html += `<tr class="sg-recess"><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td><td colspan="${dayCols.length}">☕ Recreo · ${esc(sl.startTime)} – ${esc(sl.endTime)}${redRecNote}</td></tr>`;
         return;
       }
-      const rSl = reducedCol ? reducedByBaseStart.get(sl.startTime) : null;
-      const redTimeNote = (rSl && (rSl.displayStart !== sl.startTime || rSl.displayEnd !== sl.endTime))
-        ? `<div style="margin-top:0.2rem;font-size:0.64rem;font-weight:800;color:#b45309;background:rgba(245,158,11,0.14);border-radius:4px;padding:0.06rem 0.25rem;white-space:nowrap;">${esc(reducedCol.day.label.slice(0, 3))}: ${esc(rSl.displayStart)}–${esc(rSl.displayEnd)}</div>`
-        : '';
-      html += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span>${redTimeNote}</td>`;
+      html += `<tr><td class="sg-time">${esc(sl.startTime)}<br><span>${esc(sl.endTime)}</span></td>`;
       dayCols.forEach((c) => {
         const cell = c.cellMap.map[i];
         if (cell && cell.type === 'covered') return;
@@ -560,7 +551,7 @@
           const eff = c.effById.get(cell.sc.id);
           const bStart = eff ? eff.effectiveStart : cell.sc.startTime;
           const bEnd = eff ? eff.effectiveEnd : cell.sc.endTime;
-          html += `<td rowspan="${cell.span}" style="--span:${cell.span};">${blockHtml(db, cell.sc, false, bStart, bEnd, Boolean(options.readOnly))}</td>`;
+          html += `<td rowspan="${cell.span}" style="--span:${cell.span};">${blockHtml(db, cell.sc, false, bStart, bEnd, Boolean(options.readOnly), c.dayReduced)}</td>`;
           return;
         }
         html += '<td></td>';
