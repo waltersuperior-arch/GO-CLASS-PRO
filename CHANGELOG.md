@@ -1,5 +1,24 @@
 # Registro de Cambios · GO CLASS PRO
 
+## v1.3.1 (2027-01-01)
+### Lanzamiento Producción, APK Android, SIRCA-IBC y Auditoría de Estrés
+- **Qué funcionó bien y quedó en producción:**
+  - **Cloudflare Pages y página comercial (`planes.html`):** app en vivo en `https://goclass.pages.dev` y página de planes + Muestra Gratis (`?demo=1`, límite 7 días local, 2 secciones, 4 docentes, 15 alumnos) en `https://goclass.pages.dev/planes`.
+  - **Seguridad y autenticación:** RLS de Supabase Storage (`goclass-files`) restringido a `auth.role() = 'authenticated'` para `INSERT/UPDATE/DELETE`; pantalla de consentimiento Google Cloud OAuth publicada en producción para usuarios externos.
+  - **APK Android (`dev.pages.goclass.twa`):** compilado con PWABuilder y conectado a `.well-known/assetlinks.json` (`HTTP 200`) para abrir en pantalla completa sin barra de Chrome.
+  - **Voces originales de mascota (`assets/listen*.mp3`):** generadas con Gemini TTS (`Kore`, `+14%` pitch) sin dependencias de audio externo.
+  - **Portal externo de notas (`SIRCA-IBC`):** enlace configurable desde **Admin → Identidad** (`gradesPortalUrl`, `gradesPortalLabel`), activo por defecto solo en `colegio-principal` para Docentes y Dirección.
+  - **Docentes (`js/views-schedule.js`, `js/icons.js`):** edición de nombre completo, correo y especialidad en el modal **Editar**; íconos con paleta vibrante estilo Configuración y silueta automática según género (`userMale` / `userFemale`) con ajuste manual opcional.
+- **Qué falló y se corrigió:**
+  - Eliminado botón temporal `Invitado como Tester` y diálogos nativos `alert`/`prompt` (`js/app.js`, `js/print-export.js`, `js/views-director.js`).
+  - Mezcla profunda de `branding` y `settings` al sincronizar desde Supabase (`js/data-adapter.js`) para heredar nuevos campos sin perder datos guardados.
+  - Renderizado previo del portal antes de iniciar `startStudentSpotlight` y `startTeacherSpotlight` (`js/views-wizard.js`), bloqueo de perfil docente ya vinculado a otro correo, y persistencia inmediata de `session.userId` vía `ctx.saveSession` (`js/app.js`, `js/views-wizard.js`).
+- **Riesgos P0 detectados en Auditoría de Estrés (pendientes antes de escalar a todo el claustro):**
+  1. **Concurrencia *Last Write Wins* (`js/data-adapter.js`):** `_pushSupabaseSnapshotIfConfigured` sube el snapshot JSON completo (`goclass_tenant_state.payload`), por lo que 2+ docentes guardando simultáneamente pueden sobrescribirse la asistencia.
+  2. **Pérdida silenciosa sin red (`js/data-adapter.js`):** los fallos de `_push` se silencian (`.catch(() => {})`) y el siguiente `_pull` al volver a la app puede sobrescribir cambios locales no subidos.
+  3. **Expiración de token JWT de Supabase (~60 min) (`js/app.js`, `js/data-adapter.js`):** falta renovación automática con `refresh_token` para jornadas de 5 horas al subir archivos a `goclass-files`.
+  4. **Privacidad de payload y login por PIN (`js/data-adapter.js`, `js/app.js`):** Estudiante descarga el mismo snapshot completo que Dirección, y entrar por `directorAccessCode` no genera JWT de Supabase para Storage (en fase comercial se deben separar tablas críticas con RLS por rol).
+
 ## v1.3 (2026-12-28)
 ### Cátedra Libre, Dirección Unificada, Horarios Inteligentes y Blindaje de Datos
 - **Cátedra libre por docente (`js/data-adapter.js`, `js/views-teacher.js`):** Recursos, carpetas, avance de temas, *¿Dónde nos quedamos hoy?*, recordatorios y contadores quedan aislados por `teacherId` aunque dos docentes impartan la misma materia y sección.
