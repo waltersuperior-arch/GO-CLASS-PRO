@@ -26,7 +26,9 @@ description: Reglas de redacción de textos de interfaz (UI copy) orientados al 
 
 - ✅ **Merge por colección + aviso offline (`js/data-adapter.js`):** merge de 3 vías por `id` antes de cada *push*, protección contra sobrescritura al volver la señal, aviso de modo offline y reintento automático con backoff.
 - ✅ **Renovación automática de JWT (`js/app.js`, `js/data-adapter.js`, `js/file-store.js`):** guarda `refresh_token` de Supabase Auth y renueva `access_token` automáticamente antes de expirar para soportar jornadas completas.
-- [ ] **Separación de tablas y RLS por rol (Fase comercial):** sacar `attendance`, notas, conducta y `settings` sensibles del snapshot único de `goclass_tenant_state` antes de vender a otros colegios.
+- ✅ **Separación de datos y blindaje Estudiante (Bloque 2, `js/data-adapter.js`):** bloqueo de escritura desde navegador en rol Estudiante (solo `notices`/`students`) y sanitizador `getStudentSafeSnapshot` que oculta códigos de dirección, correos docentes y datos/notas ajenos.
+- ✅ **Suite de pruebas automáticas (`tests/run-tests.js`):** ejecutar `node tests/run-tests.js` tras cambios en lógica o horarios (8 pruebas de concurrencia, privacidad, cascadas, suplencias y generador).
+- [ ] **Separación de tablas y RLS por rol en servidor (Fase comercial):** sacar `attendance`, notas, conducta y `settings` sensibles del snapshot único de `goclass_tenant_state` antes de vender a otros colegios.
 - **Regla operativa piloto IBC (`colegio-principal`):** usar únicamente **Google Sign-In** en Dirección (sin `directorAccessCode`) para mantener sesión JWT válida en Storage y no exponer contraseñas en el JSON.
 
 - ✅ **Sellar seguridad en Supabase Storage (`goclass-files`):** políticas `insert`, `update` y `delete` restringidas a usuarios autenticados (`auth.role() = 'authenticated'`).

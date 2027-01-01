@@ -241,6 +241,7 @@
       this._retryTimer = null;
       this._retryAttempt = 0;
       this._refreshPromise = null;
+      this._activeRole = '';
 
       if (typeof window !== 'undefined' && window.addEventListener) {
         window.addEventListener('online', () => {
@@ -454,6 +455,7 @@
     // - Dirección y Docentes: WebSockets filtrados (Realtime)
     // - Estudiantes: Polling cada 5 minutos (300,000 ms)
     configureRoleSync(role) {
+      this._activeRole = role || '';
       this._wsDesired = false;
       if (this.studentPollingTimer) {
         clearInterval(this.studentPollingTimer);
@@ -747,11 +749,21 @@
       }
       this._pushInFlight = true;
       try {
+        const ALLOWED_STUDENT_DIRTY = new Set(['students', 'notices']);
+        let effectiveDirty = this._dirtyKeys;
+        if (this._activeRole === 'student') {
+          effectiveDirty = new Set([...this._dirtyKeys].filter((k) => ALLOWED_STUDENT_DIRTY.has(k)));
+          if (effectiveDirty.size === 0) {
+            this._dirtyKeys.clear();
+            return false;
+          }
+        }
+
         await this.ensureFreshAuthToken().catch(() => false);
         this._lastCloudPushAt = Date.now();
         const baseEndpoint = `${this.meta.supabaseUrl.replace(/\/$/, '')}/rest/v1/goclass_tenant_state`;
 
-        if (!this._dirtyKeys.has('__full__')) {
+        if (!effectiveDirty.has('__full__')) {
           try {
             const getRes = await fetch(`${baseEndpoint}?tenant_id=eq.${encodeURIComponent(this.state.tenantId)}&select=payload`, {
               headers: this._supabaseHeaders()
@@ -759,7 +771,7 @@
             if (getRes.ok) {
               const rows = await getRes.json();
               if (rows && rows[0] && rows[0].payload) {
-                this.state = this.mergeRemoteWithLocal(rows[0].payload, this.state, this._baseSnapshot, this._dirtyKeys);
+                this.state = this.mergeRemoteWithLocal(rows[0].payload, this.state, this._baseSnapshot, effectiveDirty);
                 localStorage.setItem(tenantStorageKey(this.state.tenantId), JSON.stringify(this.state));
               }
             }
@@ -844,6 +856,54 @@
         return true;
       }
       return false;
+    }
+
+    getStudentSafeSnapshot(studentId = '') {
+      const safe = this._cloneState(this.state);
+      if (safe.settings) {
+        delete safe.settings.directorAccessCode;
+        delete safe.settings.directorEmails;
+      }
+      if (Array.isArray(safe.teachers)) {
+        safe.teachers = safe.teachers.map((tc) => ({
+          id: tc.id,
+          fullName: tc.fullName,
+          specialty: tc.specialty || 'General',
+          gender: tc.gender || '',
+          subjects: Array.isArray(tc.subjects) ? [...tc.subjects] : []
+        }));
+      }
+      if (Array.isArray(safe.students)) {
+        safe.students = safe.students.map((st) => {
+          if (studentId && st.id === studentId) return st;
+          return {
+            id: st.id,
+            fullName: st.fullName,
+            grade: st.grade,
+            section: st.section,
+            hasEmail: Boolean(st.email)
+          };
+        });
+      }
+      safe.attendance = studentId
+        ? (safe.attendance || []).filter((a) => a.studentId === studentId)
+        : [];
+      safe.behaviorLogs = studentId
+        ? (safe.behaviorLogs || []).filter((b) => b.studentId === studentId)
+        : [];
+      const myPts = studentId && safe.studentPoints && safe.studentPoints[studentId] !== undefined
+        ? { [studentId]: safe.studentPoints[studentId] }
+        : {};
+      safe.studentPoints = myPts;
+      if (Array.isArray(safe.gradebookActivities)) {
+        safe.gradebookActivities = safe.gradebookActivities.map((act) => {
+          const next = { ...act };
+          const sc = act.scores || {};
+          next.scores = (studentId && sc[studentId] !== undefined) ? { [studentId]: sc[studentId] } : {};
+          return next;
+        });
+      }
+      return safe;
     }
 
     async pushCloudNow() {
