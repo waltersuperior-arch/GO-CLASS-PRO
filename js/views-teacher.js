@@ -1201,7 +1201,7 @@
     const tileResCount = hasAssignedClassHere
       ? (state.resources || []).filter((r) => canSeeRes(r) && r.grade === activeSection.grade && String(r.subject || '').toLowerCase() === selectedSubject.toLowerCase()).length
       : 0;
-    const tileTasksCount = (state.assignmentLogs || []).filter(
+    const tileTasksCount = (state.logs || []).filter(
       (a) => canSeeRes(a) && a.grade === activeSection.grade && a.section === activeSection.section && (!hasAssignedClassHere || String(a.subject || '').toLowerCase() === selectedSubject.toLowerCase())
     ).length;
     const tileClassVal = topics.length > 0 ? `${Math.min(progress.currentTopicIndex + 1, topics.length)}/${topics.length}` : `${activeResUnit}`;
@@ -2337,9 +2337,14 @@
     container.querySelectorAll('[data-mark-att]').forEach((b) => {
       b.addEventListener('click', () => {
         if (ctx.sound) ctx.sound.tap();
+        let nextStatus = b.dataset.val;
+        if (nextStatus === 'present' && db.getTodayOfficeLateSet().has(b.dataset.markAtt)) {
+          nextStatus = 'late_office';
+          ctx.toast('Este estudiante llegó tarde por Dirección (se mantiene Tarde en Dirección).');
+        }
         db.setAttendanceStatus({
           studentId: b.dataset.markAtt,
-          status: b.dataset.val,
+          status: nextStatus,
           sourceRole: 'teacher',
           checkType: 'daily',
           periodId: 'daily',

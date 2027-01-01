@@ -218,7 +218,9 @@ async function main() {
   };
   const ignoreStd = new Set(['find', 'filter', 'map', 'forEach', 'some', 'every', 'includes', 'slice', 'split', 'trim', 'toLowerCase', 'toUpperCase', 'replace', 'match', 'test', 'push', 'pop', 'join', 'sort', 'reduce', 'indexOf', 'startsWith', 'endsWith', 'has', 'get', 'set', 'delete', 'add', 'keys', 'values', 'entries', 'transaction', 'createObjectStore', 'objectStore', 'put', 'clear', 'close', 'toString', 'localeCompare', 'getState']);
   const aliasMod = { db: 'GoClassDB', t: 'GoClassTime', P: 'GoClassPrint', L: 'GoClassListen' };
+  const validStateKeys = new Set([...Object.keys(db.state), 'resourceTabs', 'hiddenResourceTabs', 'subscription', 'planTier', 'planExpiresAt']);
   const brokenCalls = [];
+  const invalidStateProps = [];
   for (const file of fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.js') && f !== 'jsqr.min.js')) {
     const lines = fs.readFileSync(path.join(root, 'js', file), 'utf8').split(/\r?\n/);
     lines.forEach((line, idx) => {
@@ -233,10 +235,15 @@ async function main() {
         const mod = aliasMod[m[1]];
         if (apiMap[mod] && !apiMap[mod].has(m[2])) brokenCalls.push(`${file}:${idx + 1} ${m[1]}.${m[2]}()`);
       }
+      const reState = /\bstate\??\.([a-zA-Z0-9_]+)/g;
+      while ((m = reState.exec(line))) {
+        if (!validStateKeys.has(m[1])) invalidStateProps.push(`${file}:${idx + 1} state.${m[1]}`);
+      }
     });
   }
   assert.strictEqual(brokenCalls.length, 0, `Test 9: Llamadas rotas detectadas:\n${brokenCalls.join('\n')}`);
-  console.log('✓ Test 9: Auditoría estática de métodos (0 llamadas rotas en js/)');
+  assert.strictEqual(invalidStateProps.length, 0, `Test 9: Propiedades state.* inválidas:\n${invalidStateProps.join('\n')}`);
+  console.log('✓ Test 9: Auditoría estática de métodos y state.* (0 errores en js/)');
 
   console.log('\nALL 9 GO CLASS TESTS PASSED');
   process.exit(0);
