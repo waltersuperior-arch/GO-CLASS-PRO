@@ -423,7 +423,7 @@
       ? 'IBC Quezaltepeque'
       : (branding.schoolName || 'GO CLASS');
 
-    document.title = isInsideApp ? `${displaySchoolName} · GO CLASS v1.3` : 'GO CLASS v1.3';
+    document.title = isInsideApp ? `${displaySchoolName} · GO CLASS v1.4` : 'GO CLASS v1.4';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', activePrimary);
 
     const logoSrc = (branding.logoDataUrl && !(isMainIbc && branding.logoDataUrl === './assets/icon.svg'))

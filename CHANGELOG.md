@@ -1,6 +1,6 @@
 # Registro de Cambios · GO CLASS PRO
 
-## v1.3.1 (2027-01-01)
+## v1.4 (2027-01-01)
 ### Lanzamiento Producción, APK Android, SIRCA-IBC y Auditoría de Estrés
 - **Qué funcionó bien y quedó en producción:**
   - **Cloudflare Pages y página comercial (`planes.html`):** app en vivo en `https://goclass.pages.dev` y página de planes + Muestra Gratis (`?demo=1`, límite 7 días local, 2 secciones, 4 docentes, 15 alumnos) en `https://goclass.pages.dev/planes`.
