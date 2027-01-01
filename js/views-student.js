@@ -279,7 +279,7 @@
                       items.push({
                         kind: 'activity',
                         sortMin: lastClassEndMin,
-                        start: t.minutesToHHMM(lastClassEndMin),
+                        start: t.formatMinutes(lastClassEndMin),
                         end: state.settings.schoolEndTime,
                         title: state.settings.reducedActivityName || 'Período libre'
                       });
