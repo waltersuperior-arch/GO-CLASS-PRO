@@ -20,6 +20,50 @@
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
+  const FEMALE_PREFIXES = new Set(['profa', 'maestra', 'licda', 'licenciada', 'sra', 'srta', 'dra', 'doctora', 'miss', 'seno', 'sor', 'madre']);
+  const MALE_PREFIXES = new Set(['profe', 'profesor', 'maestro', 'licdo', 'licenciado', 'sr', 'dr', 'doctor', 'don', 'padre', 'hno', 'hermano']);
+  const NEUTRAL_PREFIXES = new Set(['lic', 'prof', 'ing', 'pem', 'arq', 'msc', 'phd', 'mr', 'ms']);
+  const FEMALE_EXCEPTIONS = new Set([
+    'carmen', 'belen', 'raquel', 'isabel', 'esther', 'ester', 'ruth', 'rut', 'judith', 'judit', 'edith', 'beatriz',
+    'ines', 'mercedes', 'dolores', 'pilar', 'rocio', 'rosario', 'consuelo', 'amparo', 'milagros', 'luz', 'paz', 'flor',
+    'marisol', 'maribel', 'maricel', 'aracely', 'araceli', 'magaly', 'magali', 'lesly', 'leslie', 'wendy', 'cindy',
+    'nancy', 'jenny', 'karen', 'katherine', 'stephanie', 'stephany', 'estefany', 'estefani', 'kimberly', 'emily', 'ashley',
+    'evelyn', 'evelin', 'jocelyn', 'joselin', 'yosselin', 'helen', 'ellen', 'miriam', 'myriam', 'ingrid', 'astrid',
+    'heidy', 'heidi', 'gladis', 'gladys', 'iris', 'doris', 'isis', 'lissette', 'lisette', 'lizbeth', 'elizabeth',
+    'elisabeth', 'janeth', 'janet', 'yaneli', 'nayeli', 'mayeli', 'abigail', 'noemi', 'naomi', 'sarai', 'sarahi',
+    'anahi', 'marleny', 'marleni', 'sindy', 'sujey', 'sugey', 'mabel', 'gretel', 'celeste', 'irene', 'ivonne', 'yvonne',
+    'denisse', 'denise', 'nicole', 'michelle', 'rachel', 'jacqueline', 'jaqueline', 'jackeline', 'madeline', 'katerin',
+    'katherin', 'damaris', 'lourdes', 'soledad', 'trinidad', 'natividad', 'asuncion', 'concepcion', 'nieves', 'angeles'
+  ]);
+  const MALE_EXCEPTIONS = new Set([
+    'josue', 'jose', 'jesus', 'luca', 'borja', 'ventura', 'elias', 'isaias', 'jeremias', 'matias', 'tobias',
+    'nicolas', 'tomas', 'jonas', 'joshua', 'noah', 'ezra', 'walfred', 'walter'
+  ]);
+
+  function detectTeacherGender(fullName, manualGender) {
+    if (manualGender === 'female' || manualGender === 'male') return manualGender;
+    const clean = String(fullName || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[.,;:()]/g, ' ')
+      .trim();
+    if (!clean) return 'male';
+    const tokens = clean.split(/\s+/).filter(Boolean);
+    if (tokens.length > 0) {
+      if (FEMALE_PREFIXES.has(tokens[0])) return 'female';
+      if (MALE_PREFIXES.has(tokens[0])) return 'male';
+    }
+    let idx = 0;
+    while (idx < tokens.length && (NEUTRAL_PREFIXES.has(tokens[idx]) || FEMALE_PREFIXES.has(tokens[idx]) || MALE_PREFIXES.has(tokens[idx]))) {
+      idx++;
+    }
+    const firstName = tokens[idx] || tokens[0] || '';
+    if (FEMALE_EXCEPTIONS.has(firstName)) return 'female';
+    if (MALE_EXCEPTIONS.has(firstName)) return 'male';
+    return firstName.endsWith('a') ? 'female' : 'male';
+  }
+
   const WEEKDAYS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'];
   const GRADE_SUGGESTIONS = ['1ro Básico', '2do Básico', '3ro Básico', '4to Bachillerato', '5to Bachillerato', '4to Perito', '5to Perito', '6to Perito'];
 
@@ -1092,13 +1136,14 @@
                       const prefs = tc.preferences || {};
                       const hasPrefs = prefs.avoidLateThuFri || prefs.avoidFirstPeriod || prefs.avoidAfterTime;
                       const tcSubs = tc.subjects || [];
-                      const palette = ['#2563eb', '#059669', '#7c3aed', '#ea580c', '#0891b2', '#db2777', '#4f46e5', '#0d9488'];
+                      const palette = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#0ea5e9', '#ec4899', '#6366f1', '#14b8a6'];
                       const tCol = palette[idx % palette.length];
-                      const userIcon = global.GoClassIcons ? global.GoClassIcons.icon('user', 20) : '';
+                      const gender = detectTeacherGender(tc.fullName, tc.gender);
+                      const userIcon = global.GoClassIcons ? global.GoClassIcons.icon(gender === 'female' ? 'userFemale' : 'userMale', 20) : '';
                       return `<div class="card" style="padding:0.85rem 0.95rem;border-left:4px solid ${tCol};display:flex;flex-direction:column;justify-content:space-between;gap:0.65rem;">
                         <div>
                           <div style="display:flex;align-items:center;gap:0.7rem;">
-                            <div class="ios-squircle" style="--sq-color:${tCol};width:40px;height:40px;">${userIcon}</div>
+                            <span class="ios-settings-icon" style="background:${tCol};width:40px;height:40px;border-radius:11px;">${userIcon}</span>
                             <div style="min-width:0;flex:1;">
                               <div style="font-weight:800;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(tc.fullName)}</div>
                               <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap;margin-top:0.15rem;">
@@ -3018,9 +3063,19 @@
             ${renderSubjectsGroupedByGradePicker(db, { inputName: 'tp-subjects', selectedSet: currentSubs, maxHeight: '260px' })}
           </div>
         ` : ''}
-        <div class="field">
-          <label for="tp-max">Máximo de períodos por semana (ej. 25 ó 30 para 021; vacío = sin límite)</label>
-          <input id="tp-max" type="number" min="1" max="60" class="input" value="${esc(tc.maxWeeklyPeriods || '')}" placeholder="Sin límite" />
+        <div class="grid-2">
+          <div class="field">
+            <label for="tp-max">Máximo de períodos por semana (ej. 25 ó 30 para 021; vacío = sin límite)</label>
+            <input id="tp-max" type="number" min="1" max="60" class="input" value="${esc(tc.maxWeeklyPeriods || '')}" placeholder="Sin límite" />
+          </div>
+          <div class="field">
+            <label for="tp-gender">Silueta</label>
+            <select id="tp-gender" class="select">
+              <option value="" ${!tc.gender ? 'selected' : ''}>Automático (según nombre)</option>
+              <option value="male" ${tc.gender === 'male' ? 'selected' : ''}>Masculino</option>
+              <option value="female" ${tc.gender === 'female' ? 'selected' : ''}>Femenino</option>
+            </select>
+          </div>
         </div>
         <div style="border-top:1px solid var(--border);margin:0.75rem 0;padding-top:0.75rem;">
           <strong style="display:block;font-size:0.84rem;margin-bottom:0.45rem;">Preferencias suaves al autogenerar horario</strong>
@@ -3062,12 +3117,14 @@
         const email = modal.querySelector('#tp-email').value.trim().toLowerCase();
         const specialty = modal.querySelector('#tp-specialty').value.trim() || 'General';
         const maxVal = modal.querySelector('#tp-max').value;
+        const genderVal = modal.querySelector('#tp-gender').value || '';
         const checkedSubs = Array.from(modal.querySelectorAll('input[name="tp-subjects"]:checked')).map((i) => i.value);
         try {
           db.updateTeacher(tc.id, {
             fullName,
             email,
             specialty,
+            gender: genderVal,
             subjects: checkedSubs,
             maxWeeklyPeriods: maxVal ? Number(maxVal) : null,
             preferences: {
