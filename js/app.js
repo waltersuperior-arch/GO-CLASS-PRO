@@ -568,9 +568,8 @@
     if (db.setGoogleDriveToken) db.setGoogleDriveToken('');
     if (wasTester) {
       restoreTesterSandbox();
-    } else if (wasDemo && db.state.tenantId === 'demo-prueba-libre') {
-      const realTenant = (db.meta?.tenants || []).find((t) => t && t !== 'demo-prueba-libre') || 'colegio-principal';
-      try { db.switchTenant(realTenant); } catch (_) {}
+    } else if (wasDemo) {
+      global.__goClassDemoMode = false;
     }
     db.configureRoleSync(null);
     appShell.classList.add('hidden');

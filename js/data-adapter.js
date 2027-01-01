@@ -220,9 +220,14 @@
       let initialTenantId = 'colegio-principal';
       try {
         const urlParams = new URLSearchParams(window.location.search || '');
-        const urlTenant = sanitizeTenantSlug(urlParams.get('colegio') || urlParams.get('institucion') || '');
-        if (urlTenant) {
-          initialTenantId = urlTenant;
+        if (urlParams.get('demo') === '1') {
+          global.__goClassDemoMode = true;
+          initialTenantId = 'demo-prueba-libre';
+        } else {
+          const urlTenant = sanitizeTenantSlug(urlParams.get('colegio') || urlParams.get('institucion') || '');
+          if (urlTenant) {
+            initialTenantId = urlTenant;
+          }
         }
       } catch (_) {}
       this.meta.activeTenantId = initialTenantId;
