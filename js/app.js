@@ -726,13 +726,14 @@
     }
     const syncBadge = document.getElementById('topbar-sync-badge');
     if (syncBadge) {
-      const showTechBadges = !isTesterNow && db.isMasterEmail(session.email) && session.role === 'admin';
+      const isMasterUser = !isTesterNow && !isDemoNow && db.isMasterEmail(session.email) && !session.veyon;
+      const showTechBadges = isMasterUser && session.role === 'admin';
       syncBadge.classList.toggle('hidden', !showTechBadges);
       syncBadge.textContent =
         db.syncMode === 'supabase-realtime-ws' ? 'Supabase WS' :
         db.syncMode.includes('polling') ? 'Polling 5m' : 'Realtime Local';
       const labBtnTop = document.getElementById('toggle-lab-btn');
-      if (labBtnTop) labBtnTop.classList.toggle('hidden', !showTechBadges);
+      if (labBtnTop) labBtnTop.classList.toggle('hidden', !isMasterUser);
       const guideBtnTop = document.getElementById('open-role-guide-btn');
       if (guideBtnTop) guideBtnTop.classList.toggle('hidden', !showTechBadges);
       const clockTop = document.getElementById('topbar-clock');
